@@ -185,12 +185,6 @@ export async function POST(request: Request) {
         throw new Error('LAND_VERIFICATION_NOT_APPROVED');
       }
 
-      await tx.user.update({
-        where: { id: plantation.farmerId },
-        data: {
-          carbonCredits: { increment: creditsIssued },
-        },
-      });
       const transaction = await tx.carbonTransaction.create({
         data: {
           userId: plantation.farmerId,

@@ -15,7 +15,6 @@ model User {
   passwordHash        String
   companyName         String?
   role                Role                @default(USER)
-  carbonCredits       Float               @default(0.0)
   isActive            Boolean             @default(true)
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -85,7 +84,7 @@ model NdviObservation {
   geometryHash  String?
   rawStatsJson  String?
   createdAt     DateTime   @default(now())
-  plantation    Plantation @relation(fields: [plantationId], references: [id], onDelete: Cascade)
+  plantation    Plantation @relation(fields: [plantationId], references: [id], onDelete: Restrict)
 
   @@index([plantationId])
   @@index([sceneDate])
@@ -103,7 +102,7 @@ model CarbonPurchase {
   createdAt      DateTime       @default(now())
   status         PurchaseStatus @default(COMPLETED)
   business       User           @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  plantation     Plantation     @relation(fields: [plantationId], references: [id], onDelete: Cascade)
+  plantation     Plantation     @relation(fields: [plantationId], references: [id], onDelete: Restrict)
 
   @@index([businessId])
   @@index([plantationId])

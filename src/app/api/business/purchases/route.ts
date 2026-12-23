@@ -3,6 +3,7 @@ import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 import { PlantationStatus, Role } from '@prisma/client';
 import { evaluatePlantationScamRisk, getPurchaseRiskGate, RISK_BLOCK_AT } from '@/lib/antiScam';
+import { getLedgerBalance } from '@/lib/ledger';
 
 export async function GET(request: Request) {
   try {
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
     const totalPrice = amountToBuy * unitPrice;
     const receiptNumber = `CC-TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const [purchase, , updatedBusiness] = await prisma.$transaction([
+    const [purchase] = await prisma.$transaction([
       prisma.carbonPurchase.create({
         data: {
           businessId: user.id,
@@ -119,12 +120,6 @@ export async function POST(request: Request) {
         where: { id: plantationId },
         data: {
           creditsRemaining: { decrement: amountToBuy },
-        },
-      }),
-      prisma.user.update({
-        where: { id: user.id },
-        data: {
-          carbonCredits: { increment: amountToBuy },
         },
       }),
       prisma.carbonTransaction.create({
@@ -147,7 +142,7 @@ export async function POST(request: Request) {
       message: `Successfully purchased ${amountToBuy} tCO₂e Carbon Credits! Receipt #${receiptNumber} generated.`,
       purchase,
       receiptNumber,
-      newTotalCredits: updatedBusiness.carbonCredits,
+      newTotalCredits: await getLedgerBalance(user.id),
       riskGate: gate,
     });
   } catch (error: any) {

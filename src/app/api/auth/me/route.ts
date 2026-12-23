@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/session';
+import { getLedgerBalance } from '@/lib/ledger';
 
 export async function GET(request: Request) {
   try {
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
         email: user.email,
         companyName: user.companyName,
         role: user.role,
-        carbonCredits: user.carbonCredits,
+        carbonCredits: await getLedgerBalance(user.id),
         createdAt: user.createdAt,
       },
     });
