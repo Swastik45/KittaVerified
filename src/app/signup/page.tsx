@@ -12,7 +12,7 @@ export default function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [companyName, setCompanyName] = useState('');
-  const [role, setRole] = useState('FARMER');
+  const [role, setRole] = useState('OWNER');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -123,7 +123,7 @@ export default function SignupPage() {
         <Link href="/" className="flex items-center gap-2">
           <div className="auth-brand-mark" />
           <span className="auth-brand-name">
-            Carbon<span>Credit</span>
+            Kitta<span>Verified</span>
           </span>
         </Link>
       </header>
@@ -132,7 +132,7 @@ export default function SignupPage() {
       <div className="auth-form-stage max-w-md w-full mx-auto p-8 z-10 relative">
         {/* Header */}
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-extrabold text-white mt-1">Create Carbon Account</h2>
+          <h2 className="text-2xl font-extrabold text-white mt-1">Create your account</h2>
           <p className="text-xs text-carbon-300 mt-1">Join the net-zero certified carbon exchange</p>
         </div>
 
@@ -217,8 +217,8 @@ export default function SignupPage() {
               onChange={(e) => setRole(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl input-field text-sm font-bold bg-[#080e0b]"
             >
-              <option value="FARMER">Farmer / Reforestation Landowner</option>
-              <option value="BUSINESS">Business Corporate Buyer</option>
+              <option value="OWNER">Landowner — I want to list land</option>
+              <option value="BUYER">Buyer — I want to buy land</option>
             </select>
           </div>
 
@@ -270,7 +270,7 @@ export default function SignupPage() {
       </div>
 
       <footer className="py-4 text-center text-xs text-carbon-400/60">
-        <Link href="/" className="hover:underline">Carbon Credit Registry Home</Link>
+        <Link href="/" className="hover:underline">KittaVerified Home</Link>
       </footer>
 
       {/* OTP Verification Modal */}

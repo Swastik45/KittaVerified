@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const passwordHash = await hashPassword(password);
     
     const assignedRole: Role =
-      role === 'BUSINESS' || role === 'COMPANY' ? Role.BUSINESS : Role.FARMER;
+      role === 'BUYER' || role === 'COMPANY' ? Role.BUYER : Role.OWNER;
 
     await prisma.user.create({
       data: {

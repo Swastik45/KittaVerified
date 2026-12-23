@@ -416,14 +416,14 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-slate-300 dark:border-gray-800">
-                  <span className="text-black dark:text-slate-400 font-sans font-black">Tree Species:</span>
-                  <span className="text-[#3b69fc] font-sans font-black">{activePlot.treeSpecies}</span>
+                  <span className="text-black dark:text-slate-400 font-sans font-black">Land Use:</span>
+                  <span className="text-[#3b69fc] font-sans font-black">{activePlot.landUse || '—'}</span>
                 </div>
 
                 <div className="flex justify-between py-1 border-b border-slate-300 dark:border-gray-800">
-                  <span className="text-black dark:text-slate-400 font-sans font-black">Satellite Health Index:</span>
+                  <span className="text-black dark:text-slate-400 font-sans font-black">Asking Price:</span>
                   <span className="text-black dark:text-white font-black">
-                    {activePlot.ndviScore > 0 ? activePlot.ndviScore.toFixed(2) : 'Awaiting Audit'}
+                    {activePlot.price != null ? `Rs ${activePlot.price.toLocaleString()} NPR` : 'On request'}
                   </span>
                 </div>
               </div>

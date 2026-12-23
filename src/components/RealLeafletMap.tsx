@@ -142,7 +142,7 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
 
                   <div className="mt-3 pt-2 border-t border-carbon-900 flex items-center justify-between text-xs font-mono">
                     <span className="text-carbon-400">{plot.areaHectares} ha</span>
-                    <span className="text-carbon-200">{plot.ndviScore > 0 ? `NDVI ${plot.ndviScore.toFixed(2)}` : 'NDVI Audit'}</span>
+                    <span className="text-carbon-200">{plot.price != null ? `Rs ${plot.price.toLocaleString()}` : plot.listingStatus || '—'}</span>
                   </div>
                 </div>
               );
@@ -159,7 +159,7 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
           <div className="flex items-center justify-between text-xs text-carbon-400/80 z-10 pt-2 border-t border-carbon-900">
             <span className="flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5 text-carbon-400" />
-              <span>Click any plot marker to inspect satellite vegetation indices</span>
+              <span>Click any plot marker to inspect parcel details</span>
             </span>
             <span className="font-mono">Lat/Lng Sync Active</span>
           </div>
@@ -197,19 +197,17 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
                   <span className="font-bold text-carbon-300">{activePlot.areaHectares} Hectares</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-carbon-900">
-                  <span className="text-carbon-400">Tree Species:</span>
-                  <span className="font-medium text-emerald-400">{activePlot.treeSpecies}</span>
+                  <span className="text-carbon-400">Land Use:</span>
+                  <span className="font-medium text-emerald-400">{activePlot.landUse || '—'}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-carbon-900">
-                  <span className="text-carbon-400">Satellite Health (NDVI):</span>
-                  <span className="font-mono font-bold text-carbon-200">
-                    {activePlot.ndviScore > 0 ? activePlot.ndviScore.toFixed(2) : 'Awaiting Audit'}
-                  </span>
+                  <span className="text-carbon-400">Listing Status:</span>
+                  <span className="font-mono font-bold text-carbon-200">{activePlot.listingStatus || activePlot.status}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-carbon-900">
-                  <span className="text-carbon-400">Issued Carbon Credits:</span>
+                  <span className="text-carbon-400">Asking Price:</span>
                   <span className="font-mono font-extrabold text-emerald-400 text-sm">
-                    {activePlot.totalCreditsIssued} tCO₂e
+                    {activePlot.price != null ? `Rs ${activePlot.price.toLocaleString()} NPR` : 'On request'}
                   </span>
                 </div>
               </div>

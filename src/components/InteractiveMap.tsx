@@ -4,15 +4,6 @@ import React, { useState } from 'react';
 import { Layers, MapPin, Filter } from 'lucide-react';
 import { evaluatePlantationScamRisk, AntiScamResult } from '@/lib/antiScam';
 
-export type NdviObservationSummary = {
-  id: string;
-  meanNdvi: number;
-  cloudCoverPct?: number | null;
-  sceneDate: string;
-  satellite: string;
-  createdAt?: string;
-};
-
 export type PlantationPlot = {
   id: string;
   farmerId?: string;
@@ -23,14 +14,11 @@ export type PlantationPlot = {
   longitude: number;
   areaHectares: number;
   measuredAreaHectares?: number | null;
-  treeSpecies: string;
-  treeCount: number;
+  landUse?: string | null;
+  price?: number | null;
   status: 'PENDING' | 'VERIFIED' | 'REJECTED';
-  ndviScore: number;
-  totalCreditsIssued: number;
-  creditsRemaining: number;
+  listingStatus?: string;
   landParcelId?: string;
-  documentUrl?: string;
   landVerification?: {
     district?: string;
     municipality?: string;
@@ -52,7 +40,6 @@ export type PlantationPlot = {
     };
   } | null;
   boundaryGeoJson?: string | null;
-  ndviObservations?: NdviObservationSummary[];
   farmer?: {
     id: string;
     name: string;
@@ -156,7 +143,7 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
               <div className="flex justify-between items-center text-xs font-mono pt-3 border-t border-slate-300 dark:border-gray-800 mt-2">
                 <span className="text-black dark:text-slate-300 font-bold">{plot.areaHectares} ha</span>
                 <span className="text-[#3b69fc] font-black">
-                  {plot.ndviScore > 0 ? `NDVI ${plot.ndviScore.toFixed(2)}` : 'NDVI Audit'}
+                  {plot.price != null ? `Rs ${plot.price.toLocaleString()}` : plot.listingStatus || '—'}
                 </span>
               </div>
             </div>
@@ -195,13 +182,13 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
                   <span className="font-black text-black dark:text-white">{activePlot.areaHectares} Hectares</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-300 dark:border-gray-800">
-                  <span className="text-black dark:text-slate-400 font-sans">Tree Species:</span>
-                  <span className="text-[#3b69fc] font-sans font-black">{activePlot.treeSpecies}</span>
+                  <span className="text-black dark:text-slate-400 font-sans">Land Use:</span>
+                  <span className="text-[#3b69fc] font-sans font-black">{activePlot.landUse || '—'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-300 dark:border-gray-800">
-                  <span className="text-black dark:text-slate-400 font-sans">Satellite Health (NDVI):</span>
+                  <span className="text-black dark:text-slate-400 font-sans">Asking Price:</span>
                   <span className="font-mono font-black text-black dark:text-white">
-                    {activePlot.ndviScore > 0 ? activePlot.ndviScore.toFixed(2) : 'Awaiting Audit'}
+                    {activePlot.price != null ? `Rs ${activePlot.price.toLocaleString()} NPR` : 'On request'}
                   </span>
                 </div>
               </div>

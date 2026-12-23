@@ -31,8 +31,8 @@ export default function FarmerPage() {
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [areaHectares, setAreaHectares] = useState('');
-  const [treeSpecies, setTreeSpecies] = useState('');
-  const [treeCount, setTreeCount] = useState('');
+  const [landUse, setLandUse] = useState('');
+  const [price, setPrice] = useState('');
   const [district, setDistrict] = useState('');
   const [municipality, setMunicipality] = useState('');
   const [wardNo, setWardNo] = useState('');
@@ -43,10 +43,13 @@ export default function FarmerPage() {
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [boundaryGeoJson, setBoundaryGeoJson] = useState<GeoJSON.Polygon | null>(null);
   const [measuredAreaHa, setMeasuredAreaHa] = useState<number | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ lat: number; lng: number; nonce: number } | null>(null);
+  const [locating, setLocating] = useState(false);
 
   const fetchMyPlantations = async () => {
     try {
-      const userRes = await fetch('/api/auth/me');
+      // Parallel + no farmerId param: the API already scopes owners to their own parcels
+      const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/plantations')]);
       const userData = await userRes.json();
 
       if (!userRes.ok || !userData.authenticated) {
@@ -55,12 +58,11 @@ export default function FarmerPage() {
       }
 
       const role = userData.user?.role;
-      if (role !== 'FARMER' && role !== 'USER') {
+      if (role !== 'OWNER' && role !== 'USER') {
         router.replace('/dashboard');
         return;
       }
 
-      const res = await fetch(`/api/plantations?farmerId=${userData.user.id}`);
       const data = await res.json();
       const plots = data.plantations || [];
       setPlantations(plots);
@@ -90,6 +92,7 @@ export default function FarmerPage() {
       // ignore
     }
     fetchMyPlantations();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const handleBoundaryChange = (value: BoundaryChange) => {
@@ -110,9 +113,33 @@ export default function FarmerPage() {
   };
 
   const handleGpsPlace = (place: { shortLabel: string; regionHint?: string | null }) => {
-    // Suggest typed location from live GPS place (user can edit)
     if (!locationName.trim()) {
       setLocationName(place.shortLabel);
+    }
+  };
+
+  /** Lalpurja-first: fly the map to the declared district/municipality before drawing. */
+  const handleLocateDeclaredArea = async () => {
+    if (!district.trim() || !municipality.trim()) {
+      setMessage({ type: 'error', text: 'Enter district and municipality first — the map will move to your declared parcel area.' });
+      return;
+    }
+    setLocating(true);
+    setMessage(null);
+    try {
+      const q = encodeURIComponent(`${municipality.trim()}, ${district.trim()}, Nepal`);
+      const res = await fetch(`/api/geo/search?q=${q}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not locate declared area.');
+      const first = data.results?.[0];
+      if (!first) throw new Error('Declared area not found on the map. Check district/municipality spelling.');
+      setFocusRequest({ lat: first.lat, lng: first.lng, nonce: Date.now() });
+      if (!locationName.trim()) setLocationName(first.label);
+      setMessage({ type: 'success', text: `Map centred on ${first.label}. Draw your boundary around your actual parcel here.` });
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Could not locate declared area.' });
+    } finally {
+      setLocating(false);
     }
   };
 
@@ -158,7 +185,7 @@ export default function FarmerPage() {
     setMessage(null);
 
     if (!boundaryGeoJson) {
-      setMessage({ type: 'error', text: 'Draw the plot boundary on the map first.' });
+      setMessage({ type: 'error', text: 'Draw the plot boundary on the map first (Step 2).' });
       setSubmitting(false);
       return;
     }
@@ -179,8 +206,8 @@ export default function FarmerPage() {
           latitude,
           longitude,
           areaHectares: areaHectares || measuredAreaHa,
-          treeSpecies,
-          treeCount,
+          landUse,
+          price: price === '' ? null : Number(price),
           boundaryGeoJson,
           landVerification: {
             district,
@@ -200,21 +227,15 @@ export default function FarmerPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to submit plantation plot.');
 
-      const ndviNote = data.ndvi
-        ? ` NDVI ${data.ndvi.plantationNdviScore}.`
-        : data.ndviError
-          ? ` (${data.ndviError})`
-          : '';
-
-      setMessage({ type: 'success', text: `${data.message}${ndviNote}` });
+      setMessage({ type: 'success', text: data.message });
       setTitle('');
       setDescription('');
       setLocationName('');
       setLatitude('');
       setLongitude('');
       setAreaHectares('');
-      setTreeSpecies('');
-      setTreeCount('');
+      setLandUse('');
+      setPrice('');
       setDistrict('');
       setMunicipality('');
       setWardNo('');
@@ -245,10 +266,10 @@ export default function FarmerPage() {
               <span className="portal-brand-mark shrink-0" />
               <div className="min-w-0">
                 <div className="portal-brand-name text-base sm:text-lg truncate">
-                  Carbon<span>Credit</span>
+                  Kitta<span>Verified</span>
                 </div>
                 <p className="portal-kicker mb-0 truncate" style={{ marginBottom: 0 }}>
-                  Farmer · Nepal plot
+                  Landowner · List a parcel
                 </p>
               </div>
             </div>
@@ -257,7 +278,7 @@ export default function FarmerPage() {
             <span className="font-mono text-base" style={{ color: '#ffab86' }}>
               {plantations.length}
             </span>{' '}
-            <span className="opacity-60">plots</span>
+            <span className="opacity-60">parcels</span>
           </div>
         </div>
       </header>
@@ -279,10 +300,10 @@ export default function FarmerPage() {
         )}
 
         <section className="portal-welcome">
-          <p className="portal-kicker">Register plantation</p>
-          <h1 className="font-extrabold">Mark your land on the map</h1>
+          <p className="portal-kicker">List your land</p>
+          <h1 className="font-extrabold">Start with your lalpurja</h1>
           <p className="portal-welcome-sub font-medium mt-3">
-            Use GPS to center on your field, then draw the boundary. Nepal plots only — large map so corners are easy to tap.
+            Enter the parcel from your documents first — the map then moves to that exact area, and you draw the boundary around your real land. Nepal parcels only.
           </p>
         </section>
 
@@ -290,75 +311,30 @@ export default function FarmerPage() {
           <section className="space-y-4">
             <div className="portal-section-head">
               <p className="portal-kicker mb-1">Step 1</p>
-              <h2 className="text-xl sm:text-2xl font-extrabold">Draw boundary</h2>
-            </div>
-
-            <div className="clamphook-card p-3 sm:p-4">
-              <PlotBoundaryDrawer
-                onBoundaryChange={handleBoundaryChange}
-                onGpsFix={handleGpsFix}
-                onGpsPlace={handleGpsPlace}
-              />
-              <div className="mt-3 flex flex-wrap gap-4 text-sm font-mono opacity-80">
-                <span>
-                  Lat <strong>{latitude || '—'}</strong>
-                </span>
-                <span>
-                  Lng <strong>{longitude || '—'}</strong>
-                </span>
-                {longitude && parseFloat(longitude) < 84.5 && parseFloat(longitude) > 80 && (
-                  <span className="text-amber-400 font-sans font-semibold">
-                    Western Nepal (Lumbini/Terai), not Kathmandu Valley (~85.3°E).
-                  </span>
-                )}
-                {longitude && parseFloat(longitude) >= 85.0 && parseFloat(longitude) <= 85.6 && (
-                  <span className="text-emerald-400 font-sans font-semibold">
-                    Coordinates look like Kathmandu Valley.
-                  </span>
-                )}
-                <span>
-                  Area{' '}
-                  <strong className="text-emerald-400">
-                    {measuredAreaHa != null ? `${measuredAreaHa} ha` : 'draw first'}
-                  </strong>
-                </span>
-                <span>
-                  Boundary{' '}
-                  <strong className={boundaryGeoJson ? 'text-emerald-400' : 'text-amber-400'}>
-                    {boundaryGeoJson ? 'ready' : 'required'}
-                  </strong>
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <div className="portal-section-head">
-              <p className="portal-kicker mb-1">Step 2</p>
-              <h2 className="text-xl sm:text-2xl font-extrabold">Plot details &amp; Lalpurja</h2>
+              <h2 className="text-xl sm:text-2xl font-extrabold">Parcel &amp; documents (from lalpurja)</h2>
             </div>
 
             <div className="clamphook-card p-5 sm:p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Plot title</label>
+                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Parcel title</label>
                   <input
                     type="text"
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Lower terrace reforestation"
+                    placeholder="e.g. Lower terrace, riverside field"
                     className="w-full input-field text-sm py-3"
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold mb-1.5 text-emerald-400">District *</label>
-                  <input required maxLength={100} value={district} onChange={(e) => setDistrict(e.target.value)} className="w-full input-field text-sm py-3" />
+                  <input required maxLength={100} value={district} onChange={(e) => setDistrict(e.target.value)} placeholder="e.g. Rupandehi" className="w-full input-field text-sm py-3" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Municipality / rural municipality *</label>
-                  <input required maxLength={100} value={municipality} onChange={(e) => setMunicipality(e.target.value)} className="w-full input-field text-sm py-3" />
+                  <input required maxLength={100} value={municipality} onChange={(e) => setMunicipality(e.target.value)} placeholder="e.g. Siyari" className="w-full input-field text-sm py-3" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Ward number *</label>
@@ -384,7 +360,7 @@ export default function FarmerPage() {
                     required
                     value={locationName}
                     onChange={(e) => setLocationName(e.target.value)}
-                    placeholder="e.g. Kavre, Nepal"
+                    placeholder="e.g. Siyari-06, Rupandehi"
                     className="w-full input-field text-sm py-3"
                   />
                 </div>
@@ -407,23 +383,25 @@ export default function FarmerPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Tree species</label>
+                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Land use</label>
                   <input
                     type="text"
-                    required
-                    value={treeSpecies}
-                    onChange={(e) => setTreeSpecies(e.target.value)}
-                    placeholder="e.g. Bamboo, Sal, Mixed"
+                    value={landUse}
+                    onChange={(e) => setLandUse(e.target.value)}
+                    placeholder="e.g. Agricultural, residential, commercial"
                     className="w-full input-field text-sm py-3"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Tree count (optional)</label>
+                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Asking price (NPR, optional)</label>
                   <input
                     type="number"
-                    value={treeCount}
-                    onChange={(e) => setTreeCount(e.target.value)}
+                    min="0"
+                    step="1"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="Leave blank for price on request"
                     className="w-full input-field font-mono text-sm py-3"
                   />
                 </div>
@@ -479,33 +457,83 @@ export default function FarmerPage() {
               </div>
 
               <button
-                type="submit"
-                disabled={submitting || !boundaryGeoJson || !latitude || !longitude}
-                className="w-full sm:w-auto btn-enroll px-8 py-4 text-sm font-bold justify-center disabled:opacity-50"
+                type="button"
+                onClick={handleLocateDeclaredArea}
+                disabled={locating}
+                className="btn-enroll px-6 py-3 text-sm font-bold disabled:opacity-50"
               >
-                {submitting ? 'Submitting…' : 'Submit for NDVI verification'}
+                {locating ? 'Locating…' : 'Locate declared parcel area on map'}
               </button>
-              {!boundaryGeoJson && (
-                <p className="text-sm text-amber-400 font-medium">
-                  Draw the boundary in Step 1 before submitting.
-                </p>
-              )}
+              <p className="text-xs opacity-55">
+                The boundary in Step 2 must be drawn inside this declared district — the server rejects mismatches.
+              </p>
             </div>
           </section>
+
+          <section className="space-y-4">
+            <div className="portal-section-head">
+              <p className="portal-kicker mb-1">Step 2</p>
+              <h2 className="text-xl sm:text-2xl font-extrabold">Draw boundary on your parcel</h2>
+            </div>
+
+            <div className="clamphook-card p-3 sm:p-4">
+              <PlotBoundaryDrawer
+                onBoundaryChange={handleBoundaryChange}
+                onGpsFix={handleGpsFix}
+                onGpsPlace={handleGpsPlace}
+                focusRequest={focusRequest}
+              />
+              <div className="mt-3 flex flex-wrap gap-4 text-sm font-mono opacity-80">
+                <span>
+                  Lat <strong>{latitude || '—'}</strong>
+                </span>
+                <span>
+                  Lng <strong>{longitude || '—'}</strong>
+                </span>
+                <span>
+                  Area{' '}
+                  <strong className="text-emerald-400">
+                    {measuredAreaHa != null ? `${measuredAreaHa} ha` : 'draw first'}
+                  </strong>
+                </span>
+                <span>
+                  Boundary{' '}
+                  <strong className={boundaryGeoJson ? 'text-emerald-400' : 'text-amber-400'}>
+                    {boundaryGeoJson ? 'ready' : 'required'}
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <div>
+            <button
+              type="submit"
+              disabled={submitting || !boundaryGeoJson || !latitude || !longitude}
+              className="w-full sm:w-auto btn-enroll px-8 py-4 text-sm font-bold justify-center disabled:opacity-50"
+            >
+              {submitting ? 'Submitting…' : 'Submit parcel for document verification'}
+            </button>
+            {!boundaryGeoJson && (
+              <p className="text-sm text-amber-400 font-medium mt-3">
+                Locate your declared area, then draw the boundary in Step 2 before submitting.
+              </p>
+            )}
+          </div>
         </form>
 
         <section className="space-y-4">
           <div className="portal-section-head">
             <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-400" />
-              Your registered plots
+              Your parcels
             </h2>
           </div>
 
           {plantations.length === 0 ? (
             listReady ? (
               <p className="text-sm opacity-60 font-medium">
-                None yet. Complete the steps above to add your first plot.
+                None yet. Complete the steps above to list your first parcel.
               </p>
             ) : null
           ) : (
@@ -515,14 +543,14 @@ export default function FarmerPage() {
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-bold text-base">{plot.title}</h3>
                     <span className="portal-status-line">
-                      Status <strong>{plot.status}</strong>
+                      Listing <strong>{plot.listingStatus || plot.status}</strong>
                     </span>
                   </div>
                   <p className="text-xs font-mono text-emerald-400">
                     {plot.landParcelId || 'No parcel ID'}
                   </p>
                   <p className="text-xs text-neutral-400">
-                    Land verification: <span className="font-semibold text-white">{plot.landVerification?.status || 'Not submitted'}</span>
+                    Document verification: <span className="font-semibold text-white">{plot.landVerification?.status || 'Not submitted'}</span>
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-sm pt-2 border-t border-white/10">
                     <div>
@@ -534,15 +562,13 @@ export default function FarmerPage() {
                       <div className="font-semibold">{plot.measuredAreaHectares ?? plot.areaHectares} ha</div>
                     </div>
                     <div>
-                      <div className="text-xs opacity-50">NDVI</div>
-                      <div className="font-semibold">
-                        {plot.ndviScore > 0 ? plot.ndviScore.toFixed(3) : 'Pending'}
-                      </div>
+                      <div className="text-xs opacity-50">Land use</div>
+                      <div className="font-semibold">{plot.landUse || '—'}</div>
                     </div>
                     <div>
-                      <div className="text-xs opacity-50">Credits remaining</div>
+                      <div className="text-xs opacity-50">Asking price</div>
                       <div className="font-semibold text-emerald-400">
-                        {plot.creditsRemaining} tCO₂e
+                        {plot.price != null ? `Rs ${plot.price.toLocaleString()} NPR` : 'On request'}
                       </div>
                     </div>
                   </div>

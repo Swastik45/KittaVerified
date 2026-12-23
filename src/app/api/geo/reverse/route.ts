@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16`,
       {
         headers: {
-          'User-Agent': 'CarbonCreditMRV/1.0 (plot-gps-label)',
+          'User-Agent': 'KittaVerified/1.0 (plot-gps-label)',
         },
         signal: controller.signal,
       }

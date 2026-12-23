@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized. Sign in to upload documents.' }, { status: 401 });
     }
-    if (user.role !== Role.FARMER && user.role !== Role.USER) {
+    if (user.role !== Role.OWNER && user.role !== Role.USER) {
       return NextResponse.json({ error: 'Only landowners can upload verification documents.' }, { status: 403 });
     }
 

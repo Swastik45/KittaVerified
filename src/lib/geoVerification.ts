@@ -182,7 +182,7 @@ export async function reverseGeocodeCoordinates(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16`,
       {
         headers: {
-          'User-Agent': 'CarbonCreditVerificationEngine/1.0 (carbon-credit-audit@support.org)',
+          'User-Agent': 'KittaVerifiedVerificationEngine/1.0 (support@kittaverified.com)',
         },
         signal: controller.signal,
       }

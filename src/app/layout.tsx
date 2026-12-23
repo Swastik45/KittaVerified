@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
 export const metadata: Metadata = {
-  title: 'Carbon Credit Exchange & Management',
-  description: 'Enterprise Carbon Credit trading, offset auditing, and verification platform.',
+  title: 'KittaVerified — Verified Land Parcels, Nepal',
+  description: 'Verified land parcel listings in Nepal. Lalpurja, citizenship, naksha, and tax documents checked by a named admin before listing.',
 };
 
 export default function RootLayout({

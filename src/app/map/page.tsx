@@ -29,7 +29,7 @@ export default function MapPage() {
   useEffect(() => {
     async function load() {
       try {
-        const userRes = await fetch('/api/auth/me');
+        const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/plantations')]);
         const userData = await userRes.json();
         if (!userRes.ok || !userData.authenticated) {
           router.replace('/login');
@@ -37,7 +37,7 @@ export default function MapPage() {
         }
 
         const role = userData.user?.role as string;
-        if (role === 'BUSINESS' || role === 'COMPANY') {
+        if (role === 'BUYER' || role === 'COMPANY') {
           router.replace('/dashboard');
           return;
         }
@@ -45,11 +45,6 @@ export default function MapPage() {
         const isAdmin = role === 'ADMIN';
         const label = isAdmin ? 'Audit map' : 'My plot map';
         setRoleLabel(label);
-
-        const url = isAdmin
-          ? '/api/plantations'
-          : `/api/plantations?farmerId=${userData.user.id}`;
-        const res = await fetch(url);
         if (res.ok) {
           const data = await res.json();
           const plots = data.plantations || [];
@@ -82,7 +77,7 @@ export default function MapPage() {
               <span className="portal-brand-mark" />
               <div>
                 <span className="portal-brand-name">
-                  Carbon<span>Credit</span>
+                  Kitta<span>Verified</span>
                 </span>
                 <p className="portal-kicker mb-0 mt-0.5" style={{ marginBottom: 0 }}>
                   {roleLabel}

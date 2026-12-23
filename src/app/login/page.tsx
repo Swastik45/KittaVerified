@@ -182,7 +182,7 @@ export default function LoginPage() {
         <Link href="/" className="flex items-center gap-2">
           <div className="auth-brand-mark" />
           <span className="auth-brand-name">
-            Carbon<span>Credit</span>
+            Kitta<span>Verified</span>
           </span>
         </Link>
       </header>
@@ -289,7 +289,7 @@ export default function LoginPage() {
       </div>
 
       <footer className="py-4 text-center text-xs text-carbon-400/60">
-        <Link href="/" className="hover:underline">Carbon Credit Registry Home</Link>
+        <Link href="/" className="hover:underline">KittaVerified Home</Link>
       </footer>
 
       {/* OTP Verification Modal */}

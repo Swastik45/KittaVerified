@@ -84,7 +84,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
-    if (user.role !== Role.FARMER && user.role !== Role.USER) {
+    if (user.role !== Role.OWNER && user.role !== Role.USER) {
       return NextResponse.json({ error: 'Only landowners can submit verification details.' }, { status: 403 });
     }
 
@@ -137,7 +137,6 @@ export async function PUT(request: Request, { params }: RouteContext) {
       create: {
         id: crypto.randomUUID(),
         plantationId: plantation.id,
-        transactionId: null,
         district: details.district,
         municipality: details.municipality,
         wardNo: details.wardNo,
@@ -175,7 +174,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       });
       await tx.plantation.update({
         where: { id: plantation.id },
-        data: { landParcelId, documentUrl: null },
+        data: { landParcelId },
       });
       return record;
     });

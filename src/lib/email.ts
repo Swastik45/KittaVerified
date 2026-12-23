@@ -61,7 +61,7 @@ export async function sendOtpEmail(
   const port = process.env.SMTP_PORT || '587';
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
-  const from = process.env.SMTP_FROM || '"Carbon Credit Support" <noreply@carboncredit.com>';
+  const from = process.env.SMTP_FROM || '"KittaVerified Support" <noreply@kittaverified.com>';
 
   const logDevOtp = () => {
     console.log('\n' + '='.repeat(54));
@@ -89,13 +89,13 @@ export async function sendOtpEmail(
     });
 
     const subject = isReset
-      ? `${otp} is your Carbon Credit Password Reset Code`
-      : `${otp} is your Carbon Credit Verification Code`;
+      ? `${otp} is your KittaVerified Password Reset Code`
+      : `${otp} is your KittaVerified Verification Code`;
 
     const htmlContent = `
       <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background-color: #0a0f0d; color: #f0fdf4; border-radius: 16px; border: 1px solid #166534;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <h2 style="color: #22c55e; margin: 0; font-size: 28px; letter-spacing: 0.5px;">🍃 Carbon Credit</h2>
+          <h2 style="color: #22c55e; margin: 0; font-size: 28px; letter-spacing: 0.5px;">🌿 KittaVerified</h2>
           <p style="color: #86efac; font-size: 14px; margin-top: 4px;">Empowering Sustainable Futures</p>
         </div>
         <div style="background-color: #121a16; padding: 24px; border-radius: 12px; border: 1px solid #1a2620; text-align: center;">

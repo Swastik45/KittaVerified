@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const LAND_VERIFICATION_BUCKET = 'land-verification-private';
+export const LISTING_PHOTOS_BUCKET = 'listing-photos-private';
 export const LAND_DOCUMENT_MAX_BYTES = 8 * 1024 * 1024;
 export const LAND_DOCUMENT_TYPES = ['lalpurja', 'citizenship', 'naksa', 'taxReceipt'] as const;
 

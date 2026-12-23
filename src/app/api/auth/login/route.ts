@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { comparePassword, sendAccountVerificationOtp } from '@/lib/auth';
 import { attachSessionCookie } from '@/lib/session';
-import { getLedgerBalance } from '@/lib/ledger';
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +46,6 @@ export async function POST(request: Request) {
         email: user.email,
         role: user.role,
         companyName: user.companyName,
-        carbonCredits: await getLedgerBalance(user.id),
       },
     });
 

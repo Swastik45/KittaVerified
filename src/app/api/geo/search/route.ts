@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5&addressdetails=1`,
       {
-        headers: { 'User-Agent': 'CarbonCreditMRV/1.0 (place-search)' },
+        headers: { 'User-Agent': 'KittaVerified/1.0 (place-search)' },
         signal: controller.signal,
       }
     );

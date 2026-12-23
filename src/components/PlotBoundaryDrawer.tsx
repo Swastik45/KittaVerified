@@ -14,6 +14,8 @@ type PlotBoundaryDrawerProps = {
   onGpsFix?: (coords: { lat: number; lng: number }) => void;
   /** Called when reverse-geocode of live GPS returns a place label */
   onGpsPlace?: (place: { shortLabel: string; regionHint?: string | null }) => void;
+  /** External "fly map here" request (e.g. after entering declared parcel district). Change nonce to retrigger. */
+  focusRequest?: { lat: number; lng: number; nonce: number } | null;
   initialCenter?: { lat: number; lng: number };
   heightClassName?: string;
 };
@@ -75,6 +77,7 @@ export default function PlotBoundaryDrawer({
   onBoundaryChange,
   onGpsFix,
   onGpsPlace,
+  focusRequest,
   initialCenter = { lat: 27.7172, lng: 85.324 },
   heightClassName = 'h-[min(70vh,640px)] min-h-[420px]',
 }: PlotBoundaryDrawerProps) {
@@ -286,6 +289,14 @@ export default function PlotBoundaryDrawer({
     map.setView([lat, lng], zoom);
     map.invalidateSize();
   };
+
+  useEffect(() => {
+    if (focusRequest) {
+      flyTo(focusRequest.lat, focusRequest.lng, 15);
+      setGpsStatus(`Map centred on declared parcel area (${focusRequest.lat.toFixed(4)}, ${focusRequest.lng.toFixed(4)}). Draw your boundary here.`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest?.nonce]);
 
   const applyAcceptedFix = async (lat: number, lng: number, accuracy: number, source: string) => {
     showGpsOnMap(lat, lng, accuracy);
