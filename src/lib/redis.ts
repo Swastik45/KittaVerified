@@ -28,9 +28,18 @@ function logRedisFallback(context: string, detail?: string) {
   console.warn(`[Redis] ${context}${detail ? `: ${detail}` : ''}. Using L1 memory fallback.`);
 }
 
-if (ENABLE_REDIS) {
+if (ENABLE_REDIS && !/^(redis|rediss):\/\//i.test(REDIS_URL.trim())) {
+  // A malformed REDIS_URL (e.g. bare host or "//host") makes ioredis treat it
+  // as a Unix socket path and fail with ENOENT. Fall back to L1 explicitly.
+  logRedisFallback(
+    'Invalid REDIS_URL',
+    'REDIS_URL must start with redis:// or rediss:// (Upstash: use the TCP connection string from the Upstash console)'
+  );
+}
+
+if (ENABLE_REDIS && /^(redis|rediss):\/\//i.test(REDIS_URL.trim())) {
   try {
-    redis = globalForRedis.redisClient ?? new Redis(REDIS_URL, {
+    redis = globalForRedis.redisClient ?? new Redis(REDIS_URL.trim(), {
       maxRetriesPerRequest: 1,
       connectTimeout: 2000,
       commandTimeout: 1000,

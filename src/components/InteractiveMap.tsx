@@ -27,7 +27,8 @@ export type PlantationPlot = {
   treeCount: number;
   status: 'PENDING' | 'VERIFIED' | 'REJECTED';
   ndviScore: number;
-  creditsIssued: number;
+  totalCreditsIssued: number;
+  creditsRemaining: number;
   landParcelId?: string;
   documentUrl?: string;
   landVerification?: {

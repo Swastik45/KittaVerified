@@ -162,7 +162,8 @@ export async function POST(request: Request) {
         data: {
           status: PlantationStatus.VERIFIED,
           ndviScore: calculatedNdvi,
-          creditsIssued,
+          totalCreditsIssued: creditsIssued,
+          creditsRemaining: creditsIssued,
           isOwnershipVerified: true,
           rejectionReason: null,
         },

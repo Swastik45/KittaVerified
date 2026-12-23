@@ -96,8 +96,8 @@ export async function POST(request: Request) {
     }
 
     const amountToBuy = parseFloat(creditsCount);
-    if (amountToBuy > plantation.creditsIssued) {
-      return NextResponse.json({ error: `Only ${plantation.creditsIssued} credits are remaining for this plot.` }, { status: 400 });
+    if (amountToBuy > plantation.creditsRemaining) {
+      return NextResponse.json({ error: `Only ${plantation.creditsRemaining} credits are remaining for this plot.` }, { status: 400 });
     }
 
     const unitPrice = pricePerCredit ? parseFloat(pricePerCredit) : 18.5;
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
       prisma.plantation.update({
         where: { id: plantationId },
         data: {
-          creditsIssued: { decrement: amountToBuy },
+          creditsRemaining: { decrement: amountToBuy },
         },
       }),
       prisma.user.update({

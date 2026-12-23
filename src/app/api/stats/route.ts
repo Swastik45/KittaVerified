@@ -22,7 +22,7 @@ export async function GET() {
         prisma.user.count({ where: { role: Role.BUSINESS } }),
         prisma.plantation.aggregate({
           where: { status: PlantationStatus.VERIFIED },
-          _sum: { creditsIssued: true },
+          _sum: { totalCreditsIssued: true },
         }),
         prisma.plantation.aggregate({
           _sum: { areaHectares: true },
@@ -35,9 +35,9 @@ export async function GET() {
       pendingPlantations,
       farmersCount,
       businessCount,
-      totalCreditsIssued: totalCreditsAggregate._sum.creditsIssued || 0,
+      totalCreditsIssued: totalCreditsAggregate._sum.totalCreditsIssued || 0,
       totalHectares: totalHectaresAggregate._sum.areaHectares || 0,
-      totalCO2OffsetTons: Math.round((totalCreditsAggregate._sum.creditsIssued || 0) * 1.12),
+      totalCO2OffsetTons: Math.round((totalCreditsAggregate._sum.totalCreditsIssued || 0) * 1.12),
     };
 
     // Cache results for 30 seconds

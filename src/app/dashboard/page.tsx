@@ -398,14 +398,12 @@ export default function DashboardPage() {
   const userTotalHectares = userPlantations.reduce((sum, p) => sum + (p.areaHectares || 0), 0);
   const userVerifiedPlots = userPlantations.filter((p) => p.status === 'VERIFIED').length;
   const userPendingPlots = userPlantations.filter((p) => p.status === 'PENDING').length;
-  const userEarnedCredits = userPlantations
-    .filter((p) => p.status === 'VERIFIED')
-    .reduce((sum, p) => sum + (p.creditsIssued || 0), 0);
-
-  const creditBalance = isFarmer ? userEarnedCredits : user?.carbonCredits || 0;
+  // Balance comes from the server (User.carbonCredits via /api/auth/me), not a
+  // client-side sum over the cached plantation list — the two can drift apart.
+  const creditBalance = user?.carbonCredits || 0;
   const adminVerifiedCount = plantations.filter((p) => p.status === 'VERIFIED').length;
   const adminTotalArea = plantations.reduce((sum, p) => sum + (p.areaHectares || 0), 0);
-  const marketplaceCredits = verifiedPlantations.reduce((sum, p) => sum + (p.creditsIssued || 0), 0);
+  const marketplaceCredits = verifiedPlantations.reduce((sum, p) => sum + (p.creditsRemaining || 0), 0);
   const mapPlantations = isFarmer ? userPlantations : isAdmin ? filteredPlantations : [];
 
   return (
@@ -515,7 +513,7 @@ export default function DashboardPage() {
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-semibold font-mono text-white tracking-tight">
                   {(isAdmin
-                    ? plantations.reduce((s, p) => s + (p.creditsIssued || 0), 0)
+                    ? plantations.reduce((s, p) => s + (p.totalCreditsIssued || 0), 0)
                     : creditBalance
                   ).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
@@ -697,7 +695,7 @@ export default function DashboardPage() {
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs font-normal block mb-1">Issued credits</span>
                 <span className="text-2xl font-mono font-semibold text-white">
-                  {userEarnedCredits} <span className="text-xs text-neutral-400 font-normal">tCO₂e</span>
+                  {creditBalance} <span className="text-xs text-neutral-400 font-normal">tCO₂e</span>
                 </span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
@@ -1134,7 +1132,7 @@ export default function DashboardPage() {
                     <div>
                       <span className="text-neutral-500 text-[10px] uppercase block">Credits earned</span>
                       <span className="font-semibold text-white">
-                        {plot.creditsIssued} tCO₂e
+                        {plot.totalCreditsIssued} tCO₂e
                       </span>
                     </div>
                   </div>
@@ -1227,7 +1225,7 @@ export default function DashboardPage() {
                       <div className="flex justify-between gap-3 text-neutral-400">
                         <span>Available volume</span>
                         <span className="text-white font-mono font-medium">
-                          {plot.creditsIssued} tCO₂e
+                          {plot.creditsRemaining} tCO₂e
                         </span>
                       </div>
                       <div className="flex justify-between gap-3 text-neutral-400">
@@ -1238,17 +1236,17 @@ export default function DashboardPage() {
                       <button
                         onClick={() => {
                           setSelectedPlantationToBuy(plot);
-                          setBuyCreditsCount(Math.min(10, plot.creditsIssued));
+                          setBuyCreditsCount(Math.min(10, plot.creditsRemaining));
                           setAcknowledgeRisk(false);
                         }}
-                        disabled={plot.creditsIssued <= 0 || blocked}
+                        disabled={plot.creditsRemaining <= 0 || blocked}
                         className="w-full py-2.5 text-xs font-semibold rounded-lg bg-white text-black hover:bg-neutral-200 transition disabled:opacity-40 disabled:hover:bg-white flex items-center justify-center gap-1.5"
                       >
                         <ShoppingCart className="w-3.5 h-3.5" />
                         <span>
                           {blocked
                             ? 'Purchase blocked'
-                            : plot.creditsIssued > 0
+                            : plot.creditsRemaining > 0
                               ? warned
                                 ? 'Review & buy'
                                 : 'Buy offsets'
@@ -1365,14 +1363,14 @@ export default function DashboardPage() {
                 <input
                   type="number"
                   min="1"
-                  max={selectedPlantationToBuy.creditsIssued}
+                  max={selectedPlantationToBuy.creditsRemaining}
                   value={buyCreditsCount}
                   onChange={(e) => setBuyCreditsCount(parseFloat(e.target.value) || 1)}
                   className="w-full bg-neutral-900/80 border border-white/10 rounded-lg px-3 py-2 font-mono text-sm text-white focus:border-white/30 focus:outline-none"
                   disabled={plotRisks[selectedPlantationToBuy.id]?.gate === 'block'}
                 />
                 <p className="mt-1 text-[10px] text-neutral-500 font-normal">
-                  Up to {selectedPlantationToBuy.creditsIssued} tCO₂e available on this listing
+                  Up to {selectedPlantationToBuy.creditsRemaining} tCO₂e available on this listing
                 </p>
               </div>
 

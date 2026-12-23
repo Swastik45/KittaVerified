@@ -209,7 +209,7 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
                 <div className="flex justify-between py-1.5 border-b border-carbon-900">
                   <span className="text-carbon-400">Issued Carbon Credits:</span>
                   <span className="font-mono font-extrabold text-emerald-400 text-sm">
-                    {activePlot.creditsIssued} tCO₂e
+                    {activePlot.totalCreditsIssued} tCO₂e
                   </span>
                 </div>
               </div>

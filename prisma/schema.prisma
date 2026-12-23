@@ -50,7 +50,8 @@ model Plantation {
   treeCount            Int                 @default(0)
   ndviScore            Float               @default(0.0)
   status               PlantationStatus    @default(PENDING)
-  creditsIssued        Float               @default(0.0)
+  totalCreditsIssued   Float               @default(0.0)
+  creditsRemaining     Float               @default(0.0)
   documentUrl          String?
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
@@ -130,8 +131,8 @@ model CarbonTransaction {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model LandVerification {
-  id                     String            @id
-  plantationId           String?           @unique(map: "LandVerification_plantationId_key")
+  id                     String             @id
+  plantationId           String?            @unique(map: "LandVerification_plantationId_key")
   transactionId          String?
   district               String
   municipality           String
@@ -144,18 +145,18 @@ model LandVerification {
   citizenshipFileKey     String?
   naksaFileKey           String?
   taxReceiptFileKey      String?
-  malpotVerified         Boolean           @default(false)
-  noEncumbranceConfirmed Boolean           @default(false)
-  napiMapVerified        Boolean           @default(false)
-  taxCleared             Boolean           @default(false)
-  status                 String            @default("PENDING")
+  malpotVerified         Boolean            @default(false)
+  noEncumbranceConfirmed Boolean            @default(false)
+  napiMapVerified        Boolean            @default(false)
+  taxCleared             Boolean            @default(false)
+  status                 String             @default("PENDING")
   verifiedByUserId       String?
-  verifiedAt             DateTime?         @db.Timestamptz(6)
-  revokedAt              DateTime?         @db.Timestamptz(6)
+  verifiedAt             DateTime?          @db.Timestamptz(6)
+  revokedAt              DateTime?          @db.Timestamptz(6)
   rejectionReason        String?
-  createdAt              DateTime          @default(now()) @db.Timestamptz(6)
-  User                   User?             @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
-  plantation             Plantation?       @relation(fields: [plantationId], references: [id], onDelete: Restrict, map: "LandVerification_plantation_fkey")
+  createdAt              DateTime           @default(now()) @db.Timestamptz(6)
+  User                   User?              @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
+  plantation             Plantation?        @relation(fields: [plantationId], references: [id], onDelete: Restrict, map: "LandVerification_plantation_fkey")
   CarbonTransaction      CarbonTransaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict, map: "LandVerification_tx_fkey")
 
   @@unique([district, municipality, wardNo, kittaNo], map: "LandVerification_parcel_key")

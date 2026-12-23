@@ -540,9 +540,9 @@ export default function FarmerPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs opacity-50">Credits</div>
+                      <div className="text-xs opacity-50">Credits remaining</div>
                       <div className="font-semibold text-emerald-400">
-                        {plot.creditsIssued} tCO₂e
+                        {plot.creditsRemaining} tCO₂e
                       </div>
                     </div>
                   </div>

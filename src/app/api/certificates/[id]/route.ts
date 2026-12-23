@@ -165,7 +165,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
               <div class="badge">${escapeHtml(plantation.status)}</div>
             </div>
 
-            <div class="credits-amount">${plantation.creditsIssued} tCO₂e</div>
+            <div class="credits-amount">${plantation.totalCreditsIssued} tCO₂e</div>
 
             <div class="field-group">
               <span class="label">Plot title:</span>
