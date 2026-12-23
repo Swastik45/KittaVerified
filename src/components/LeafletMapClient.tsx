@@ -1,22 +1,22 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { PlantationPlot } from './InteractiveMap';
-import { evaluatePlantationScamRisk, AntiScamResult } from '@/lib/antiScam';
+import { ParcelPlot } from './InteractiveMap';
+import { evaluateListingScamRisk, AntiScamResult } from '@/lib/antiScam';
 import { ShieldCheck, AlertTriangle, Layers, MapPin, ExternalLink, CheckCircle2, XCircle } from 'lucide-react';
 
 interface LeafletMapClientProps {
-  plantations: PlantationPlot[];
-  onSelectPlot?: (plot: PlantationPlot) => void;
+  listings: ParcelPlot[];
+  onSelectPlot?: (plot: ParcelPlot) => void;
 }
 
-export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletMapClientProps) {
+export default function LeafletMapClient({ listings, onSelectPlot }: LeafletMapClientProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersRef = useRef<any[]>([]);
 
   const [mapTileType, setMapTileType] = useState<'SATELLITE' | 'STREET'>('SATELLITE');
-  const [activePlot, setActivePlot] = useState<PlantationPlot | null>(plantations[0] || null);
+  const [activePlot, setActivePlot] = useState<ParcelPlot | null>(listings[0] || null);
   const [selectedScamAudit, setSelectedScamAudit] = useState<AntiScamResult | null>(null);
 
   // Initialize Leaflet Map dynamically on Client
@@ -44,8 +44,8 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
         mapInstanceRef.current = null;
       }
 
-      const defaultLat = plantations[0]?.latitude || 27.7172;
-      const defaultLng = plantations[0]?.longitude || 85.3240;
+      const defaultLat = listings[0]?.latitude || 27.7172;
+      const defaultLng = listings[0]?.longitude || 85.3240;
 
       map = L.map(mapContainerRef.current, {
         center: [defaultLat, defaultLng],
@@ -85,9 +85,9 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
       markersRef.current = [];
 
       // Add markers sync first (no await) so map teardown mid-loop can't break Leaflet panes
-      const plotLayers: { plot: PlantationPlot; marker: any; polygonLayer: any }[] = [];
+      const plotLayers: { plot: ParcelPlot; marker: any; polygonLayer: any }[] = [];
 
-      for (const plot of plantations) {
+      for (const plot of listings) {
         if (!stillAlive()) return;
 
         let markerColor = '#3b69fc';
@@ -167,7 +167,7 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
         if (!stillAlive()) return;
 
         try {
-          const scamResult = await evaluatePlantationScamRisk({
+          const scamResult = await evaluateListingScamRisk({
             latitude: plot.latitude,
             longitude: plot.longitude,
             areaHectares: plot.areaHectares,
@@ -258,13 +258,13 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
         mapInstanceRef.current = null;
       }
     };
-  }, [plantations, mapTileType, onSelectPlot]);
+  }, [listings, mapTileType, onSelectPlot]);
 
   // Compute Scam Audit for Active Plot
   useEffect(() => {
     async function auditActive() {
       if (activePlot) {
-        const audit = await evaluatePlantationScamRisk({
+        const audit = await evaluateListingScamRisk({
           latitude: activePlot.latitude,
           longitude: activePlot.longitude,
           areaHectares: activePlot.areaHectares,
@@ -366,7 +366,7 @@ export default function LeafletMapClient({ plantations, onSelectPlot }: LeafletM
                 <div className="space-y-2 text-[11px] pt-0.5">
                   <div>
                     <span className="opacity-55 block text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                      Farmer claimed
+                      Owner claimed
                     </span>
                     <strong className="font-bold">{activePlot.locationName}</strong>
                   </div>

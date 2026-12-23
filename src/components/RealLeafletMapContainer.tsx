@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import React from 'react';
-import { PlantationPlot } from './InteractiveMap';
+import { ParcelPlot } from './InteractiveMap';
 import { RefreshCw } from 'lucide-react';
 
 const LeafletMapClient = dynamic(() => import('./LeafletMapClient'), {
@@ -16,10 +16,10 @@ const LeafletMapClient = dynamic(() => import('./LeafletMapClient'), {
 });
 
 interface RealLeafletMapContainerProps {
-  plantations: PlantationPlot[];
-  onSelectPlot?: (plot: PlantationPlot) => void;
+  listings: ParcelPlot[];
+  onSelectPlot?: (plot: ParcelPlot) => void;
 }
 
-export default function RealLeafletMapContainer({ plantations, onSelectPlot }: RealLeafletMapContainerProps) {
-  return <LeafletMapClient plantations={plantations} onSelectPlot={onSelectPlot} />;
+export default function RealLeafletMapContainer({ listings, onSelectPlot }: RealLeafletMapContainerProps) {
+  return <LeafletMapClient listings={listings} onSelectPlot={onSelectPlot} />;
 }

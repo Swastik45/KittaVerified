@@ -5,20 +5,20 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import RealLeafletMapContainer from '@/components/RealLeafletMapContainer';
-import { PlantationPlot } from '@/components/InteractiveMap';
+import { ParcelPlot } from '@/components/InteractiveMap';
 
 const PLOTS_CACHE_KEY = 'cc_map_plots';
 const LABEL_CACHE_KEY = 'cc_map_label';
 
 export default function MapPage() {
   const router = useRouter();
-  const [plantations, setPlantations] = useState<PlantationPlot[]>([]);
+  const [listings, setListings] = useState<ParcelPlot[]>([]);
   const [roleLabel, setRoleLabel] = useState('Map');
 
   useLayoutEffect(() => {
     try {
       const cached = sessionStorage.getItem(PLOTS_CACHE_KEY);
-      if (cached) setPlantations(JSON.parse(cached));
+      if (cached) setListings(JSON.parse(cached));
       const label = sessionStorage.getItem(LABEL_CACHE_KEY);
       if (label) setRoleLabel(label);
     } catch {
@@ -29,7 +29,7 @@ export default function MapPage() {
   useEffect(() => {
     async function load() {
       try {
-        const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/plantations')]);
+        const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/listings')]);
         const userData = await userRes.json();
         if (!userRes.ok || !userData.authenticated) {
           router.replace('/login');
@@ -47,8 +47,8 @@ export default function MapPage() {
         setRoleLabel(label);
         if (res.ok) {
           const data = await res.json();
-          const plots = data.plantations || [];
-          setPlantations(plots);
+          const plots = data.listings || [];
+          setListings(plots);
           try {
             sessionStorage.setItem(PLOTS_CACHE_KEY, JSON.stringify(plots));
             sessionStorage.setItem(LABEL_CACHE_KEY, label);
@@ -57,7 +57,7 @@ export default function MapPage() {
           }
         }
       } catch (err) {
-        console.error('Failed to load map plantations:', err);
+        console.error('Failed to load map listings:', err);
       }
     }
     load();
@@ -90,7 +90,7 @@ export default function MapPage() {
 
       <main className="max-w-7xl w-full mx-auto px-6 py-8 flex-1">
         <div className="clamphook-card p-2 sm:p-3 overflow-hidden">
-          <RealLeafletMapContainer plantations={plantations} />
+          <RealLeafletMapContainer listings={listings} />
         </div>
       </main>
     </div>

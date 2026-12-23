@@ -22,17 +22,17 @@ export async function GET(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Document type not found.' }, { status: 404 });
     }
 
-    const plantation = await prisma.plantation.findUnique({
+    const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, farmerId: true },
+      select: { id: true, ownerId: true },
     });
-    if (!plantation) return NextResponse.json({ error: 'Plantation not found.' }, { status: 404 });
-    if (user.role !== Role.ADMIN && plantation.farmerId !== user.id) {
+    if (!listing) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+    if (user.role !== Role.ADMIN && listing.ownerId !== user.id) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
     const verification = await prisma.landVerification.findUnique({
-      where: { plantationId: plantation.id },
+      where: { listingId: listing.id },
       select: { [DOCUMENT_FIELD[params.type as LandDocumentType]]: true },
     });
     const fileKey = verification?.[DOCUMENT_FIELD[params.type as LandDocumentType]];

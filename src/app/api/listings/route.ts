@@ -3,7 +3,7 @@ import { metric } from '@vercel/functions';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
-import { ListingStatus, PlantationStatus, Prisma, Role } from '@prisma/client';
+import { ListingStatus, VerificationStatus, Prisma, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
 import { validateBoundary, isInsideNepal } from '@/lib/geoArea';
 import { parseLandVerificationInput, validateLandDocumentKeys } from '@/lib/landVerification';
@@ -80,30 +80,30 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get('status');
-    const farmerIdParam = searchParams.get('farmerId');
+    const ownerIdParam = searchParams.get('ownerId');
     const isAdmin = user.role === Role.ADMIN;
     const isBusiness = user.role === Role.BUYER || user.role === Role.COMPANY;
-    const isFarmer = user.role === Role.OWNER || user.role === Role.USER;
+    const isOwner = user.role === Role.OWNER || user.role === Role.USER;
 
-    if (!isAdmin && !isBusiness && !isFarmer) {
+    if (!isAdmin && !isBusiness && !isOwner) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
-    if (!isAdmin && farmerIdParam && farmerIdParam !== user.id) {
+    if (!isAdmin && ownerIdParam && ownerIdParam !== user.id) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    const whereClause: Prisma.PlantationWhereInput = {};
+    const whereClause: Prisma.ParcelListingWhereInput = {};
     if (isAdmin && statusParam && ['PENDING', 'VERIFIED', 'REJECTED'].includes(statusParam.toUpperCase())) {
-      whereClause.status = statusParam.toUpperCase() as PlantationStatus;
+      whereClause.status = statusParam.toUpperCase() as VerificationStatus;
     }
-    if (isAdmin && farmerIdParam) whereClause.farmerId = farmerIdParam;
+    if (isAdmin && ownerIdParam) whereClause.ownerId = ownerIdParam;
     if (isBusiness) whereClause.listingStatus = ListingStatus.LIVE;
-    if (isFarmer) whereClause.farmerId = user.id;
+    if (isOwner) whereClause.ownerId = user.id;
 
-    const plantations = await prisma.plantation.findMany({
+    const listings = await prisma.parcelListing.findMany({
       where: whereClause,
       include: {
-        farmer: {
+        owner: {
           select: { id: true, name: true, companyName: true, ...(isAdmin ? { email: true } : {}) },
         },
         landVerification: {
@@ -118,8 +118,8 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const safePlantations = plantations.map(({ landVerification, ...plantation }) => ({
-      ...plantation,
+    const safeListings = listings.map(({ landVerification, ...listing }) => ({
+      ...listing,
       // Parcel identifiers stay with the plot owner and admins only; buyers
       // see just the verification outcome for live listings.
       landVerification: landVerification
@@ -149,10 +149,10 @@ export async function GET(request: Request) {
           }
         : null,
     }));
-    return NextResponse.json({ plantations: safePlantations }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ listings: safeListings }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    console.error('Failed to fetch plantations:', error);
-    return NextResponse.json({ error: 'Failed to fetch plantations.' }, { status: 500 });
+    console.error('Failed to fetch listings:', error);
+    return NextResponse.json({ error: 'Failed to fetch listings.' }, { status: 500 });
   }
 }
 
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized. Please sign in or register an account first.' }, { status: 401 });
     }
     if (user.role !== Role.OWNER && user.role !== Role.USER) {
-      return NextResponse.json({ error: 'Only landowners can register a plantation.' }, { status: 403 });
+      return NextResponse.json({ error: 'Only landowners can register a listing.' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -174,7 +174,7 @@ export async function POST(request: Request) {
     const landDetails = parseLandVerificationInput(body.landVerification, user.id);
 
     if (!title || !locationName || latitude === undefined || longitude === undefined || !areaHectares) {
-      return NextResponse.json({ error: 'Missing required plantation details (title, location, coordinates, area).' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing required listing details (title, location, coordinates, area).' }, { status: 400 });
     }
     if (!landDetails) {
       return NextResponse.json(
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
     }
     if (!boundaryGeoJson) {
       return NextResponse.json(
-        { error: 'Plot boundary required: draw the plantation polygon on the map before submitting.' },
+        { error: 'Plot boundary required: draw the listing polygon on the map before submitting.' },
         { status: 422 }
       );
     }
@@ -215,7 +215,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: mismatch }, { status: 422 });
     }
 
-    const existingClaim = await prisma.plantation.findFirst({ where: { landParcelId: cleanLandParcelId } });
+    const existingClaim = await prisma.parcelListing.findFirst({ where: { landParcelId: cleanLandParcelId } });
     const existingParcel = await prisma.landVerification.findFirst({
       where: {
         district: landDetails.district,
@@ -248,10 +248,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Price must be a non-negative number.' }, { status: 400 });
     }
 
-    const plantation = await prisma.$transaction(async (tx) => {
-      const created = await tx.plantation.create({
+    const listing = await prisma.$transaction(async (tx) => {
+      const created = await tx.parcelListing.create({
         data: {
-          farmerId: user.id,
+          ownerId: user.id,
           title: String(title).trim(),
           description: description
             ? String(description).trim()
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
           landUse: landUse ? String(landUse).trim() : null,
           price: priceNum,
           landParcelId: cleanLandParcelId,
-          status: PlantationStatus.PENDING,
+          status: VerificationStatus.PENDING,
           listingStatus: ListingStatus.PENDING_REVIEW,
           boundaryGeoJson: JSON.stringify(boundary.polygon),
         },
@@ -273,7 +273,7 @@ export async function POST(request: Request) {
       await tx.landVerification.create({
         data: {
           id: randomUUID(),
-          plantationId: created.id,
+          listingId: created.id,
           district: landDetails.district,
           municipality: landDetails.municipality,
           wardNo: landDetails.wardNo,
@@ -292,8 +292,8 @@ export async function POST(request: Request) {
 
     await clearPlatformCaches();
 
-    const refreshed = await prisma.plantation.findUnique({
-      where: { id: plantation.id },
+    const refreshed = await prisma.parcelListing.findUnique({
+      where: { id: listing.id },
       include: {
         landVerification: {
           select: {
@@ -307,8 +307,8 @@ export async function POST(request: Request) {
     outcome = 'success';
     return NextResponse.json(
       {
-        message: `Plantation plot registered. Boundary ${measuredArea} ha measured. Land documents are pending admin review.`,
-        plantation: refreshed,
+        message: `Listing plot registered. Boundary ${measuredArea} ha measured. Land documents are pending admin review.`,
+        listing: refreshed,
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -319,8 +319,8 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    console.error('Failed to register plantation plot:', error);
-    return NextResponse.json({ error: 'Failed to register plantation plot.' }, { status: 500 });
+    console.error('Failed to register listing plot:', error);
+    return NextResponse.json({ error: 'Failed to register listing plot.' }, { status: 500 });
   } finally {
     metric('land_verification.submissions', 1, { outcome });
     metric('land_verification.submission_duration_ms', performance.now() - startedAt);

@@ -27,7 +27,7 @@ model User {
   resetOtpHash        String?
   otpPreviousCodeHash String?
   LandVerification    LandVerification[]
-  plantations         Plantation[]
+  listings            ParcelListing[]
   threadsAsBuyer      InquiryThread[]    @relation("BuyerThreads")
   threadsAsOwner      InquiryThread[]    @relation("OwnerThreads")
   messagesSent        Message[]
@@ -38,9 +38,9 @@ model User {
   @@index([isActive])
 }
 
-model Plantation {
-  id                   String            @id @default(cuid())
-  farmerId             String
+model ParcelListing {
+  id                   String             @id @default(cuid())
+  ownerId              String
   title                String
   description          String
   locationName         String
@@ -48,11 +48,11 @@ model Plantation {
   longitude            Float
   areaHectares         Float
   landUse              String?
-  status               PlantationStatus  @default(PENDING)
-  listingStatus        ListingStatus     @default(DRAFT)
+  status               VerificationStatus @default(PENDING)
+  listingStatus        ListingStatus      @default(DRAFT)
   price                Float?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
   boundaryGeoJson      String?
   landParcelId         String?
   rejectionReason      String?
@@ -60,9 +60,9 @@ model Plantation {
   photos               ListingPhoto[]
   landVerification     LandVerification?
   threads              InquiryThread[]
-  farmer               User              @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+  owner                User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  @@index([farmerId])
+  @@index([ownerId])
   @@index([status])
   @@index([listingStatus])
   @@index([landParcelId])
@@ -70,35 +70,35 @@ model Plantation {
 }
 
 model ListingPhoto {
-  id           String     @id @default(cuid())
-  plantationId String
-  fileKey      String
-  caption      String?
-  sortOrder    Int        @default(0)
-  createdAt    DateTime   @default(now())
-  plantation   Plantation @relation(fields: [plantationId], references: [id], onDelete: Cascade)
+  id        String        @id @default(cuid())
+  listingId String
+  fileKey   String
+  caption   String?
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+  listing   ParcelListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
-  @@index([plantationId])
+  @@index([listingId])
 }
 
 model InquiryThread {
-  id           String     @id @default(cuid())
-  plantationId String
-  buyerId      String
-  ownerId      String
-  status       String     @default("OPEN")
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  plantation   Plantation @relation(fields: [plantationId], references: [id], onDelete: Restrict)
-  buyer        User       @relation("BuyerThreads", fields: [buyerId], references: [id], onDelete: Cascade)
-  owner        User       @relation("OwnerThreads", fields: [ownerId], references: [id], onDelete: Cascade)
-  messages     Message[]
-  offers       Offer[]
+  id        String        @id @default(cuid())
+  listingId String
+  buyerId   String
+  ownerId   String
+  status    String        @default("OPEN")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  listing   ParcelListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  buyer     User          @relation("BuyerThreads", fields: [buyerId], references: [id], onDelete: Cascade)
+  owner     User          @relation("OwnerThreads", fields: [ownerId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  offers    Offer[]
 
-  @@unique([plantationId, buyerId])
+  @@unique([listingId, buyerId], map: "InquiryThread_listingId_buyerId_key")
   @@index([buyerId])
   @@index([ownerId])
-  @@index([plantationId])
+  @@index([listingId])
 }
 
 model Message {
@@ -131,8 +131,8 @@ model Offer {
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model LandVerification {
-  id                     String      @id
-  plantationId           String?     @unique(map: "LandVerification_plantationId_key")
+  id                     String         @id
+  listingId              String?        @unique(map: "LandVerification_listingId_key")
   district               String
   municipality           String
   wardNo                 String
@@ -144,18 +144,18 @@ model LandVerification {
   citizenshipFileKey     String?
   naksaFileKey           String?
   taxReceiptFileKey      String?
-  malpotVerified         Boolean     @default(false)
-  noEncumbranceConfirmed Boolean     @default(false)
-  napiMapVerified        Boolean     @default(false)
-  taxCleared             Boolean     @default(false)
-  status                 String      @default("PENDING")
+  malpotVerified         Boolean        @default(false)
+  noEncumbranceConfirmed Boolean        @default(false)
+  napiMapVerified        Boolean        @default(false)
+  taxCleared             Boolean        @default(false)
+  status                 String         @default("PENDING")
   verifiedByUserId       String?
-  verifiedAt             DateTime?   @db.Timestamptz(6)
-  revokedAt              DateTime?   @db.Timestamptz(6)
+  verifiedAt             DateTime?      @db.Timestamptz(6)
+  revokedAt              DateTime?      @db.Timestamptz(6)
   rejectionReason        String?
-  createdAt              DateTime    @default(now()) @db.Timestamptz(6)
-  User                   User?       @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
-  plantation             Plantation? @relation(fields: [plantationId], references: [id], onDelete: Restrict, map: "LandVerification_plantation_fkey")
+  createdAt              DateTime       @default(now()) @db.Timestamptz(6)
+  User                   User?          @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
+  listing                ParcelListing? @relation(fields: [listingId], references: [id], onDelete: Restrict, map: "LandVerification_listing_fkey")
 
   @@unique([district, municipality, wardNo, kittaNo], map: "LandVerification_parcel_key")
 }
@@ -169,7 +169,7 @@ enum Role {
   BUYER
 }
 
-enum PlantationStatus {
+enum VerificationStatus {
   PENDING
   VERIFIED
   REJECTED

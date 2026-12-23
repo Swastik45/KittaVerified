@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const threads = await prisma.inquiryThread.findMany({
       where: { OR: [{ buyerId: user.id }, { ownerId: user.id }] },
       include: {
-        plantation: { select: { id: true, title: true, locationName: true, price: true, listingStatus: true } },
+        listing: { select: { id: true, title: true, locationName: true, price: true, listingStatus: true } },
         buyer: { select: { id: true, name: true } },
         owner: { select: { id: true, name: true } },
         messages: {

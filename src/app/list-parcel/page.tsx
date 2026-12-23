@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { PlantationPlot } from '@/components/InteractiveMap';
+import { ParcelPlot } from '@/components/InteractiveMap';
 import PlotBoundaryDrawer, { BoundaryChange } from '@/components/PlotBoundaryDrawer';
 
 type LandDocumentType = 'lalpurja' | 'citizenship' | 'naksa' | 'taxReceipt';
@@ -18,9 +18,9 @@ const EMPTY_DOCUMENTS: LandDocumentUploads = {
   taxReceipt: { fileKey: null, fileName: '', uploading: false },
 };
 
-export default function FarmerPage() {
+export default function OwnerPage() {
   const router = useRouter();
-  const [plantations, setPlantations] = useState<PlantationPlot[]>([]);
+  const [listings, setListings] = useState<ParcelPlot[]>([]);
   const [listReady, setListReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -46,10 +46,10 @@ export default function FarmerPage() {
   const [focusRequest, setFocusRequest] = useState<{ lat: number; lng: number; nonce: number } | null>(null);
   const [locating, setLocating] = useState(false);
 
-  const fetchMyPlantations = async () => {
+  const fetchMyListings = async () => {
     try {
-      // Parallel + no farmerId param: the API already scopes owners to their own parcels
-      const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/plantations')]);
+      // Parallel + no ownerId param: the API already scopes owners to their own parcels
+      const [userRes, res] = await Promise.all([fetch('/api/auth/me'), fetch('/api/listings')]);
       const userData = await userRes.json();
 
       if (!userRes.ok || !userData.authenticated) {
@@ -64,15 +64,15 @@ export default function FarmerPage() {
       }
 
       const data = await res.json();
-      const plots = data.plantations || [];
-      setPlantations(plots);
+      const plots = data.listings || [];
+      setListings(plots);
       try {
-        sessionStorage.setItem(`cc_farmer_plots_${userData.user.id}`, JSON.stringify(plots));
+        sessionStorage.setItem(`cc_owner_plots_${userData.user.id}`, JSON.stringify(plots));
       } catch {
         // ignore
       }
     } catch (err) {
-      console.error('Failed to load farmer plantations:', err);
+      console.error('Failed to load owner listings:', err);
     } finally {
       setListReady(true);
     }
@@ -80,18 +80,18 @@ export default function FarmerPage() {
 
   useEffect(() => {
     try {
-      const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('cc_farmer_plots_'));
+      const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('cc_owner_plots_'));
       if (keys[0]) {
         const cached = JSON.parse(sessionStorage.getItem(keys[0]) || '[]');
         if (Array.isArray(cached) && cached.length > 0) {
-          setPlantations(cached);
+          setListings(cached);
           setListReady(true);
         }
       }
     } catch {
       // ignore
     }
-    fetchMyPlantations();
+    fetchMyListings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
@@ -196,7 +196,7 @@ export default function FarmerPage() {
     }
 
     try {
-      const res = await fetch('/api/plantations', {
+      const res = await fetch('/api/listings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -225,7 +225,7 @@ export default function FarmerPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit plantation plot.');
+      if (!res.ok) throw new Error(data.error || 'Failed to submit listing plot.');
 
       setMessage({ type: 'success', text: data.message });
       setTitle('');
@@ -245,7 +245,7 @@ export default function FarmerPage() {
       setDocuments(EMPTY_DOCUMENTS);
       setBoundaryGeoJson(null);
       setMeasuredAreaHa(null);
-      fetchMyPlantations();
+      fetchMyListings();
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'Plot submission failed.' });
     } finally {
@@ -276,7 +276,7 @@ export default function FarmerPage() {
           </div>
           <div className="text-xs sm:text-sm font-bold shrink-0">
             <span className="font-mono text-base" style={{ color: '#ffab86' }}>
-              {plantations.length}
+              {listings.length}
             </span>{' '}
             <span className="opacity-60">parcels</span>
           </div>
@@ -530,7 +530,7 @@ export default function FarmerPage() {
             </h2>
           </div>
 
-          {plantations.length === 0 ? (
+          {listings.length === 0 ? (
             listReady ? (
               <p className="text-sm opacity-60 font-medium">
                 None yet. Complete the steps above to list your first parcel.
@@ -538,7 +538,7 @@ export default function FarmerPage() {
             ) : null
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {plantations.map((plot) => (
+              {listings.map((plot) => (
                 <div key={plot.id} className="clamphook-card p-5 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="font-bold text-base">{plot.title}</h3>

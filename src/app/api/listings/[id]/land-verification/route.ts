@@ -1,6 +1,6 @@
 import { metric } from '@vercel/functions';
 import { NextResponse } from 'next/server';
-import { PlantationStatus, Prisma, Role } from '@prisma/client';
+import { VerificationStatus, Prisma, Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 import {
@@ -15,19 +15,19 @@ export async function GET(request: Request, { params }: RouteContext) {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
 
-    const plantation = await prisma.plantation.findUnique({
+    const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, farmerId: true },
+      select: { id: true, ownerId: true },
     });
-    if (!plantation) return NextResponse.json({ error: 'Plantation not found.' }, { status: 404 });
+    if (!listing) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
 
     const isAdmin = user.role === Role.ADMIN;
-    if (!isAdmin && plantation.farmerId !== user.id) {
+    if (!isAdmin && listing.ownerId !== user.id) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
 
     const verification = await prisma.landVerification.findUnique({
-      where: { plantationId: plantation.id },
+      where: { listingId: listing.id },
       select: {
         id: true,
         district: true,
@@ -88,14 +88,14 @@ export async function PUT(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Only landowners can submit verification details.' }, { status: 403 });
     }
 
-    const plantation = await prisma.plantation.findUnique({
+    const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, farmerId: true, status: true },
+      select: { id: true, ownerId: true, status: true },
     });
-    if (!plantation) return NextResponse.json({ error: 'Plantation not found.' }, { status: 404 });
-    if (plantation.farmerId !== user.id) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
-    if (plantation.status !== PlantationStatus.PENDING) {
-      return NextResponse.json({ error: 'Verification details can only be changed for pending plantations.' }, { status: 409 });
+    if (!listing) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+    if (listing.ownerId !== user.id) return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+    if (listing.status !== VerificationStatus.PENDING) {
+      return NextResponse.json({ error: 'Verification details can only be changed for pending listings.' }, { status: 409 });
     }
 
     const body = await request.json();
@@ -120,7 +120,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
         municipality: details.municipality,
         wardNo: details.wardNo,
         kittaNo: details.kittaNo,
-        plantationId: { not: plantation.id },
+        listingId: { not: listing.id },
       },
       select: { id: true },
     });
@@ -133,10 +133,10 @@ export async function PUT(request: Request, { params }: RouteContext) {
 
     const verification = await prisma.$transaction(async (tx) => {
       const record = await tx.landVerification.upsert({
-      where: { plantationId: plantation.id },
+      where: { listingId: listing.id },
       create: {
         id: crypto.randomUUID(),
-        plantationId: plantation.id,
+        listingId: listing.id,
         district: details.district,
         municipality: details.municipality,
         wardNo: details.wardNo,
@@ -172,8 +172,8 @@ export async function PUT(request: Request, { params }: RouteContext) {
         rejectionReason: null,
       },
       });
-      await tx.plantation.update({
-        where: { id: plantation.id },
+      await tx.parcelListing.update({
+        where: { id: listing.id },
         data: { landParcelId },
       });
       return record;

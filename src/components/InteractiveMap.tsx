@@ -2,11 +2,11 @@
 
 import React, { useState } from 'react';
 import { Layers, MapPin, Filter } from 'lucide-react';
-import { evaluatePlantationScamRisk, AntiScamResult } from '@/lib/antiScam';
+import { evaluateListingScamRisk, AntiScamResult } from '@/lib/antiScam';
 
-export type PlantationPlot = {
+export type ParcelPlot = {
   id: string;
-  farmerId?: string;
+  ownerId?: string;
   title: string;
   description: string;
   locationName: string;
@@ -40,7 +40,7 @@ export type PlantationPlot = {
     };
   } | null;
   boundaryGeoJson?: string | null;
-  farmer?: {
+  owner?: {
     id: string;
     name: string;
     email?: string;
@@ -49,25 +49,25 @@ export type PlantationPlot = {
 };
 
 interface InteractiveMapProps {
-  plantations: PlantationPlot[];
-  onSelectPlot?: (plot: PlantationPlot) => void;
+  listings: ParcelPlot[];
+  onSelectPlot?: (plot: ParcelPlot) => void;
 }
 
-export default function InteractiveMap({ plantations, onSelectPlot }: InteractiveMapProps) {
-  const [activePlot, setActivePlot] = useState<PlantationPlot | null>(plantations[0] || null);
+export default function InteractiveMap({ listings, onSelectPlot }: InteractiveMapProps) {
+  const [activePlot, setActivePlot] = useState<ParcelPlot | null>(listings[0] || null);
   const [filter, setFilter] = useState<'ALL' | 'VERIFIED' | 'PENDING'>('ALL');
   const [scamAudit, setScamAudit] = useState<AntiScamResult | null>(null);
 
-  const filteredPlantations = plantations.filter((plot) => {
+  const filteredListings = listings.filter((plot) => {
     if (filter === 'ALL') return true;
     return plot.status === filter;
   });
 
-  const handlePlotClick = async (plot: PlantationPlot) => {
+  const handlePlotClick = async (plot: ParcelPlot) => {
     setActivePlot(plot);
     if (onSelectPlot) onSelectPlot(plot);
 
-    const audit = await evaluatePlantationScamRisk({
+    const audit = await evaluateListingScamRisk({
       latitude: plot.latitude,
       longitude: plot.longitude,
       areaHectares: plot.areaHectares,
@@ -99,7 +99,7 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
               filter === 'ALL' ? 'bg-[#3b69fc] text-white font-black' : 'text-black dark:text-[#3b69fc]'
             }`}
           >
-            All Plots ({plantations.length})
+            All Plots ({listings.length})
           </button>
           <button
             onClick={() => setFilter('VERIFIED')}
@@ -115,7 +115,7 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
       {/* Grid Container without inner overflow scroll */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {filteredPlantations.map((plot) => (
+          {filteredListings.map((plot) => (
             <div
               key={plot.id}
               onClick={() => handlePlotClick(plot)}
@@ -149,9 +149,9 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
             </div>
           ))}
 
-          {filteredPlantations.length === 0 && (
+          {filteredListings.length === 0 && (
             <div className="col-span-full clamphook-card p-12 text-center text-black dark:text-white text-sm font-black">
-              No plantations found for the selected filter.
+              No listings found for the selected filter.
             </div>
           )}
         </div>
@@ -196,7 +196,7 @@ export default function InteractiveMap({ plantations, onSelectPlot }: Interactiv
           ) : (
             <div className="flex flex-col items-center justify-center h-full py-12 text-center text-black dark:text-white text-xs font-black">
               <MapPin className="w-8 h-8 text-[#3b69fc] mb-2" />
-              Select a plantation to view details.
+              Select a listing to view details.
             </div>
           )}
         </div>

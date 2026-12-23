@@ -39,14 +39,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const lock = await tx.plantation.updateMany({
+      const lock = await tx.parcelListing.updateMany({
         where: { id: params.id, status: 'PENDING' },
         data: { updatedAt: new Date() },
       });
-      if (lock.count !== 1) throw new Error('PLANTATION_ALREADY_REVIEWED');
+      if (lock.count !== 1) throw new Error('LISTING_ALREADY_REVIEWED');
 
       const verification = await tx.landVerification.findUnique({
-        where: { plantationId: params.id },
+        where: { listingId: params.id },
         select: {
           id: true,
           lalpurjaFileKey: true,
@@ -82,7 +82,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         select: { id: true, status: true, verifiedAt: true, rejectionReason: true },
       });
       if (status === 'REJECTED') {
-        await tx.plantation.update({
+        await tx.parcelListing.update({
           where: { id: params.id },
           data: { status: 'REJECTED', rejectionReason: rejectionReason.trim().slice(0, 1000) },
         });
@@ -95,8 +95,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
-    if (error instanceof Error && error.message === 'PLANTATION_ALREADY_REVIEWED') {
-      return NextResponse.json({ error: 'This plantation has already been reviewed.' }, { status: 409 });
+    if (error instanceof Error && error.message === 'LISTING_ALREADY_REVIEWED') {
+      return NextResponse.json({ error: 'This listing has already been reviewed.' }, { status: 409 });
     }
     if (error instanceof Error && error.message === 'LAND_VERIFICATION_NOT_SUBMITTED') {
       return NextResponse.json({ error: 'Land verification has not been submitted.' }, { status: 409 });

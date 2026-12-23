@@ -16,27 +16,27 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: 'Only buyers can start an inquiry.' }, { status: 403 });
     }
 
-    const plantation = await prisma.plantation.findUnique({
+    const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, farmerId: true, listingStatus: true },
+      select: { id: true, ownerId: true, listingStatus: true },
     });
-    if (!plantation) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
-    if (plantation.listingStatus !== ListingStatus.LIVE) {
+    if (!listing) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+    if (listing.listingStatus !== ListingStatus.LIVE) {
       return NextResponse.json({ error: 'This parcel is not open for inquiries.' }, { status: 409 });
     }
-    if (plantation.farmerId === user.id) {
+    if (listing.ownerId === user.id) {
       return NextResponse.json({ error: 'You cannot inquire on your own parcel.' }, { status: 400 });
     }
 
     const existing = await prisma.inquiryThread.findUnique({
-      where: { plantationId_buyerId: { plantationId: plantation.id, buyerId: user.id } },
+      where: { listingId_buyerId: { listingId: listing.id, buyerId: user.id } },
     });
     if (existing) {
       return NextResponse.json({ threadId: existing.id, existing: true }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const thread = await prisma.inquiryThread.create({
-      data: { plantationId: plantation.id, buyerId: user.id, ownerId: plantation.farmerId },
+      data: { listingId: listing.id, buyerId: user.id, ownerId: listing.ownerId },
       select: { id: true },
     });
     return NextResponse.json({ threadId: thread.id, existing: false }, { headers: { 'Cache-Control': 'no-store' } });

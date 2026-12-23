@@ -7,7 +7,7 @@ import { ArrowLeft, MessageSquare } from 'lucide-react';
 
 type ThreadSummary = {
   id: string;
-  plantation: { id: string; title: string; locationName: string; price: number | null; listingStatus: string };
+  listing: { id: string; title: string; locationName: string; price: number | null; listingStatus: string };
   buyer: { id: string; name: string };
   owner: { id: string; name: string };
   messages: { body: string | null; attachmentKey: string | null; createdAt: string; senderId: string }[];
@@ -78,15 +78,15 @@ export default function InboxPage() {
               <Link key={thread.id} href={`/inbox/${thread.id}`} className="block clamphook-card p-4 hover:border-emerald-400/40 transition">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-bold text-sm truncate">{thread.plantation.title}</div>
+                    <div className="font-bold text-sm truncate">{thread.listing.title}</div>
                     <div className="text-xs opacity-55 truncate">
-                      {isBuyer ? 'Seller' : 'Buyer'}: {otherParty} · {thread.plantation.locationName}
+                      {isBuyer ? 'Seller' : 'Buyer'}: {otherParty} · {thread.listing.locationName}
                     </div>
                     <p className="text-sm opacity-75 mt-1 truncate">{preview}</p>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-xs font-mono text-emerald-400">
-                      {thread.plantation.price != null ? `Rs ${thread.plantation.price.toLocaleString()}` : 'On request'}
+                      {thread.listing.price != null ? `Rs ${thread.listing.price.toLocaleString()}` : 'On request'}
                     </div>
                     <div className="text-[11px] opacity-45">{new Date(thread.updatedAt).toLocaleDateString()}</div>
                   </div>

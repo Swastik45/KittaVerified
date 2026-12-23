@@ -1,20 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { PlantationPlot } from './InteractiveMap';
+import { ParcelPlot } from './InteractiveMap';
 import { Layers, MapPin, Info, ShieldCheck, Activity } from 'lucide-react';
 
 interface RealLeafletMapProps {
-  plantations: PlantationPlot[];
-  onSelectPlot?: (plot: PlantationPlot) => void;
+  listings: ParcelPlot[];
+  onSelectPlot?: (plot: ParcelPlot) => void;
 }
 
-export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafletMapProps) {
+export default function RealLeafletMap({ listings, onSelectPlot }: RealLeafletMapProps) {
   const [mapType, setMapType] = useState<'STREET' | 'SATELLITE'>('SATELLITE');
   const [filter, setFilter] = useState<'ALL' | 'VERIFIED' | 'PENDING' | 'REJECTED'>('ALL');
-  const [activePlot, setActivePlot] = useState<PlantationPlot | null>(plantations[0] || null);
+  const [activePlot, setActivePlot] = useState<ParcelPlot | null>(listings[0] || null);
 
-  const filteredPlantations = plantations.filter((p) => {
+  const filteredListings = listings.filter((p) => {
     if (filter === 'ALL') return true;
     return p.status === filter;
   });
@@ -79,7 +79,7 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
                 filter === 'ALL' ? 'bg-carbon-950 text-white font-bold' : 'text-carbon-400'
               }`}
             >
-              All ({plantations.length})
+              All ({listings.length})
             </button>
             <button
               onClick={() => setFilter('VERIFIED')}
@@ -113,7 +113,7 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
 
           {/* Interactive Plot Grid Items */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 my-6 z-10">
-            {filteredPlantations.map((plot) => {
+            {filteredListings.map((plot) => {
               const isSelected = activePlot?.id === plot.id;
               return (
                 <div
@@ -148,9 +148,9 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
               );
             })}
 
-            {filteredPlantations.length === 0 && (
+            {filteredListings.length === 0 && (
               <div className="col-span-full py-16 text-center text-carbon-400 text-sm">
-                No plantation plots match the selected filter.
+                No listing plots match the selected filter.
               </div>
             )}
           </div>
@@ -212,12 +212,12 @@ export default function RealLeafletMap({ plantations, onSelectPlot }: RealLeafle
                 </div>
               </div>
 
-              {activePlot.farmer && (
+              {activePlot.owner && (
                 <div className="p-3 rounded-xl bg-darkbg-900 border border-carbon-500/20 text-xs">
-                  <span className="text-carbon-400 block text-[10px] uppercase font-semibold">Registered Farmer</span>
-                  <span className="font-bold text-white">{activePlot.farmer.name}</span>
-                  {activePlot.farmer.companyName && (
-                    <span className="text-carbon-300 block">{activePlot.farmer.companyName}</span>
+                  <span className="text-carbon-400 block text-[10px] uppercase font-semibold">Registered Owner</span>
+                  <span className="font-bold text-white">{activePlot.owner.name}</span>
+                  {activePlot.owner.companyName && (
+                    <span className="text-carbon-300 block">{activePlot.owner.companyName}</span>
                   )}
                 </div>
               )}

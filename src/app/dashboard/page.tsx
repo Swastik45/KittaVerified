@@ -17,7 +17,7 @@ import {
   Send,
 } from 'lucide-react';
 import RealLeafletMapContainer from '@/components/RealLeafletMapContainer';
-import { PlantationPlot } from '@/components/InteractiveMap';
+import { ParcelPlot } from '@/components/InteractiveMap';
 
 type UserProfile = {
   id: string;
@@ -67,7 +67,7 @@ function readJsonCache<T>(key: string): T | null {
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [plantations, setPlantations] = useState<PlantationPlot[]>([]);
+  const [listings, setListings] = useState<ParcelPlot[]>([]);
   const [listReady, setListReady] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -83,7 +83,7 @@ export default function DashboardPage() {
   const fetchData = async () => {
     try {
       // Parallel: session check and listings are independent (server scopes by session)
-      const [userRes, plantationsRes] = await Promise.all([fetch('/api/auth/me'), fetch('/api/plantations')]);
+      const [userRes, listingsRes] = await Promise.all([fetch('/api/auth/me'), fetch('/api/listings')]);
       const userData = await userRes.json();
 
       if (!userRes.ok || !userData.authenticated) {
@@ -104,10 +104,10 @@ export default function DashboardPage() {
         // ignore
       }
 
-      if (plantationsRes.ok) {
-        const plantationsData = await plantationsRes.json();
-        const plots = plantationsData.plantations || [];
-        setPlantations(plots);
+      if (listingsRes.ok) {
+        const listingsData = await listingsRes.json();
+        const plots = listingsData.listings || [];
+        setListings(plots);
         try {
           sessionStorage.setItem(PLOTS_CACHE_KEY, JSON.stringify(plots));
         } catch {
@@ -125,9 +125,9 @@ export default function DashboardPage() {
   useLayoutEffect(() => {
     const cachedUser = readJsonCache<UserProfile>(USER_CACHE_KEY);
     if (cachedUser) setUser(cachedUser);
-    const cachedPlots = readJsonCache<PlantationPlot[]>(PLOTS_CACHE_KEY);
+    const cachedPlots = readJsonCache<ParcelPlot[]>(PLOTS_CACHE_KEY);
     if (cachedPlots) {
-      setPlantations(cachedPlots);
+      setListings(cachedPlots);
       setListReady(true);
     }
   }, []);
@@ -153,14 +153,14 @@ export default function DashboardPage() {
     }
   };
 
-  const handleVerifyPlot = async (plantationId: string, action: 'APPROVE' | 'REJECT') => {
+  const handleVerifyPlot = async (listingId: string, action: 'APPROVE' | 'REJECT') => {
     setActionLoading(true);
     setMessage(null);
     try {
       const res = await fetch('/api/admin/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plantationId, action }),
+        body: JSON.stringify({ listingId, action }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -173,19 +173,19 @@ export default function DashboardPage() {
     }
   };
 
-  const handleLoadLandVerification = async (plantationId: string) => {
-    setLoadingLandVerificationId(plantationId);
+  const handleLoadLandVerification = async (listingId: string) => {
+    setLoadingLandVerificationId(listingId);
     setMessage(null);
     try {
-      const res = await fetch(`/api/plantations/${plantationId}/land-verification`, { cache: 'no-store' });
+      const res = await fetch(`/api/listings/${listingId}/land-verification`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load land verification.');
       if (!data.verification) throw new Error('No land verification submission was found.');
       const verification = data.verification as LandVerificationDetails;
-      setLandVerificationDetails((current) => ({ ...current, [plantationId]: verification }));
+      setLandVerificationDetails((current) => ({ ...current, [listingId]: verification }));
       setLandReviewChecks((current) => ({
         ...current,
-        [plantationId]: {
+        [listingId]: {
           malpotVerified: verification.malpotVerified,
           noEncumbranceConfirmed: verification.noEncumbranceConfirmed,
           napiMapVerified: verification.napiMapVerified,
@@ -199,27 +199,27 @@ export default function DashboardPage() {
     }
   };
 
-  const handlePrepareLandDocument = async (plantationId: string, documentType: string) => {
+  const handlePrepareLandDocument = async (listingId: string, documentType: string) => {
     try {
-      const res = await fetch(`/api/plantations/${plantationId}/land-verification/documents/${documentType}`, { cache: 'no-store' });
+      const res = await fetch(`/api/listings/${listingId}/land-verification/documents/${documentType}`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not open private document.');
       setLandDocumentUrls((current) => ({
         ...current,
-        [plantationId]: { ...current[plantationId], [documentType]: data.url },
+        [listingId]: { ...current[listingId], [documentType]: data.url },
       }));
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'Could not open private document.' });
     }
   };
 
-  const handleSaveLandReview = async (plantationId: string) => {
-    const checks = landReviewChecks[plantationId];
+  const handleSaveLandReview = async (listingId: string) => {
+    const checks = landReviewChecks[listingId];
     if (!checks) return;
     setActionLoading(true);
     setMessage(null);
     try {
-      const res = await fetch(`/api/admin/plantations/${plantationId}/land-verification`, {
+      const res = await fetch(`/api/admin/listings/${listingId}/land-verification`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...checks, status: 'VERIFIED' }),
@@ -235,11 +235,11 @@ export default function DashboardPage() {
     }
   };
 
-  const handleInquire = async (plantationId: string) => {
-    setInquiringId(plantationId);
+  const handleInquire = async (listingId: string) => {
+    setInquiringId(listingId);
     setMessage(null);
     try {
-      const res = await fetch(`/api/plantations/${plantationId}/threads`, { method: 'POST' });
+      const res = await fetch(`/api/listings/${listingId}/threads`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to start inquiry.');
       router.push(`/inbox/${data.threadId}`);
@@ -250,10 +250,10 @@ export default function DashboardPage() {
   };
 
   const isAdmin = user?.role === 'ADMIN';
-  const isFarmer = user?.role === 'OWNER' || user?.role === 'USER';
+  const isOwner = user?.role === 'OWNER' || user?.role === 'USER';
   const isBusiness = user?.role === 'BUYER' || user?.role === 'COMPANY';
 
-  const filteredPlantations = plantations.filter((plot) => {
+  const filteredListings = listings.filter((plot) => {
     const q = searchQuery.toLowerCase();
     return (
       searchQuery === '' ||
@@ -261,28 +261,28 @@ export default function DashboardPage() {
       plot.locationName.toLowerCase().includes(q) ||
       (plot.landUse || '').toLowerCase().includes(q) ||
       (plot.landParcelId && plot.landParcelId.toLowerCase().includes(q)) ||
-      (plot.farmer?.name && plot.farmer.name.toLowerCase().includes(q)) ||
-      (plot.farmer?.email && plot.farmer.email.toLowerCase().includes(q))
+      (plot.owner?.name && plot.owner.name.toLowerCase().includes(q)) ||
+      (plot.owner?.email && plot.owner.email.toLowerCase().includes(q))
     );
   });
 
-  const pendingPlantations = filteredPlantations.filter((p) => p.status === 'PENDING');
-  const livePlantations = filteredPlantations.filter((p) => p.listingStatus === 'LIVE');
+  const pendingListings = filteredListings.filter((p) => p.status === 'PENDING');
+  const liveListings = filteredListings.filter((p) => p.listingStatus === 'LIVE');
 
-  const userPlantations = plantations.filter((p) => {
+  const userListings = listings.filter((p) => {
     if (!user) return false;
-    if (p.farmerId && p.farmerId === user.id) return true;
-    if (p.farmer?.email && user.email && p.farmer.email.toLowerCase() === user.email.toLowerCase()) return true;
+    if (p.ownerId && p.ownerId === user.id) return true;
+    if (p.owner?.email && user.email && p.owner.email.toLowerCase() === user.email.toLowerCase()) return true;
     return false;
   });
 
-  const userLivePlots = userPlantations.filter((p) => p.listingStatus === 'LIVE').length;
-  const userPendingPlots = userPlantations.filter((p) => p.status === 'PENDING').length;
-  const adminLiveCount = plantations.filter((p) => p.listingStatus === 'LIVE').length;
-  const adminTotalArea = plantations.reduce((sum, p) => sum + (p.areaHectares || 0), 0);
-  const mapPlantations = isFarmer ? userPlantations : isAdmin ? filteredPlantations : [];
+  const userLivePlots = userListings.filter((p) => p.listingStatus === 'LIVE').length;
+  const userPendingPlots = userListings.filter((p) => p.status === 'PENDING').length;
+  const adminLiveCount = listings.filter((p) => p.listingStatus === 'LIVE').length;
+  const adminTotalArea = listings.reduce((sum, p) => sum + (p.areaHectares || 0), 0);
+  const mapListings = isOwner ? userListings : isAdmin ? filteredListings : [];
 
-  const heroCount = isAdmin ? adminLiveCount : isFarmer ? userLivePlots : livePlantations.length;
+  const heroCount = isAdmin ? adminLiveCount : isOwner ? userLivePlots : liveListings.length;
   const heroLabel = isAdmin ? 'Live verified parcels' : isBusiness ? 'Live parcels to browse' : 'Your live parcels';
 
   return (
@@ -297,21 +297,21 @@ export default function DashboardPage() {
           </Link>
 
           <nav className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {isFarmer && (
-              <Link href="/farmer" className="btn-download py-1.5 px-3 text-xs font-medium rounded-lg">
+            {isOwner && (
+              <Link href="/list-parcel" className="btn-download py-1.5 px-3 text-xs font-medium rounded-lg">
                 <PlusCircle className="w-3.5 h-3.5 text-neutral-400" />
                 <span>List parcel</span>
               </Link>
             )}
 
-            {(isFarmer || isAdmin) && (
+            {(isOwner || isAdmin) && (
               <Link href="/map" className="btn-download py-1.5 px-3 text-xs font-medium rounded-lg">
                 <Globe className="w-3.5 h-3.5 text-neutral-400" />
                 <span>{isAdmin ? 'Audit map' : 'My parcel map'}</span>
               </Link>
             )}
 
-            {(isFarmer || isBusiness) && (
+            {(isOwner || isBusiness) && (
               <Link href="/inbox" className="btn-download py-1.5 px-3 text-xs font-medium rounded-lg">
                 <MessageSquare className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Inbox</span>
@@ -381,11 +381,11 @@ export default function DashboardPage() {
         </section>
 
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-4" aria-label="Platform metrics">
-          {isFarmer && (
+          {isOwner && (
             <>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Your parcels</span>
-                <span className="text-2xl font-mono font-semibold text-white">{userPlantations.length}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{userListings.length}</span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Live listings</span>
@@ -398,7 +398,7 @@ export default function DashboardPage() {
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Total area listed</span>
                 <span className="text-2xl font-mono font-semibold text-white">
-                  {userPlantations.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1)} <span className="text-xs text-neutral-400">ha</span>
+                  {userListings.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1)} <span className="text-xs text-neutral-400">ha</span>
                 </span>
               </div>
             </>
@@ -407,7 +407,7 @@ export default function DashboardPage() {
             <>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Pending audits</span>
-                <span className="text-2xl font-mono font-semibold text-white">{pendingPlantations.length}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{pendingListings.length}</span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Live parcels</span>
@@ -419,7 +419,7 @@ export default function DashboardPage() {
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">All submissions</span>
-                <span className="text-2xl font-mono font-semibold text-white">{plantations.length}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{listings.length}</span>
               </div>
             </>
           )}
@@ -427,21 +427,21 @@ export default function DashboardPage() {
             <>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Live parcels</span>
-                <span className="text-2xl font-mono font-semibold text-white">{livePlantations.length}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{liveListings.length}</span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Districts covered</span>
-                <span className="text-2xl font-mono font-semibold text-white">{new Set(livePlantations.map((p) => p.locationName)).size}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{new Set(liveListings.map((p) => p.locationName)).size}</span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Total area available</span>
                 <span className="text-2xl font-mono font-semibold text-white">
-                  {livePlantations.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1)} <span className="text-xs text-neutral-400 font-normal">ha</span>
+                  {liveListings.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1)} <span className="text-xs text-neutral-400 font-normal">ha</span>
                 </span>
               </div>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">With asking price</span>
-                <span className="text-2xl font-mono font-semibold text-white">{livePlantations.filter((p) => p.price != null).length}</span>
+                <span className="text-2xl font-mono font-semibold text-white">{liveListings.filter((p) => p.price != null).length}</span>
               </div>
             </>
           )}
@@ -469,17 +469,17 @@ export default function DashboardPage() {
                 <h2 className="text-xl sm:text-2xl font-normal text-white">Parcel verification queue</h2>
                 <p className="text-xs text-neutral-400 mt-1">Inspect private records, sign the checklist, then publish approved parcels live</p>
               </div>
-              <span className="text-xs font-mono text-neutral-500">{pendingPlantations.length} Pending</span>
+              <span className="text-xs font-mono text-neutral-500">{pendingListings.length} Pending</span>
             </div>
 
             <div className="grid grid-cols-1 gap-5">
-              {pendingPlantations.map((plot) => (
+              {pendingListings.map((plot) => (
                 <div key={plot.id} className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 sm:p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
                     <h3 className="text-base font-semibold text-white">{plot.title}</h3>
                     <span className="text-xs text-neutral-400">
-                      Owner: <strong className="text-neutral-200 font-medium">{plot.farmer?.name}</strong>{' '}
-                      <span className="text-neutral-500">({plot.farmer?.email})</span>
+                      Owner: <strong className="text-neutral-200 font-medium">{plot.owner?.name}</strong>{' '}
+                      <span className="text-neutral-500">({plot.owner?.email})</span>
                     </span>
                   </div>
 
@@ -636,7 +636,7 @@ export default function DashboardPage() {
                 </div>
               ))}
 
-              {listReady && pendingPlantations.length === 0 && (
+              {listReady && pendingListings.length === 0 && (
                 <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-12 text-center text-sm">
                   <CheckCircle2 className="w-8 h-8 text-neutral-500 mx-auto mb-3" />
                   <p className="font-normal text-white">Verification queue is clear.</p>
@@ -647,7 +647,7 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {isFarmer && (
+        {isOwner && (
           <section className="space-y-6">
             <div className="border-b border-white/[0.08] pb-3">
               <h2 className="text-xl sm:text-2xl font-normal text-white flex items-center gap-2">
@@ -656,17 +656,17 @@ export default function DashboardPage() {
               <p className="text-xs text-neutral-400 mt-1">Verification and listing status for everything you have submitted</p>
             </div>
 
-            {userPlantations.length === 0 ? (
+            {userListings.length === 0 ? (
               listReady ? (
                 <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-10 text-center text-sm text-neutral-400">
                   No parcels yet.{' '}
-                  <Link href="/farmer" className="text-emerald-300 underline underline-offset-2">List your first parcel</Link>{' '}
+                  <Link href="/list-parcel" className="text-emerald-300 underline underline-offset-2">List your first parcel</Link>{' '}
                   — documents first, then draw the boundary.
                 </div>
               ) : null
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {userPlantations.map((plot) => (
+                {userListings.map((plot) => (
                   <div key={plot.id} className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 space-y-3">
                     <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-3">
                       <h3 className="text-base font-semibold text-white">{plot.title}</h3>
@@ -712,7 +712,7 @@ export default function DashboardPage() {
               <p className="text-xs text-neutral-400 mt-1">Document-checked by admin before listing. Inquire to open a parcel-bound thread with the owner.</p>
             </div>
 
-            {livePlantations.length === 0 ? (
+            {liveListings.length === 0 ? (
               listReady ? (
                 <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-10 text-center text-sm text-neutral-400">
                   No live parcels yet. Check back soon — new verified listings appear here.
@@ -720,7 +720,7 @@ export default function DashboardPage() {
               ) : null
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {livePlantations.map((plot) => (
+                {liveListings.map((plot) => (
                   <div key={plot.id} className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 flex flex-col gap-3">
                     <div>
                       <h3 className="font-semibold text-white line-clamp-1">{plot.title}</h3>
@@ -729,7 +729,7 @@ export default function DashboardPage() {
                     <div className="text-xs space-y-1.5 text-neutral-300">
                       <div className="flex justify-between"><span className="text-neutral-500">Area</span><span>{plot.measuredAreaHectares ?? plot.areaHectares} ha</span></div>
                       <div className="flex justify-between"><span className="text-neutral-500">Land use</span><span>{plot.landUse || '—'}</span></div>
-                      <div className="flex justify-between"><span className="text-neutral-500">Owner</span><span>{plot.farmer?.name || 'Verified owner'}</span></div>
+                      <div className="flex justify-between"><span className="text-neutral-500">Owner</span><span>{plot.owner?.name || 'Verified owner'}</span></div>
                       <div className="flex justify-between items-center">
                         <span className="text-neutral-500">Documents</span>
                         <span className="inline-flex items-center gap-1 text-emerald-300"><ShieldCheck className="w-3.5 h-3.5" /> Admin-verified</span>
@@ -755,13 +755,13 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {(isFarmer || isAdmin) && mapPlantations.length > 0 && (
+        {(isOwner || isAdmin) && mapListings.length > 0 && (
           <section className="space-y-4">
             <div className="border-b border-white/[0.08] pb-3">
               <h2 className="text-lg sm:text-xl font-normal text-white">{isAdmin ? 'Audit map' : 'Your parcel map'}</h2>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-2 overflow-hidden">
-              <RealLeafletMapContainer plantations={mapPlantations} />
+              <RealLeafletMapContainer listings={mapListings} />
             </div>
           </section>
         )}

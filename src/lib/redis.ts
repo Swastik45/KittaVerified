@@ -139,7 +139,7 @@ export async function deleteCache(key: string): Promise<void> {
 }
 
 /**
- * Clear all platform stats and plantation cache keys
+ * Clear all platform stats and listing cache keys
  */
 export async function clearPlatformCaches(): Promise<void> {
   fallbackCache.clear();

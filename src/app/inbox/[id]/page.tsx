@@ -19,7 +19,7 @@ type ThreadDetail = {
   id: string;
   buyerId: string;
   ownerId: string;
-  plantation: { id: string; title: string; locationName: string; price: number | null; listingStatus: string };
+  listing: { id: string; title: string; locationName: string; price: number | null; listingStatus: string };
   buyer: { id: string; name: string };
   owner: { id: string; name: string };
   messages: ThreadMessage[];
@@ -106,9 +106,9 @@ export default function ThreadPage() {
             <span>Inbox</span>
           </Link>
           <div className="min-w-0">
-            <div className="font-bold text-sm truncate">{thread?.plantation.title || 'Parcel inquiry'}</div>
+            <div className="font-bold text-sm truncate">{thread?.listing.title || 'Parcel inquiry'}</div>
             <div className="text-xs opacity-55 truncate">
-              with {otherParty} · {thread?.plantation.price != null ? `Rs ${thread.plantation.price.toLocaleString()} NPR` : 'Price on request'}
+              with {otherParty} · {thread?.listing.price != null ? `Rs ${thread.listing.price.toLocaleString()} NPR` : 'Price on request'}
             </div>
           </div>
         </div>

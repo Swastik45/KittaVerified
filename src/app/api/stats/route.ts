@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
-import { ListingStatus, PlantationStatus, Role } from '@prisma/client';
+import { ListingStatus, VerificationStatus, Role } from '@prisma/client';
 import { getCache, setCache } from '@/lib/redis';
 
 const STATS_CACHE_KEY = 'carbon:stats:global';
@@ -14,13 +14,13 @@ export async function GET() {
 
     const [totalListings, liveListings, pendingListings, ownersCount, buyersCount, verifiedDocs, totalHectaresAggregate] =
       await Promise.all([
-        prisma.plantation.count(),
-        prisma.plantation.count({ where: { listingStatus: ListingStatus.LIVE } }),
-        prisma.plantation.count({ where: { status: PlantationStatus.PENDING } }),
+        prisma.parcelListing.count(),
+        prisma.parcelListing.count({ where: { listingStatus: ListingStatus.LIVE } }),
+        prisma.parcelListing.count({ where: { status: VerificationStatus.PENDING } }),
         prisma.user.count({ where: { role: Role.OWNER } }),
         prisma.user.count({ where: { role: Role.BUYER } }),
         prisma.landVerification.count({ where: { status: 'VERIFIED' } }),
-        prisma.plantation.aggregate({ _sum: { areaHectares: true } }),
+        prisma.parcelListing.aggregate({ _sum: { areaHectares: true } }),
       ]);
 
     const statsResult = {

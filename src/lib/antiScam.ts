@@ -9,7 +9,7 @@ export type AntiScamResult = {
   recommendation: string;
 };
 
-export async function evaluatePlantationScamRisk(params: {
+export async function evaluateListingScamRisk(params: {
   latitude: number;
   longitude: number;
   areaHectares: number;
