@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { comparePassword, sendAccountVerificationOtp } from '@/lib/auth';
 import { attachSessionCookie } from '@/lib/session';
-import { hasAdminAccess } from '@/lib/adminBypass';
-import { Role } from '@prisma/client';
 
 export async function POST(request: Request) {
   try {
@@ -15,7 +13,7 @@ export async function POST(request: Request) {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-    let user = await prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
 
@@ -26,14 +24,6 @@ export async function POST(request: Request) {
     const passwordMatch = await comparePassword(password, user.passwordHash);
     if (!passwordMatch) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
-    }
-
-    // Ensure ADMIN role if email is in admin bypass list
-    if (hasAdminAccess(normalizedEmail) && user.role !== Role.ADMIN) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: { role: Role.ADMIN },
-      });
     }
 
     if (!user.isActive) {

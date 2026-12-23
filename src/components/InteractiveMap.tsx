@@ -30,12 +30,32 @@ export type PlantationPlot = {
   creditsIssued: number;
   landParcelId?: string;
   documentUrl?: string;
+  landVerification?: {
+    district?: string;
+    municipality?: string;
+    wardNo?: string;
+    kittaNo?: string;
+    sheetNo?: string | null;
+    malpotVerified?: boolean;
+    noEncumbranceConfirmed?: boolean;
+    napiMapVerified?: boolean;
+    taxCleared?: boolean;
+    status: string;
+    verifiedAt: string | null;
+    rejectionReason?: string | null;
+    documents: {
+      lalpurja: boolean;
+      citizenship: boolean;
+      naksa: boolean;
+      taxReceipt: boolean;
+    };
+  } | null;
   boundaryGeoJson?: string | null;
   ndviObservations?: NdviObservationSummary[];
   farmer?: {
     id: string;
     name: string;
-    email: string;
+    email?: string;
     companyName: string | null;
   };
 };

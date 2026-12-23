@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 import { Role } from '@prisma/client';
-import { hasAdminAccess } from '@/lib/adminBypass';
 import { measureAndStoreNdvi, getLatestNdviObservation } from '@/lib/ndviMeasure';
 import { isSentinelHubConfigured } from '@/lib/sentinelHub';
 
@@ -28,7 +27,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Plantation not found.' }, { status: 404 });
     }
 
-    const isAdmin = user.role === Role.ADMIN || hasAdminAccess(user.email);
+    const isAdmin = user.role === Role.ADMIN;
     if (!isAdmin && plantation.farmerId !== user.id) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
@@ -89,7 +88,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Plantation not found.' }, { status: 404 });
     }
 
-    const isAdmin = user.role === Role.ADMIN || hasAdminAccess(user.email);
+    const isAdmin = user.role === Role.ADMIN;
     if (!isAdmin && plantation.farmerId !== user.id) {
       return NextResponse.json({ error: 'Forbidden. Only the plot owner or an admin can request NDVI measurement.' }, { status: 403 });
     }

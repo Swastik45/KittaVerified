@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
+import { getUserFromRequest } from '@/lib/session';
 
 function escapeHtml(value: string): string {
   return value
@@ -29,6 +31,11 @@ function certStyles(): string {
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
+    const user = await getUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    }
+    const isAdmin = user.role === Role.ADMIN;
     const id = params.id;
 
     const purchase = await prisma.carbonPurchase.findFirst({
@@ -45,6 +52,9 @@ export async function GET(request: Request, { params }: { params: { id: string }
     });
 
     if (purchase) {
+      if (!isAdmin && purchase.businessId !== user.id && purchase.plantation.farmerId !== user.id) {
+        return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      }
       const obs = purchase.plantation.ndviObservations[0];
       const area = purchase.plantation.measuredAreaHectares ?? purchase.plantation.areaHectares;
       const htmlContent = `
@@ -135,6 +145,9 @@ export async function GET(request: Request, { params }: { params: { id: string }
     });
 
     if (plantation) {
+      if (!isAdmin && plantation.farmerId !== user.id) {
+        return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      }
       const obs = plantation.ndviObservations[0];
       const area = plantation.measuredAreaHectares ?? plantation.areaHectares;
       const htmlContent = `

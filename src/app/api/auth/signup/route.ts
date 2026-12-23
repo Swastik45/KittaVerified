@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { hashPassword, validatePasswordStrength, sendAccountVerificationOtp } from '@/lib/auth';
 import { isValidEmail } from '@/lib/email';
-import { hasAdminAccess } from '@/lib/adminBypass';
 import { Role } from '@prisma/client';
 
 export async function POST(request: Request) {
@@ -39,15 +38,8 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
     
-    // Auto-grant ADMIN role if email matches admin list (e.g., psamarpaudel@gmail.com)
-    let assignedRole: Role = Role.FARMER;
-    if (hasAdminAccess(normalizedEmail)) {
-      assignedRole = Role.ADMIN;
-    } else if (role === 'BUSINESS' || role === 'COMPANY') {
-      assignedRole = Role.BUSINESS;
-    } else if (role === 'ADMIN') {
-      assignedRole = Role.ADMIN;
-    }
+    const assignedRole: Role =
+      role === 'BUSINESS' || role === 'COMPANY' ? Role.BUSINESS : Role.FARMER;
 
     await prisma.user.create({
       data: {
@@ -63,7 +55,7 @@ export async function POST(request: Request) {
     await sendAccountVerificationOtp(normalizedEmail);
 
     return NextResponse.json({
-      message: `Registration successful! Verification code sent to your email. ${assignedRole === Role.ADMIN ? '(Admin Privileges Granted)' : ''}`,
+      message: 'Registration successful! Verification code sent to your email.',
       requiresOtp: true,
       email: normalizedEmail,
       role: assignedRole,

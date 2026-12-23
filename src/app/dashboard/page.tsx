@@ -44,6 +44,29 @@ type PlotRiskInfo = {
   recommendation: string;
 };
 
+type LandReviewChecks = {
+  malpotVerified: boolean;
+  noEncumbranceConfirmed: boolean;
+  napiMapVerified: boolean;
+  taxCleared: boolean;
+};
+
+type LandVerificationDetails = {
+  district: string;
+  municipality: string;
+  wardNo: string;
+  kittaNo: string;
+  sheetNo: string | null;
+  ownerCitizenshipNo: string;
+  status: string;
+  documents: {
+    lalpurja: boolean;
+    citizenship: boolean;
+    naksa: boolean;
+    taxReceipt: boolean;
+  };
+} & LandReviewChecks;
+
 const USER_CACHE_KEY = 'cc_dashboard_user';
 const PLOTS_CACHE_KEY = 'cc_dashboard_plots';
 
@@ -75,6 +98,10 @@ export default function DashboardPage() {
   const [remeasuringId, setRemeasuringId] = useState<string | null>(null);
   const [plotRisks, setPlotRisks] = useState<Record<string, PlotRiskInfo>>({});
   const [acknowledgeRisk, setAcknowledgeRisk] = useState(false);
+  const [landVerificationDetails, setLandVerificationDetails] = useState<Record<string, LandVerificationDetails>>({});
+  const [landReviewChecks, setLandReviewChecks] = useState<Record<string, LandReviewChecks>>({});
+  const [landDocumentUrls, setLandDocumentUrls] = useState<Record<string, Record<string, string>>>({});
+  const [loadingLandVerificationId, setLoadingLandVerificationId] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
@@ -193,6 +220,73 @@ export default function DashboardPage() {
       fetchData();
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'Verification workflow failed.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleLoadLandVerification = async (plantationId: string) => {
+    setLoadingLandVerificationId(plantationId);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/plantations/${plantationId}/land-verification`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load land verification.');
+      if (!data.verification) throw new Error('No land verification submission was found.');
+      const verification = data.verification as LandVerificationDetails;
+      setLandVerificationDetails((current) => ({ ...current, [plantationId]: verification }));
+      setLandReviewChecks((current) => ({
+        ...current,
+        [plantationId]: {
+          malpotVerified: verification.malpotVerified,
+          noEncumbranceConfirmed: verification.noEncumbranceConfirmed,
+          napiMapVerified: verification.napiMapVerified,
+          taxCleared: verification.taxCleared,
+        },
+      }));
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Failed to load land verification.' });
+    } finally {
+      setLoadingLandVerificationId(null);
+    }
+  };
+
+  const handlePrepareLandDocument = async (plantationId: string, documentType: string) => {
+    try {
+      const res = await fetch(
+        `/api/plantations/${plantationId}/land-verification/documents/${documentType}`,
+        { cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not open private document.');
+      setLandDocumentUrls((current) => ({
+        ...current,
+        [plantationId]: { ...current[plantationId], [documentType]: data.url },
+      }));
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Could not open private document.' });
+    }
+  };
+
+  const handleSaveLandReview = async (plantationId: string) => {
+    const checks = landReviewChecks[plantationId];
+    if (!checks) return;
+    setActionLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/admin/plantations/${plantationId}/land-verification`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...checks, status: 'VERIFIED' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Land verification review failed.');
+      setMessage({ type: 'success', text: data.message });
+      await fetchData();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Land verification review failed.' });
     } finally {
       setActionLoading(false);
     }
@@ -766,20 +860,133 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {plot.documentUrl && (
-                    <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-lg flex items-center justify-between text-xs gap-3">
-                      <span className="text-neutral-300 font-normal">Land title certificate (Lalpurja)</span>
-                      <a
-                        href={plot.documentUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-neutral-300 hover:text-white underline underline-offset-4 flex items-center gap-1.5 shrink-0"
-                      >
-                        <span>View document</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                  <div className="p-4 bg-white/[0.02] border border-white/[0.06] rounded-lg space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs text-neutral-300 font-medium">Land verification</div>
+                        <div className="text-[11px] text-neutral-500 mt-1">
+                          {plot.landVerification
+                            ? `${plot.landVerification.district}, ${plot.landVerification.municipality} · Ward ${plot.landVerification.wardNo} · Kitta ${plot.landVerification.kittaNo}${plot.landVerification.sheetNo ? ` · Sheet ${plot.landVerification.sheetNo}` : ''}`
+                            : 'No land verification submission'}
+                        </div>
+                      </div>
+                      <span className="text-[11px] uppercase tracking-wide text-neutral-300">
+                        {plot.landVerification?.status || 'NOT SUBMITTED'}
+                      </span>
                     </div>
-                  )}
+
+                    {plot.landVerification && (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-neutral-400">
+                          {([
+                            ['Lalpurja', 'lalpurja'],
+                            ['Citizenship', 'citizenship'],
+                            ['Napi map', 'naksa'],
+                            ['Tax receipt', 'taxReceipt'],
+                          ] as const).map(([label, key]) => (
+                            <span key={key}>
+                              {label}: {plot.landVerification?.documents[key] ? 'uploaded' : 'missing'}
+                            </span>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleLoadLandVerification(plot.id)}
+                          disabled={loadingLandVerificationId === plot.id}
+                          className="btn-download py-2 px-3 text-xs font-medium rounded-lg"
+                        >
+                          {loadingLandVerificationId === plot.id ? 'Loading private record…' : 'Inspect private record'}
+                        </button>
+
+                        {landVerificationDetails[plot.id] && (
+                          <div className="space-y-3 border-t border-white/[0.08] pt-3">
+                            <div className="text-xs text-neutral-300">
+                              Owner citizenship number:{' '}
+                              <span className="font-mono text-white">
+                                {landVerificationDetails[plot.id].ownerCitizenshipNo}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {([
+                                ['Lalpurja', 'lalpurja'],
+                                ['Citizenship', 'citizenship'],
+                                ['Napi map', 'naksa'],
+                                ['Tax receipt', 'taxReceipt'],
+                              ] as const).map(([label, key]) => (
+                                <span key={key} className="inline-flex items-center gap-2 text-xs">
+                                  {landVerificationDetails[plot.id].documents[key] ? (
+                                    landDocumentUrls[plot.id]?.[key] ? (
+                                      <a
+                                        href={landDocumentUrls[plot.id][key]}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-emerald-300 underline underline-offset-2"
+                                      >
+                                        Open {label}
+                                      </a>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => handlePrepareLandDocument(plot.id, key)}
+                                        className="text-neutral-200 underline underline-offset-2"
+                                      >
+                                        Create private link: {label}
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-red-300">{label} missing</span>
+                                  )}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              {([
+                                ['malpotVerified', 'Malpot record verified'],
+                                ['noEncumbranceConfirmed', 'No encumbrance confirmed'],
+                                ['napiMapVerified', 'Napi map verified'],
+                                ['taxCleared', 'Land tax cleared'],
+                              ] as const).map(([key, label]) => (
+                                <label key={key} className="flex items-center gap-2 text-neutral-300">
+                                  <input
+                                    type="checkbox"
+                                    checked={landReviewChecks[plot.id]?.[key] || false}
+                                    onChange={(event) =>
+                                      setLandReviewChecks((current) => ({
+                                        ...current,
+                                        [plot.id]: {
+                                          ...(current[plot.id] || {
+                                            malpotVerified: false,
+                                            noEncumbranceConfirmed: false,
+                                            napiMapVerified: false,
+                                            taxCleared: false,
+                                          }),
+                                          [key]: event.target.checked,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                  {label}
+                                </label>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveLandReview(plot.id)}
+                              disabled={
+                                actionLoading ||
+                                plot.landVerification.status === 'VERIFIED' ||
+                                !Object.values(landReviewChecks[plot.id] || {}).every(Boolean)
+                              }
+                              className="btn-enroll py-2 px-3 text-xs font-semibold rounded-lg disabled:opacity-40"
+                            >
+                              Save land verification approval
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
 
                   <div className="pt-3 border-t border-white/[0.06] flex flex-col gap-3 bg-black/30 rounded-lg p-4">
                     <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
@@ -819,7 +1026,7 @@ export default function DashboardPage() {
 
                       <button
                         onClick={() => handleVerifyPlot(plot.id, 'APPROVE')}
-                        disabled={actionLoading}
+                        disabled={actionLoading || plot.landVerification?.status !== 'VERIFIED'}
                         className="btn-enroll py-2 px-3.5 text-xs font-semibold rounded-lg"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -836,7 +1043,7 @@ export default function DashboardPage() {
                       </button>
                     </div>
                     <p className="text-[11px] text-neutral-500 font-normal">
-                      Credits use measured Sentinel-2 NDVI observation data.
+                      Credit issuance requires approved land documents and measured Sentinel-2 NDVI data.
                     </p>
                   </div>
                 </div>
@@ -903,6 +1110,10 @@ export default function DashboardPage() {
                       <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mb-0.5">Land title parcel ID</span>
                       <span className="text-white font-medium">
                         {plot.landParcelId || 'Title registration pending'}
+                      </span>
+                      <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mt-2 mb-0.5">Land verification</span>
+                      <span className="text-white font-medium">
+                        {plot.landVerification?.status || 'Not submitted'}
                       </span>
                     </div>
                   </div>

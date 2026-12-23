@@ -7,6 +7,17 @@ import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { PlantationPlot } from '@/components/InteractiveMap';
 import PlotBoundaryDrawer, { BoundaryChange } from '@/components/PlotBoundaryDrawer';
 
+type LandDocumentType = 'lalpurja' | 'citizenship' | 'naksa' | 'taxReceipt';
+type LandDocumentUpload = { fileKey: string | null; fileName: string; uploading: boolean };
+type LandDocumentUploads = Record<LandDocumentType, LandDocumentUpload>;
+
+const EMPTY_DOCUMENTS: LandDocumentUploads = {
+  lalpurja: { fileKey: null, fileName: '', uploading: false },
+  citizenship: { fileKey: null, fileName: '', uploading: false },
+  naksa: { fileKey: null, fileName: '', uploading: false },
+  taxReceipt: { fileKey: null, fileName: '', uploading: false },
+};
+
 export default function FarmerPage() {
   const router = useRouter();
   const [plantations, setPlantations] = useState<PlantationPlot[]>([]);
@@ -22,9 +33,13 @@ export default function FarmerPage() {
   const [areaHectares, setAreaHectares] = useState('');
   const [treeSpecies, setTreeSpecies] = useState('');
   const [treeCount, setTreeCount] = useState('');
-  const [landParcelId, setLandParcelId] = useState('');
-  const [documentUrl, setDocumentUrl] = useState('');
-  const [documentName, setDocumentName] = useState('');
+  const [district, setDistrict] = useState('');
+  const [municipality, setMunicipality] = useState('');
+  const [wardNo, setWardNo] = useState('');
+  const [kittaNo, setKittaNo] = useState('');
+  const [sheetNo, setSheetNo] = useState('');
+  const [ownerCitizenshipNo, setOwnerCitizenshipNo] = useState('');
+  const [documents, setDocuments] = useState<LandDocumentUploads>(EMPTY_DOCUMENTS);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [boundaryGeoJson, setBoundaryGeoJson] = useState<GeoJSON.Polygon | null>(null);
   const [measuredAreaHa, setMeasuredAreaHa] = useState<number | null>(null);
@@ -101,33 +116,40 @@ export default function FarmerPage() {
     }
   };
 
-  const handleDocumentPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDocumentPick = async (
+    documentType: LandDocumentType,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
+    setDocuments((current) => ({
+      ...current,
+      [documentType]: { fileKey: null, fileName: file.name, uploading: true },
+    }));
     setUploadingDoc(true);
     setMessage(null);
     try {
       const body = new FormData();
       body.append('file', file);
+      body.append('documentType', documentType);
       const res = await fetch('/api/uploads/land-title', { method: 'POST', body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      setDocumentUrl(data.documentUrl);
-      setDocumentName(data.fileName || file.name);
+      setDocuments((current) => ({
+        ...current,
+        [documentType]: { fileKey: data.fileKey, fileName: data.fileName || file.name, uploading: false },
+      }));
     } catch (err: any) {
-      setDocumentUrl('');
-      setDocumentName('');
+      setDocuments((current) => ({
+        ...current,
+        [documentType]: { fileKey: null, fileName: '', uploading: false },
+      }));
       setMessage({ type: 'error', text: err?.message || 'Document upload failed.' });
     } finally {
       setUploadingDoc(false);
     }
-  };
-
-  const clearDocument = () => {
-    setDocumentUrl('');
-    setDocumentName('');
   };
 
   const handleSubmitPlot = async (e: React.FormEvent) => {
@@ -137,6 +159,11 @@ export default function FarmerPage() {
 
     if (!boundaryGeoJson) {
       setMessage({ type: 'error', text: 'Draw the plot boundary on the map first.' });
+      setSubmitting(false);
+      return;
+    }
+    if (Object.values(documents).some((document) => !document.fileKey || document.uploading)) {
+      setMessage({ type: 'error', text: 'Upload all four required land verification documents first.' });
       setSubmitting(false);
       return;
     }
@@ -154,9 +181,19 @@ export default function FarmerPage() {
           areaHectares: areaHectares || measuredAreaHa,
           treeSpecies,
           treeCount,
-          landParcelId,
-          documentUrl,
           boundaryGeoJson,
+          landVerification: {
+            district,
+            municipality,
+            wardNo,
+            kittaNo,
+            sheetNo,
+            ownerCitizenshipNo,
+            lalpurjaFileKey: documents.lalpurja.fileKey,
+            citizenshipFileKey: documents.citizenship.fileKey,
+            naksaFileKey: documents.naksa.fileKey,
+            taxReceiptFileKey: documents.taxReceipt.fileKey,
+          },
         }),
       });
 
@@ -178,9 +215,13 @@ export default function FarmerPage() {
       setAreaHectares('');
       setTreeSpecies('');
       setTreeCount('');
-      setLandParcelId('');
-      setDocumentUrl('');
-      setDocumentName('');
+      setDistrict('');
+      setMunicipality('');
+      setWardNo('');
+      setKittaNo('');
+      setSheetNo('');
+      setOwnerCitizenshipNo('');
+      setDocuments(EMPTY_DOCUMENTS);
       setBoundaryGeoJson(null);
       setMeasuredAreaHa(null);
       fetchMyPlantations();
@@ -311,17 +352,29 @@ export default function FarmerPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">
-                    Lalpurja / land parcel ID *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={landParcelId}
-                    onChange={(e) => setLandParcelId(e.target.value)}
-                    className="w-full input-field font-mono text-sm py-3"
-                  />
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">District *</label>
+                  <input required maxLength={100} value={district} onChange={(e) => setDistrict(e.target.value)} className="w-full input-field text-sm py-3" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Municipality / rural municipality *</label>
+                  <input required maxLength={100} value={municipality} onChange={(e) => setMunicipality(e.target.value)} className="w-full input-field text-sm py-3" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Ward number *</label>
+                  <input required inputMode="numeric" pattern="[1-9][0-9]{0,2}" maxLength={3} value={wardNo} onChange={(e) => setWardNo(e.target.value)} className="w-full input-field font-mono text-sm py-3" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Kitta number *</label>
+                  <input required maxLength={64} value={kittaNo} onChange={(e) => setKittaNo(e.target.value)} className="w-full input-field font-mono text-sm py-3" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 opacity-70">Sheet number</label>
+                  <input maxLength={64} value={sheetNo} onChange={(e) => setSheetNo(e.target.value)} className="w-full input-field font-mono text-sm py-3" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-1.5 text-emerald-400">Owner citizenship number *</label>
+                  <input required maxLength={64} autoComplete="off" value={ownerCitizenshipNo} onChange={(e) => setOwnerCitizenshipNo(e.target.value)} className="w-full input-field font-mono text-sm py-3" />
                 </div>
 
                 <div>
@@ -375,46 +428,40 @@ export default function FarmerPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-sm font-semibold mb-1.5 opacity-70">
-                    Lalpurja / land title scan
-                  </label>
-                  <p className="text-xs opacity-55 mb-2 leading-relaxed">
-                    Upload a photo or PDF of your land title — not a website link.
-                  </p>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                    <label className="inline-flex items-center justify-center gap-2 px-5 py-3 btn-enroll text-sm font-bold cursor-pointer disabled:opacity-50">
-                      <input
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,.pdf,.jpg,.jpeg,.png,.webp"
-                        className="hidden"
-                        disabled={uploadingDoc}
-                        onChange={handleDocumentPick}
-                      />
-                      {uploadingDoc ? 'Uploading…' : documentUrl ? 'Replace file' : 'Choose file'}
-                    </label>
-                    {documentUrl ? (
-                      <div className="flex items-center gap-3 text-sm min-w-0">
-                        <a
-                          href={documentUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-semibold text-emerald-400 truncate hover:underline"
-                        >
-                          {documentName || 'Uploaded document'}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={clearDocument}
-                          className="text-xs font-bold portal-danger px-2 py-1 shrink-0"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-sm opacity-50">PDF or image · max 8 MB</span>
-                    )}
+                <div className="sm:col-span-2 space-y-3">
+                  <div>
+                    <label className="block text-sm font-semibold mb-1.5 opacity-70">Required land verification documents</label>
+                    <p className="text-xs opacity-55 leading-relaxed">Files are stored privately. Only you and authorized administrators can open them.</p>
                   </div>
+                  {([
+                    ['lalpurja', 'Lalpurja / land title'],
+                    ['citizenship', 'Owner citizenship document'],
+                    ['naksa', 'Napi map / parcel map'],
+                    ['taxReceipt', 'Land tax receipt'],
+                  ] as const).map(([documentType, label]) => (
+                    <div key={documentType} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-white/10">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold">{label} *</div>
+                        <div className="text-xs opacity-60 truncate">
+                          {documents[documentType].uploading
+                            ? 'Uploading…'
+                            : documents[documentType].fileKey
+                              ? documents[documentType].fileName
+                              : 'PDF, JPG, PNG, or WEBP · max 8 MB'}
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center justify-center px-4 py-2 btn-enroll text-xs font-bold cursor-pointer shrink-0">
+                        <input
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+                          className="hidden"
+                          disabled={uploadingDoc}
+                          onChange={(e) => handleDocumentPick(documentType, e)}
+                        />
+                        {documents[documentType].fileKey ? 'Replace file' : 'Choose file'}
+                      </label>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="sm:col-span-2">
@@ -473,6 +520,9 @@ export default function FarmerPage() {
                   </div>
                   <p className="text-xs font-mono text-emerald-400">
                     {plot.landParcelId || 'No parcel ID'}
+                  </p>
+                  <p className="text-xs text-neutral-400">
+                    Land verification: <span className="font-semibold text-white">{plot.landVerification?.status || 'Not submitted'}</span>
                   </p>
                   <div className="grid grid-cols-2 gap-3 text-sm pt-2 border-t border-white/10">
                     <div>
