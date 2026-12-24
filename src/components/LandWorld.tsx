@@ -221,13 +221,25 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      opacity: 0.72,
+      fog: false,
+      opacity: 0.88,
     });
-    disposables.push(sunSpriteMat);
+    const sunCoreMat = new THREE.SpriteMaterial({
+      map: makeGlowTexture('rgba(255,250,232,1)', 'rgba(255,214,140,0.65)'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      opacity: 0.96,
+    });
+    disposables.push(sunSpriteMat, sunCoreMat);
     const sunSprite = new THREE.Sprite(sunSpriteMat);
-    sunSprite.position.set(-85, 34, -230);
-    sunSprite.scale.set(130, 130, 1);
-    scene.add(sunSprite);
+    sunSprite.position.set(-28, 44, -225);
+    sunSprite.scale.set(145, 145, 1);
+    const sunCore = new THREE.Sprite(sunCoreMat);
+    sunCore.position.set(-28, 44, -225);
+    sunCore.scale.set(42, 42, 1);
+    scene.add(sunSprite, sunCore);
 
     // ---------------------------------------------------------------
     // Terrain: Terai -> terraced hills -> snow ridge
@@ -804,8 +816,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       scene.add(bases, roofs);
     }
 
-    // Working animals — bundled GLB horses galloping along the road,
-    // ping-ponging between turnaround points with their gait animation playing
+    // Single bundled GLB horse galloping naturally along the full valley road
     type Runner = {
       model: THREE.Object3D;
       mixer: THREE.AnimationMixer | null;
@@ -814,14 +825,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       speed: number;
       minT: number;
       maxT: number;
+      yaw: number;
     };
     const runners: Runner[] = [];
     {
       const loader = new GLTFLoader();
-      const spots = [
-        { t: 0.2, scale: 0.0095, speed: 0.011 },
-        { t: 0.55, scale: 0.0078, speed: 0.009 },
-      ];
+      const spots = [{ t: 0.18, scale: 0.012, speed: 0.036 }];
       for (const spot of spots) {
         loader.load(
           '/models/Horse.glb',
@@ -835,7 +844,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
             let mixer: THREE.AnimationMixer | null = null;
             if (gltf.animations.length > 0) {
               mixer = new THREE.AnimationMixer(model);
-              mixer.clipAction(gltf.animations[0]).play();
+              const action = mixer.clipAction(gltf.animations[0]);
+              action.timeScale = 1.15;
+              action.play();
             }
             scene.add(model);
             runners.push({
@@ -844,8 +855,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               t: spot.t,
               dir: 1,
               speed: spot.speed,
-              minT: Math.max(0.03, spot.t - 0.13),
-              maxT: Math.min(0.97, spot.t + 0.13),
+              minT: 0.06,
+              maxT: 0.88,
+              yaw: 0,
             });
           },
           undefined,
@@ -903,8 +915,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       ];
       defs.forEach((def, i) => {
         const pt = curve.getPointAt(def.t);
-        const center = new THREE.Vector3(pt.x + (cellHash(i, 73) - 0.5) * 16, 0, pt.z);
-        center.y = terrainHeight(center.x, center.z) + 7 + cellHash(i, 79) * 3;
+        const side = i % 2 === 0 ? -1 : 1;
+        const center = new THREE.Vector3(pt.x + side * (14 + cellHash(i, 73) * 8), 0, pt.z);
+        center.y = terrainHeight(center.x, center.z) + 14.5 + cellHash(i, 79) * 4;
         loader.load(
           def.url,
           (gltf) => {
@@ -1126,9 +1139,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       riverShimmerTex.offset.y = Math.sin(t * 0.65) * 0.06 * motion;
       riverShimmerMat.opacity = 0.16 + Math.sin(t * 1.15) * 0.06 * motion;
 
-      // Peaceful sunlit breathing + subtle golden drift
-      sun.intensity = 2.75 + Math.sin(t * 0.35) * 0.22 * motion;
-      sunSpriteMat.opacity = 0.85 + Math.sin(t * 0.45) * 0.12 * motion;
+      // Visible peaceful sunlit breathing + gentle halo drift
+      const sunPulse = Math.sin(t * 0.55) * motion;
+      sun.intensity = 2.65 + sunPulse * 0.35;
+      sunSpriteMat.opacity = 0.78 + sunPulse * 0.16;
+      sunSprite.scale.setScalar(142 + sunPulse * 14);
+      sunCore.scale.setScalar(40 + sunPulse * 5);
 
       for (const cloud of clouds) {
         cloud.position.x += delta * 0.55 * motion;
@@ -1154,7 +1170,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         bird.mixer?.update(delta * motion);
       }
 
-      // Horses gallop along the road, turning around at their bounds
+      // Single horse gallops smoothly along the full road with natural pace and turns
       for (const runner of runners) {
         runner.t += runner.dir * runner.speed * delta * motion;
         if (runner.t > runner.maxT) {
@@ -1167,12 +1183,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         curve.getPointAt(runner.t, runnerPt);
         curve.getTangentAt(runner.t, runnerTan);
         runnerRight.crossVectors(runnerTan, worldUp).normalize();
-        // Same offset constant as the road ribbon (was hard-coded asymmetric 11 / 8.5)
         const hx = runnerPt.x + runnerRight.x * ROAD_OFFSET;
         const hz = runnerPt.z + runnerRight.z * ROAD_OFFSET;
         runner.model.position.set(hx, terrainHeight(hx, hz) + 0.22, hz);
-        runner.model.rotation.y = Math.atan2(runnerTan.x * runner.dir, runnerTan.z * runner.dir);
-        runner.mixer?.update(delta * motion * 1.6);
+        const targetYaw = Math.atan2(runnerTan.x * runner.dir, runnerTan.z * runner.dir);
+        const diff = Math.atan2(Math.sin(targetYaw - runner.yaw), Math.cos(targetYaw - runner.yaw));
+        runner.yaw += diff * Math.min(1, delta * 5.0);
+        runner.model.rotation.y = runner.yaw;
+        runner.mixer?.update(delta * motion * 2.2);
       }
 
       if (motesObj && !isCoarsePointer) {
