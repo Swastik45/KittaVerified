@@ -53,7 +53,18 @@ for (const key of ['DATABASE_URL', 'DIRECT_URL', 'JWT_SECRET', 'SUPABASE_URL', '
   check(`.env.example documents ${key}`, envExample.includes(key));
 }
 
-// 6. Private buckets only — landing-photo + land-verification uploads must not create public buckets
+// 6. Cookie-reading routes must be force-dynamic (no build-time prerender attempts)
+for (const route of [
+  'src/app/api/threads/route.ts',
+  'src/app/api/threads/[id]/route.ts',
+  'src/app/api/listings/route.ts',
+  'src/app/api/auth/me/route.ts',
+]) {
+  const text = readFileSync(join(ROOT, route), 'utf8');
+  check(`${route} is force-dynamic`, text.includes("dynamic = 'force-dynamic'"));
+}
+
+// 7. Private buckets only — landing-photo + land-verification uploads must not create public buckets
 const uploadSources = [
   readFileSync(join(ROOT, 'src/app/api/uploads/land-title/route.ts'), 'utf8'),
   readFileSync(join(ROOT, 'src/app/api/uploads/listing-photo/route.ts'), 'utf8'),

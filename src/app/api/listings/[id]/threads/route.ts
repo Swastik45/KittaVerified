@@ -6,6 +6,7 @@ import { getUserFromRequest } from '@/lib/session';
 type RouteContext = { params: { id: string } };
 
 export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
 
 /** Create (or fetch existing) inquiry thread for a LIVE listing. Buyer-initiated only. */
 export async function POST(request: Request, { params }: RouteContext) {

@@ -8,6 +8,7 @@ import { LISTING_PHOTOS_BUCKET } from '@/lib/landVerification';
 type RouteContext = { params: { id: string } };
 
 export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {
   try {

@@ -4,6 +4,8 @@ import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 
 export const preferredRegion = 'icn1';
+// Reads session cookies — must never be statically prerendered at build.
+export const dynamic = 'force-dynamic';
 
 /** List threads for the current user (buyer or owner side). Admin context not listed here. */
 export async function GET(request: Request) {

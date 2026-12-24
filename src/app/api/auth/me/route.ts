@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/session';
 
 export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {

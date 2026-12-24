@@ -70,6 +70,7 @@ async function districtMismatch(
 // Pin functions near the Supabase pooler region (ap-northeast-2 = Seoul)
 // to minimise per-query round-trip latency.
 export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
