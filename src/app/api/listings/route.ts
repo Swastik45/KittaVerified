@@ -7,16 +7,7 @@ import { ListingStatus, VerificationStatus, Prisma, Role } from '@prisma/client'
 import { clearPlatformCaches } from '@/lib/redis';
 import { validateBoundary, isInsideNepal } from '@/lib/geoArea';
 import { parseLandVerificationInput, validateLandDocumentKeys } from '@/lib/landVerification';
-
-function normalizeDistrict(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/\bdistrict\b/g, '')
-    .replace(/[^a-z\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import { districtsMatch } from '@/lib/district';
 
 function polygonCentroid(polygon: { coordinates: number[][][] }): { lat: number; lng: number } | null {
   const ring = polygon.coordinates?.[0];
@@ -34,14 +25,15 @@ function polygonCentroid(polygon: { coordinates: number[][][] }): { lat: number;
  * Binding check: the drawn plot must actually be in the declared district.
  * Reverse-geocodes the polygon centroid (Nominatim) and compares districts.
  * Returns a mismatch message, or null when acceptable/unverifiable.
- * Non-Latin (e.g. Devanagari) declared districts skip the hard check —
- * district names in English are expected on the submission form.
+ * District names are canonicalised across English / Devanagari and common
+ * spelling variants (`src/lib/district.ts`); an unknown Devanagari name skips
+ * the hard check instead of falsely rejecting a legitimate plot.
  */
 async function districtMismatch(
   polygon: { coordinates: number[][][] },
   declaredDistrict: string
 ): Promise<string | null> {
-  if (!/^[a-zA-Z\s.'-]+$/.test(declaredDistrict)) return null;
+  if (!/^[a-zA-Z\s.'-]+$/.test(declaredDistrict) && !/[\u0900-\u097F]/.test(declaredDistrict)) return null;
   const centroid = polygonCentroid(polygon);
   if (!centroid) return null;
 
@@ -50,13 +42,21 @@ async function districtMismatch(
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${centroid.lat}&lon=${centroid.lng}&zoom=10`,
-      { headers: { 'User-Agent': 'KittaVerified/1.0 (parcel-district-check)' }, signal: controller.signal }
+      {
+        headers: {
+          'User-Agent': 'KittaVerified/1.0 (parcel-district-check)',
+          // Ask for English names; the canonicaliser below still handles
+          // Devanagari responses (e.g. "पर्सा जिल्ला" → "parsa").
+          'accept-language': 'en',
+        },
+        signal: controller.signal,
+      }
     );
     if (!res.ok) return null;
     const data = await res.json();
     const detected: string | undefined = data.address?.county || data.address?.state_district;
     if (!detected) return null;
-    if (normalizeDistrict(detected) !== normalizeDistrict(declaredDistrict)) {
+    if (districtsMatch(detected, declaredDistrict) === false) {
       return `Plot location district (${detected}) does not match declared district (${declaredDistrict}). Draw the boundary on the actual parcel land.`;
     }
     return null;

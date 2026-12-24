@@ -148,6 +148,29 @@ check(
   listingsRoute.includes('...(isBuyer ? {} : { landParcelId })')
 );
 
+// 14. District matching handles English/Devanagari (Nominatim returned
+//     "पर्सा जिल्ला" against a declared "Parsa") and every Nominatim call asks
+//     for English names.
+const districtLib = readFileSync(join(ROOT, 'src/lib/district.ts'), 'utf8');
+check(
+  'district canonicaliser maps Devanagari districts and strips जिल्ला',
+  districtLib.includes("पर्सा: 'parsa'") && districtLib.includes('जिल्ला') && districtLib.includes('districtsMatch')
+);
+check(
+  'listings district check uses districtsMatch (no ASCII-only normaliser)',
+  listingsRoute.includes('districtsMatch(detected, declaredDistrict)') && !listingsRoute.includes('function normalizeDistrict(')
+);
+const nominatimFiles = [
+  'src/app/api/listings/route.ts',
+  'src/app/api/geo/search/route.ts',
+  'src/app/api/geo/reverse/route.ts',
+  'src/lib/geoVerification.ts',
+];
+const missingAcceptLanguage = nominatimFiles.filter(
+  (f) => !readFileSync(join(ROOT, f), 'utf8').includes("'accept-language': 'en'")
+);
+check('all Nominatim requests ask for English names', missingAcceptLanguage.length === 0, missingAcceptLanguage.join(', '));
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);

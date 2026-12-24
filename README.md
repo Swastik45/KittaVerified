@@ -16,7 +16,7 @@ Land deals in Nepal fail on trust: *is this kitta real, clear-titled, and truly 
 
 1. **Owner signs up** (email + password, activated by a 6-digit email OTP) and opens `/list-parcel`.
 2. **Documents first** — the owner enters district, municipality, ward, kitta, sheet and citizenship details, and uploads four documents: **lalpurja, citizenship, naksha map, tax receipt**. Files go to a private bucket and the lalpurja is SHA-256 hashed.
-3. **Boundary second** — the map flies to the declared district/municipality; the owner draws the parcel polygon. The server checks the polygon is inside Nepal, measures its area, and rejects plots whose centroid reverse-geocodes to a different district than the one declared. The same district/municipality/ward/kitta can only be listed once platform-wide.
+3. **Boundary second** — the map flies to the declared district/municipality; the owner draws the parcel polygon. The server checks the polygon is inside Nepal, measures its area, and rejects plots whose centroid reverse-geocodes to a different district than the one declared (names are compared after canonicalising English/Devanagari spellings). The same district/municipality/ward/kitta can only be listed once platform-wide.
 4. **Admin verification** — an `ADMIN` opens `/dashboard`, reviews the four documents through short-lived signed URLs, and signs the four-point checklist (Malpot record checked, no encumbrance, naksha verified, tax cleared). The admin's user id and timestamp are recorded.
 5. **Publish** — only a fully `VERIFIED` land verification with all four checks and all four documents lets the admin approve the listing, which moves it to `LIVE`. Rejection requires a reason and withdraws the listing.
 6. **Buyer inquiry** — buyers (`BUYER` / `COMPANY`) see only live listings with parcel identifiers redacted. A buyer can open one inquiry thread per listing and exchange text + photos; messages and photos stay attached to that parcel's record.
@@ -24,7 +24,7 @@ Land deals in Nepal fail on trust: *is this kitta real, clear-titled, and truly 
 ## Features
 
 - **Lalpurja-first listing flow** — parcel identifiers and documents come first; the map then auto-locates the declared district/municipality and the owner draws the boundary inside that area.
-- **District binding (server-enforced)** — submission reverse-geocodes the polygon centroid and rejects plots drawn outside the declared district.
+- **District binding (server-enforced)** — submission reverse-geocodes the polygon centroid and rejects plots drawn outside the declared district. Nominatim is asked for English names, and `src/lib/district.ts` canonicalises all 77 districts across Devanagari ↔ Latin, strips `जिल्ला`/`District` suffixes and common spelling variants; an unmappable Devanagari name skips the hard check rather than falsely rejecting a valid plot.
 - **Private document vault** — citizenship, lalpurja, naksa and tax documents live in a private Supabase bucket; reads are owner/admin-only via 60-second signed URLs. Sensitive identifiers (citizenship number, file keys) are never exposed in listing payloads.
 - **Admin verification queue** — inspect private records, review all four documents, sign the four-point checklist. Publishing requires a completed verification.
 - **Parcel uniqueness** — a district/municipality/ward/kitta can only be listed once, platform-wide.
@@ -99,7 +99,7 @@ Vercel Functions — pinned to icn1 (Seoul, next to the DB)
 |---|---|---|
 | Upload | `POST /api/uploads/land-title` | Owner-only, max 8 MB, file type detected from magic bytes (PDF/JPG/PNG/WEBP), stored at `${userId}/${type}/${uuid}.${ext}` in private bucket `land-verification-private` |
 | Input validation | `src/lib/landVerification.ts` | Required district/municipality/ward/kitta/sheet/citizenship fields; every file key must belong to the caller's prefix and exist in storage; lalpurja is hashed (SHA-256) |
-| Geospatial checks | `POST /api/listings` + `src/lib/geoArea.ts` | Boundary parsed/closed, polygon inside Nepal bounds, area measured in hectares, centroid reverse-geocoded to confirm the declared district |
+| Geospatial checks | `POST /api/listings` + `src/lib/geoArea.ts`, `src/lib/district.ts` | Boundary parsed/closed, polygon inside Nepal bounds, area measured in hectares, centroid reverse-geocoded to confirm the declared district (English/Devanagari canonical comparison) |
 | Uniqueness | `ParcelListing.landParcelId` + `LandVerification` unique key | One district/municipality/ward/kitta can only be submitted once |
 | Review | `PATCH /api/admin/listings/[id]/land-verification` | Admin-only; sets the four checklist booleans and status. `VERIFIED` requires all four checks and all four documents; `REJECTED` requires a reason; `verifiedByUserId`/`verifiedAt` record accountability |
 | Publish | `POST /api/admin/verify` | Admin-only `APPROVE` requires a `VERIFIED` verification with all checks and documents, then sets listing `status = VERIFIED`, `listingStatus = LIVE`. `REJECT` withdraws the listing with a reason |
@@ -198,19 +198,20 @@ src/
     session.ts                 # JWT cookie, lazy minimal user lookup
     auth.ts                    # password hashing, OTP send/verify/reset
     landVerification.ts        # buckets, document validation/hashing, input parsing
-    geoArea.ts, geoVerification.ts, antiScam.ts  # boundary math, place matching, risk scoring
+    geoArea.ts, geoVerification.ts, district.ts, antiScam.ts  # boundary math, place matching, district canonicaliser, risk scoring
     http.ts                    # private, no-store JSON helper
     dbconnect.ts, supabaseAdmin.ts, redis.ts, email.ts
 prisma/
   schema.prisma, migrations/   # 9 migrations
 public/                        # bundled GLB models, textures, images
 tests/
-  static-checks.mjs            # fast source invariants (34 checks, no DB/server needed)
+  static-checks.mjs            # fast source invariants (37 checks, no DB/server needed)
+  district.mjs                 # Nepal district name matching unit cases (Devanagari ↔ English)
   smoke.mjs                    # runtime status/content checks
   latency.mjs                  # cold/warm TTFB, p50/p95 budgets, burst, region checks
   README.md, BUGS.md           # test docs and living bug audit
 .github/workflows/
-  ci.yml                       # install → prisma → tsc → static checks → build
+  ci.yml                       # install → prisma → tsc → static checks + unit tests → build
   latency.yml                  # nightly + manual production latency probe
 docs/                          # static assets/screenshots
 ```
@@ -222,16 +223,17 @@ docs/                          # static assets/screenshots
 See [`tests/README.md`](tests/README.md) for full details and env vars.
 
 ```bash
-npm test               # 34 static checks (no DB/server needed)
+npm test               # 37 static checks + 21 district matching unit cases (no DB/server needed)
 npm run test:smoke     # runtime checks — needs a server (SMOKE_BASE_URL, default localhost:3000)
 npm run test:latency   # latency probe — needs a server (LATENCY_BASE_URL, default localhost:3000)
 npx tsc --noEmit       # typecheck
 npm run build          # production build
 ```
 
-- **Static checks** guard the invariants that have broken before: every API route pins `icn1`, `/api/stats` is `force-dynamic` with CDN cache headers, all six session GET routes use `noStoreJson` (never bare `NextResponse.json`), upload buckets stay private, session code lazy-loads Prisma and never selects hash/OTP columns, landing sections use `100svh` and anchor camera progress to section centers, and the latency probe keeps its spike-retry and region diagnostics.
+- **Static checks** guard the invariants that have broken before: every API route pins `icn1`, `/api/stats` is `force-dynamic` with CDN cache headers, all six session GET routes use `noStoreJson` (never bare `NextResponse.json`), upload buckets stay private, session code lazy-loads Prisma and never selects hash/OTP columns, landing sections use `100svh` and anchor camera progress to section centers, buyer listings redact parcel identifiers, Nominatim calls request English names, and the latency probe keeps its spike-retry and region diagnostics.
+- **District unit cases** (`tests/district.mjs`) transpile `src/lib/district.ts` with the installed `typescript` package and verify all matching paths used by the listing district check: Devanagari ↔ English districts (`पर्सा जिल्ला` ↔ `Parsa`), suffix stripping, and common spelling aliases. Runs on Node 20 in CI.
 - **Latency probe** measures a cold request (reported, not budgeted) plus 7 warm samples per endpoint, reporting TTFB p50/p95/max and payload bytes against p95 budgets (API ≤ 700 ms, pages ≤ 1500 ms), then a 6-request concurrent burst (≤ 2000 ms wall). It flags tiny-payload slow responses, high jitter, slow cold starts, single transient spikes (re-probed once; persistent spikes still fail) and API responses served outside `icn1`.
-- **CI** (`.github/workflows/ci.yml`) runs on pushes/PRs to `main` and `next`: install → `prisma generate`/`validate` → `tsc --noEmit` → static checks → build with dummy env (no live DB required).
+- **CI** (`.github/workflows/ci.yml`) runs on pushes/PRs to `main` and `next`: install → `prisma generate`/`validate` → `tsc --noEmit` → `npm test` (static checks + district unit cases) → build with dummy env (no live DB required).
 - **Nightly latency** (`.github/workflows/latency.yml`) runs at 02:00 UTC and on manual dispatch against the production URL from the repository variable `LATENCY_BASE_URL` (`https://kitta-verified.vercel.app`), uploading `latency.json` as an artifact.
 
 ---

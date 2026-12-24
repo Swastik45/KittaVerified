@@ -38,8 +38,8 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Static checks
-        run: node tests/static-checks.mjs
+      - name: Static checks + unit tests
+        run: npm test
 
       - name: Build
         run: npm run build

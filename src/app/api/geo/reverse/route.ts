@@ -26,6 +26,7 @@ export async function GET(request: Request) {
       {
         headers: {
           'User-Agent': 'KittaVerified/1.0 (plot-gps-label)',
+          'accept-language': 'en',
         },
         signal: controller.signal,
       }

@@ -183,6 +183,7 @@ export async function reverseGeocodeCoordinates(
       {
         headers: {
           'User-Agent': 'KittaVerifiedVerificationEngine/1.0 (support@kittaverified.com)',
+          'accept-language': 'en',
         },
         signal: controller.signal,
       }

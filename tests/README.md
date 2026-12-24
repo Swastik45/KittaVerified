@@ -4,6 +4,7 @@
 tests/
   BUGS.md            # living bug audit (frontend + backend, severity-ranked)
   static-checks.mjs  # fast source assertions — runs in CI, no DB needed
+  district.mjs       # unit cases for Nepal district name matching (Devanagari ↔ English)
   smoke.mjs          # runtime checks against a running server (status/content)
   latency.mjs        # runtime latency probe — cold vs warm, TTFB p50/p95, budgets, burst
 .github/workflows/ci.yml       # install → prisma → typecheck → static checks → build
@@ -13,7 +14,7 @@ tests/
 ## Run locally
 
 ```bash
-npm test               # static checks (seconds, no server/DB needed)
+npm test               # static checks + district matching unit cases (no DB/server needed)
 npm run test:smoke     # runtime smoke — needs `npm run dev` running (or SMOKE_BASE_URL)
 npm run test:latency   # latency probe — needs `npm run dev` running (or LATENCY_BASE_URL)
 npx tsc --noEmit       # typecheck (also part of CI)
@@ -54,7 +55,7 @@ Quick diagnosis cheat-sheet:
 1. `npm ci`
 2. `npx prisma generate` + `npx prisma validate`
 3. `npx tsc --noEmit`
-4. `node tests/static-checks.mjs`
+4. `npm test` (static checks + district matching unit tests)
 5. `npm run build` (dummy env — no DB required at build time; `/api/stats` is `force-dynamic`)
 
 **`.github/workflows/latency.yml`** — nightly at 02:00 UTC and manual `workflow_dispatch`:
@@ -65,6 +66,7 @@ Quick diagnosis cheat-sheet:
 ## Adding checks
 
 - **Invariant/regression checks** → add to `static-checks.mjs` (keep them fast and deterministic).
+- **Pure domain logic** → add unit cases to `district.mjs` (transpiles the TS module with the installed `typescript` package so it runs on Node 20 in CI).
 - **Endpoint behaviour** → add to `smoke.mjs` (public endpoints only; authenticated flows need a seeded test user — future work).
 - **Endpoint speed** → add the endpoint to `ENDPOINTS` in `latency.mjs` with an `accept` status list and `tier` (`api` or `page`).
 - **Found a bug?** Log it in `BUGS.md` with severity + repro before fixing; flip status to `FIXED` with the commit reference.
