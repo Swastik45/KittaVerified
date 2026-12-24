@@ -49,6 +49,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = !isCoarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.opacity = '0';
+    renderer.domElement.style.transition = 'opacity 500ms ease-out';
     mount.appendChild(renderer.domElement);
 
     // ---------------------------------------------------------------
@@ -1329,6 +1331,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const tmpColorB = new THREE.Color();
     const sunsetHaloColor = new THREE.Color(0xff9c4a);
     let lastSkyTod = -1;
+    let firstFramePainted = false;
     let frame = 0;
     let lastTime = performance.now();
     let wasAmbient = ambientRef.current;
@@ -1517,6 +1520,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       }
 
       renderer.render(scene, camera);
+      if (!firstFramePainted) {
+        firstFramePainted = true;
+        renderer.domElement.style.opacity = '1';
+      }
     };
     frame = requestAnimationFrame(animate);
 

@@ -20,7 +20,7 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #000000;
+  --bg: #102026;
   --bg-soft: #111111;
   --card: rgba(17, 17, 17, 0.96);
   --card-strong: #171717;

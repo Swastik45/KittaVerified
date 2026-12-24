@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 
 const LandWorld = dynamic(() => import('@/components/LandWorld'), {
   ssr: false,
-  loading: () => <div className="w-full h-full bg-[#0b100e]" />,
+  loading: () => null,
 });
 
 /**
@@ -24,7 +24,12 @@ export default function PersistentWorld() {
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#0b100e]"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+      style={{
+        background: isLanding
+          ? 'linear-gradient(180deg, #1a4f78 0%, #3c7ba6 28%, #7ba494 56%, #d8bc84 82%, #f2e0b4 100%)'
+          : 'linear-gradient(180deg, #122130 0%, #1d323a 42%, #2b3c35 76%, #18231e 100%)',
+      }}
       aria-hidden="true"
     >
       <LandWorld ambient={!isLanding} />
