@@ -195,6 +195,20 @@ check(
   nextConfig.includes('immutable') && nextConfig.includes('models|textures') && nextConfig.includes('X-Content-Type-Options')
 );
 
+// 18. Backend anti-abuse guardrails on parcel submission
+check(
+  'listings POST rejects duplicate lalpurja SHA-256 hashes',
+  listingsRoute.includes('where: { lalpurjaSha256 }') && listingsRoute.includes('status: 409')
+);
+check(
+  'listings POST checks polygon overlap against existing active/pending parcels',
+  listingsRoute.includes('polygonsOverlap(boundary.polygon, existingPoly)')
+);
+check(
+  'listings POST stores server-computed polygon centroid',
+  listingsRoute.includes('latitude: serverCentroid.lat') && listingsRoute.includes('longitude: serverCentroid.lng')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);

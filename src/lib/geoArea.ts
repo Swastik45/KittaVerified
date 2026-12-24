@@ -177,6 +177,82 @@ export function validateBoundary(
   };
 }
 
+/**
+ * Fast, dependency-free polygon overlap check (handles containment and edge crossings).
+ * Uses bounding-box pre-filter so distant parcels bail out immediately.
+ */
+function bboxOf(ring: number[][]) {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+function pointInRing(x: number, y: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function orient(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+}
+
+function segmentsProperlyIntersect(
+  a: number[],
+  b: number[],
+  c: number[],
+  d: number[]
+): boolean {
+  const o1 = orient(a[0], a[1], b[0], b[1], c[0], c[1]);
+  const o2 = orient(a[0], a[1], b[0], b[1], d[0], d[1]);
+  const o3 = orient(c[0], c[1], d[0], d[1], a[0], a[1]);
+  const o4 = orient(c[0], c[1], d[0], d[1], b[0], b[1]);
+  return o1 * o2 < 0 && o3 * o4 < 0;
+}
+
+export function polygonsOverlap(a: GeoJsonPolygon, b: GeoJsonPolygon): boolean {
+  const ringA = ensureClosedRing(a.coordinates[0]);
+  const ringB = ensureClosedRing(b.coordinates[0]);
+  if (ringA.length < 4 || ringB.length < 4) return false;
+
+  const boxA = bboxOf(ringA);
+  const boxB = bboxOf(ringB);
+  if (boxA.maxX <= boxB.minX || boxB.maxX <= boxA.minX || boxA.maxY <= boxB.minY || boxB.maxY <= boxA.minY) {
+    return false;
+  }
+
+  // Strictly crossing edges indicate real area overlap (shared touching edges allowed)
+  for (let i = 0; i < ringA.length - 1; i++) {
+    for (let j = 0; j < ringB.length - 1; j++) {
+      if (segmentsProperlyIntersect(ringA[i], ringA[i + 1], ringB[j], ringB[j + 1])) {
+        return true;
+      }
+    }
+  }
+
+  // Check interior containment via centroid + vertices
+  const cA = polygonCentroid(a);
+  const cB = polygonCentroid(b);
+  if (pointInRing(cA.lng, cA.lat, ringB) || pointInRing(cB.lng, cB.lat, ringA)) {
+    return true;
+  }
+
+  return false;
+}
+
 export function geometryHash(polygon: GeoJsonPolygon): string {
   const raw = JSON.stringify(polygon.coordinates);
   let hash = 0;

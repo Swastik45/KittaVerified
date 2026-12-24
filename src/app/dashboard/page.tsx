@@ -232,6 +232,7 @@ export default function DashboardPage() {
         {isAdmin && (
           <AdminQueue
             listings={pendingListings}
+            allListings={listings}
             ready={listReady}
             onRefresh={fetchData}
             onMessage={setMessage}

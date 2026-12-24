@@ -5,7 +5,7 @@ import { getUserFromRequest } from '@/lib/session';
 import { noStoreJson } from '@/lib/http';
 import { ListingStatus, VerificationStatus, Prisma, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
-import { validateBoundary, isInsideNepal } from '@/lib/geoArea';
+import { validateBoundary, isInsideNepal, parseBoundaryGeoJson, polygonsOverlap } from '@/lib/geoArea';
 import { parseLandVerificationInput, validateLandDocumentKeys } from '@/lib/landVerification';
 import { districtsMatch } from '@/lib/district';
 
@@ -246,6 +246,42 @@ export async function POST(request: Request) {
     }
 
     const measuredArea = boundary.measuredAreaHectares;
+
+    // Reject exact reuse of the same lalpurja scan across two different listings
+    const duplicateLalpurja = await prisma.landVerification.findFirst({
+      where: { lalpurjaSha256 },
+      select: { id: true },
+    });
+    if (duplicateLalpurja) {
+      return noStoreJson(
+        { error: 'This exact lalpurja document has already been uploaded for another parcel listing.' },
+        { status: 409 }
+      );
+    }
+
+    // Reject boundaries that overlap any existing active/pending parcel (~5.5 km pre-filter)
+    const serverCentroid = boundary.centroid ?? { lat: latNum, lng: lngNum };
+    const nearbyListings = await prisma.parcelListing.findMany({
+      where: {
+        status: { not: VerificationStatus.REJECTED },
+        boundaryGeoJson: { not: null },
+        latitude: { gte: serverCentroid.lat - 0.05, lte: serverCentroid.lat + 0.05 },
+        longitude: { gte: serverCentroid.lng - 0.05, lte: serverCentroid.lng + 0.05 },
+      },
+      select: { id: true, boundaryGeoJson: true },
+    });
+    for (const nearby of nearbyListings) {
+      const existingPoly = parseBoundaryGeoJson(nearby.boundaryGeoJson);
+      if (existingPoly && polygonsOverlap(boundary.polygon, existingPoly)) {
+        return noStoreJson(
+          {
+            error:
+              'This drawn boundary overlaps an existing active or pending parcel. Adjust the polygon to match your exact kitta boundary.',
+          },
+          { status: 409 }
+        );
+      }
+    }
     const priceNum = price != null && price !== '' ? Number(price) : null;
     if (priceNum != null && (!Number.isFinite(priceNum) || priceNum < 0)) {
       return noStoreJson({ error: 'Price must be a non-negative number.' }, { status: 400 });
@@ -260,8 +296,9 @@ export async function POST(request: Request) {
             ? String(description).trim()
             : 'Parcel registered for document verification (Nepali land marketplace).',
           locationName: String(locationName).trim(),
-          latitude: latNum,
-          longitude: lngNum,
+          // Always store the server-computed centroid from the validated polygon
+          latitude: serverCentroid.lat,
+          longitude: serverCentroid.lng,
           areaHectares: claimedArea,
           measuredAreaHectares: measuredArea,
           landUse: landUse ? String(landUse).trim() : null,

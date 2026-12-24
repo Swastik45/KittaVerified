@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, Check, X } from 'lucide-react';
+import ParcelPreviewMap from '@/components/map/ParcelPreviewMap';
+import { formatBigha, formatRopani, polygonPerimeterMeters } from '@/lib/landUnits';
 import type {
   LandDocumentKey,
   LandReviewChecks,
@@ -23,6 +25,7 @@ const CHECKLIST_FIELDS: readonly [keyof LandReviewChecks, string][] = [
 
 interface AdminQueueProps {
   listings: ParcelPlot[];
+  allListings?: ParcelPlot[];
   ready: boolean;
   onRefresh: () => Promise<void>;
   onMessage: (msg: { type: 'success' | 'error'; text: string } | null) => void;
@@ -30,6 +33,7 @@ interface AdminQueueProps {
 
 export default function AdminQueue({
   listings,
+  allListings = [],
   ready,
   onRefresh,
   onMessage,
@@ -222,86 +226,147 @@ export default function AdminQueue({
                     })}
                   </div>
 
-                  {details[plot.id] && (
-                    <div className="border-l-2 border-emerald-400/70 pl-5 py-2 space-y-4 bg-white/[0.015]">
-                      <div className="font-mono text-xs text-neutral-400">
-                        Citizenship No:{' '}
-                        <span className="text-white">{details[plot.id].ownerCitizenshipNo}</span>
-                      </div>
+                  {details[plot.id] && (() => {
+                    const deedHa = plot.areaHectares;
+                    const drawnHa = plot.measuredAreaHectares ?? plot.areaHectares;
+                    const diffPct =
+                      deedHa > 0 ? Math.round(((drawnHa - deedHa) / deedHa) * 100) : 0;
+                    let parsedPoly: GeoJSON.Polygon | null = null;
+                    if (plot.boundaryGeoJson) {
+                      try {
+                        parsedPoly =
+                          typeof plot.boundaryGeoJson === 'string'
+                            ? JSON.parse(plot.boundaryGeoJson)
+                            : plot.boundaryGeoJson;
+                      } catch {
+                        parsedPoly = null;
+                      }
+                    }
+                    const perimeterM = polygonPerimeterMeters(parsedPoly);
+                    return (
+                    <div className="border-l-2 border-emerald-400/70 pl-5 py-4 space-y-5 bg-[#060a08]/80 backdrop-blur-md">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        <div className="lg:col-span-6 space-y-2">
+                          <ParcelPreviewMap plot={plot} nearbyPlots={allListings} />
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 font-mono text-[10px]">
+                            <div>
+                              <span className="block uppercase text-neutral-500">Deed vs drawn</span>
+                              <span
+                                className={
+                                  Math.abs(diffPct) > 25
+                                    ? 'text-red-300 font-semibold'
+                                    : Math.abs(diffPct) > 15
+                                      ? 'text-amber-300 font-semibold'
+                                      : 'text-emerald-300 font-semibold'
+                                }
+                              >
+                                {deedHa} / {drawnHa} ha ({diffPct > 0 ? '+' : ''}
+                                {diffPct}%)
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block uppercase text-neutral-500">Perimeter</span>
+                              <span className="text-neutral-200">
+                                {perimeterM != null ? `${perimeterM.toLocaleString()} m` : '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="block uppercase text-neutral-500">Hill (est.)</span>
+                              <span className="text-neutral-200">{formatRopani(drawnHa)}</span>
+                            </div>
+                            <div>
+                              <span className="block uppercase text-neutral-500">Terai (est.)</span>
+                              <span className="text-neutral-200">{formatBigha(drawnHa)}</span>
+                            </div>
+                          </div>
+                        </div>
 
-                      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-                        {DOCUMENT_FIELDS.map(([key, label]) => (
-                          <span key={key}>
-                            {details[plot.id].documents[key] ? (
-                              docUrls[plot.id]?.[key] ? (
-                                <a
-                                  href={docUrls[plot.id][key]}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"
-                                >
-                                  Open {label} <ArrowUpRight className="w-3 h-3" />
-                                </a>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrepareDocument(plot.id, key)}
-                                  className="text-neutral-200 hover:text-emerald-300 underline underline-offset-4"
-                                >
-                                  Sign URL: {label}
-                                </button>
-                              )
-                            ) : (
-                              <span className="text-red-300">{label} missing</span>
-                            )}
-                          </span>
-                        ))}
-                      </div>
+                        <div className="lg:col-span-6 space-y-4">
+                          <div className="font-mono text-xs text-neutral-400">
+                            Citizenship No:{' '}
+                            <span className="text-white">{details[plot.id].ownerCitizenshipNo}</span>
+                          </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                        {CHECKLIST_FIELDS.map(([key, label]) => (
-                          <label
-                            key={key}
-                            className="flex items-center gap-2.5 text-neutral-200 cursor-pointer"
+                          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                            {DOCUMENT_FIELDS.map(([key, label]) => (
+                              <span key={key}>
+                                {details[plot.id].documents[key] ? (
+                                  docUrls[plot.id]?.[key] ? (
+                                    <a
+                                      href={docUrls[plot.id][key]}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"
+                                    >
+                                      Open {label} <ArrowUpRight className="w-3 h-3" />
+                                    </a>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => handlePrepareDocument(plot.id, key)}
+                                      className="text-neutral-200 hover:text-emerald-300 underline underline-offset-4"
+                                    >
+                                      Sign URL: {label}
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-red-300">{label} missing</span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-2 border-t border-white/[0.08]">
+                            {CHECKLIST_FIELDS.map(([key, label]) => (
+                              <label
+                                key={key}
+                                className="flex items-center gap-2.5 text-neutral-200 cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="accent-emerald-400"
+                                  checked={checks[plot.id]?.[key] || false}
+                                  onChange={(event) =>
+                                    setChecks((cur) => ({
+                                      ...cur,
+                                      [plot.id]: {
+                                        ...(cur[plot.id] || {
+                                          malpotVerified: false,
+                                          noEncumbranceConfirmed: false,
+                                          napiMapVerified: false,
+                                          taxCleared: false,
+                                        }),
+                                        [key]: event.target.checked,
+                                      },
+                                    }))
+                                  }
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+
+                          <p className="text-[11px] text-neutral-500">
+                            Compare satellite polygon shape against the uploaded Naksha map. Legal transfer happens at Malpot/Napi.
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSaveReview(plot.id)}
+                            disabled={
+                              actionLoading ||
+                              plot.landVerification.status === 'VERIFIED' ||
+                              !Object.values(checks[plot.id] || {}).every(Boolean)
+                            }
+                            className="bg-emerald-400 text-black font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-35"
                           >
-                            <input
-                              type="checkbox"
-                              className="accent-emerald-400"
-                              checked={checks[plot.id]?.[key] || false}
-                              onChange={(event) =>
-                                setChecks((cur) => ({
-                                  ...cur,
-                                  [plot.id]: {
-                                    ...(cur[plot.id] || {
-                                      malpotVerified: false,
-                                      noEncumbranceConfirmed: false,
-                                      napiMapVerified: false,
-                                      taxCleared: false,
-                                    }),
-                                    [key]: event.target.checked,
-                                  },
-                                }))
-                              }
-                            />
-                            {label}
-                          </label>
-                        ))}
+                            Approve document checklist
+                          </button>
+                        </div>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSaveReview(plot.id)}
-                        disabled={
-                          actionLoading ||
-                          plot.landVerification.status === 'VERIFIED' ||
-                          !Object.values(checks[plot.id] || {}).every(Boolean)
-                        }
-                        className="bg-emerald-400 text-black font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-35"
-                      >
-                        Approve document checklist
-                      </button>
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               )}
 

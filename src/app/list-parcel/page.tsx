@@ -7,6 +7,7 @@ import AppHeader from '@/components/layout/AppHeader';
 import PlotBoundaryDrawer, { BoundaryChange } from '@/components/map/PlotBoundaryDrawer';
 import { isOwnerRole, useSession } from '@/hooks/useSession';
 import { formatBigha, formatRopani, polygonPerimeterMeters } from '@/lib/landUnits';
+import { districtsMatch } from '@/lib/district';
 import type { LandDocumentKey } from '@/types/parcel';
 
 type LandDocumentUpload = { fileKey: string | null; fileName: string; uploading: boolean };
@@ -62,6 +63,13 @@ export default function ListParcelPage() {
     nonce: number;
   } | null>(null);
   const [locating, setLocating] = useState(false);
+  const [districtCheck, setDistrictCheck] = useState<
+    | { state: 'idle' }
+    | { state: 'checking' }
+    | { state: 'match'; detected: string }
+    | { state: 'mismatch'; detected: string }
+    | { state: 'unknown' }
+  >({ state: 'idle' });
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -77,7 +85,7 @@ export default function ListParcelPage() {
       setLatitude(value.centroid.lat.toFixed(6));
       setLongitude(value.centroid.lng.toFixed(6));
     }
-    if (value.measuredAreaHectares != null) {
+    if (value.measuredAreaHectares != null && !areaHectares.trim()) {
       setAreaHectares(String(value.measuredAreaHectares));
     }
   };
@@ -244,8 +252,50 @@ export default function ListParcelPage() {
     }
   };
 
+  useEffect(() => {
+    if (!boundaryGeoJson || !latitude || !longitude || !district.trim()) {
+      setDistrictCheck({ state: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setDistrictCheck({ state: 'checking' });
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/geo/reverse?lat=${latitude}&lng=${longitude}`);
+        if (!res.ok) {
+          if (!cancelled) setDistrictCheck({ state: 'unknown' });
+          return;
+        }
+        const data = await res.json();
+        const detected = String(data.district || '').trim();
+        if (!detected) {
+          if (!cancelled) setDistrictCheck({ state: 'unknown' });
+          return;
+        }
+        if (cancelled) return;
+        setDistrictCheck(
+          districtsMatch(detected, district.trim())
+            ? { state: 'match', detected }
+            : { state: 'mismatch', detected }
+        );
+      } catch {
+        if (!cancelled) setDistrictCheck({ state: 'unknown' });
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [boundaryGeoJson, latitude, longitude, district]);
+
   const uploadedCount = Object.values(documents).filter((d) => d.fileKey).length;
-  const activeAreaHa = measuredAreaHa ?? (Number(areaHectares) > 0 ? Number(areaHectares) : null);
+  const deedAreaHa = Number(areaHectares) > 0 ? Number(areaHectares) : null;
+  const activeAreaHa = measuredAreaHa ?? deedAreaHa;
+  const areaDiffPct =
+    deedAreaHa != null && measuredAreaHa != null
+      ? Math.round(((measuredAreaHa - deedAreaHa) / deedAreaHa) * 100)
+      : null;
   const perimeterM = polygonPerimeterMeters(boundaryGeoJson);
 
   return (
@@ -518,10 +568,25 @@ export default function ListParcelPage() {
                   Trace parcel boundary
                 </h2>
               </div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-300">
-                {district.trim()
-                  ? `Declared district: ${district.trim()}`
-                  : 'Enter district in Step 01 first'}
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em]">
+                {districtCheck.state === 'checking' && (
+                  <span className="text-amber-300">Checking district…</span>
+                )}
+                {districtCheck.state === 'match' && (
+                  <span className="text-emerald-300">✓ District match: {districtCheck.detected}</span>
+                )}
+                {districtCheck.state === 'mismatch' && (
+                  <span className="text-red-300">
+                    ✕ Drawn in {districtCheck.detected} (declared {district.trim()})
+                  </span>
+                )}
+                {(districtCheck.state === 'idle' || districtCheck.state === 'unknown') && (
+                  <span className="text-neutral-300">
+                    {district.trim()
+                      ? `Declared district: ${district.trim()}`
+                      : 'Enter district in Step 01 first'}
+                  </span>
+                )}
               </span>
             </div>
 
@@ -562,7 +627,21 @@ export default function ListParcelPage() {
               </div>
             </div>
             <p className="text-[11px] text-neutral-400">
-              Boundary check runs on submit against your declared district. Converted Ropani/Bigha units are estimates — legal area is per your Malpot/Napi record.
+              {areaDiffPct != null && (
+                <span
+                  className={`mr-2 font-mono ${
+                    Math.abs(areaDiffPct) > 25
+                      ? 'text-red-300'
+                      : Math.abs(areaDiffPct) > 15
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                  }`}
+                >
+                  Deed vs map variance: {areaDiffPct > 0 ? '+' : ''}
+                  {areaDiffPct}% (max ±25%).
+                </span>
+              )}
+              Server enforces district match, no duplicate lalpurja scan, and no overlap with existing parcels on submit.
             </p>
           </section>
 
