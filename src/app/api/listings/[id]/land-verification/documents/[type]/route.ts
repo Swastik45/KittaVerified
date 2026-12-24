@@ -43,13 +43,13 @@ export async function GET(request: Request, { params }: RouteContext) {
 
     const { data, error } = await getSupabaseAdmin()
       .storage.from(LAND_VERIFICATION_BUCKET)
-      .createSignedUrl(fileKey, 60);
+      .createSignedUrl(fileKey, 600);
     if (error || !data?.signedUrl) {
       throw new Error('Private document link could not be created.');
     }
 
     return noStoreJson(
-      { url: data.signedUrl, expiresInSeconds: 60 }
+      { url: data.signedUrl, expiresInSeconds: 600 }
     );
   } catch (error) {
     console.error('Failed to authorize land document read:', error);

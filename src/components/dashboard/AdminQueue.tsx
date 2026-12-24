@@ -48,6 +48,7 @@ export default function AdminQueue({
   const [docUrls, setDocUrls] = useState<Record<string, Record<string, string>>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [loadingDoc, setLoadingDoc] = useState<string | null>(null);
+  const [naksaErrors, setNaksaErrors] = useState<Record<string, boolean>>({});
 
   const fetchSignedDocUrl = async (listingId: string, docType: LandDocumentKey) => {
     const res = await fetch(
@@ -60,6 +61,9 @@ export default function AdminQueue({
       ...cur,
       [listingId]: { ...cur[listingId], [docType]: data.url },
     }));
+    if (docType === 'naksa') {
+      setNaksaErrors((cur) => ({ ...cur, [listingId]: false }));
+    }
     return data.url as string;
   };
 
@@ -342,6 +346,19 @@ export default function AdminQueue({
                                   <RefreshCw className="w-4 h-4 animate-spin text-emerald-400" />
                                   Signing private Naksha URL…
                                 </div>
+                              ) : naksaErrors[plot.id] ? (
+                                <div className="text-center space-y-2 p-4">
+                                  <p className="text-xs text-amber-300">
+                                    Signed Naksha preview expired or failed to load.
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePrepareDocument(plot.id, 'naksa')}
+                                    className="px-3 py-1.5 border border-emerald-400/50 text-xs font-mono uppercase text-emerald-300 hover:bg-emerald-500/15 transition-colors"
+                                  >
+                                    Reload fresh link
+                                  </button>
+                                </div>
                               ) : isPdfUrl(naksaUrl) ? (
                                 <iframe
                                   src={naksaUrl}
@@ -354,6 +371,9 @@ export default function AdminQueue({
                                   src={naksaUrl}
                                   alt={`Naksha map for ${plot.title}`}
                                   className="w-full h-full object-contain bg-[#0c0f0e]"
+                                  onError={() =>
+                                    setNaksaErrors((cur) => ({ ...cur, [plot.id]: true }))
+                                  }
                                 />
                               )}
                             </div>
