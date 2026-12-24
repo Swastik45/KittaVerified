@@ -110,10 +110,12 @@ async function probe(path) {
   };
 }
 
-/** Function region from Vercel's x-vercel-id header ('' when not on Vercel). */
+/** Function region from Vercel's x-vercel-id header ('' when not on Vercel).
+ *  API responses use "<edge>::<region>::<id>"; static responses omit the
+ *  region segment ("<edge>::<id>"), so require all three parts. */
 function regionOf(sample) {
   const parts = (sample?.vercelId || '').split('::');
-  return parts.length >= 2 ? parts[1] : '';
+  return parts.length >= 3 ? parts[1] : '';
 }
 
 const failures = [];
@@ -280,7 +282,7 @@ for (const r of results) {
   console.log(
     pad(r.label.slice(0, 41), 42) +
       lpad(status, 7) +
-      lpad(r.region || '—', 8) +
+      lpad(r.tier === 'api' ? (r.region || '—') : '—', 8) +
       lpad(fmtBytes(r.warm.bytes), 9) +
       lpad(coldCell, 9) +
       lpad(fmtMs(r.warm.ttfb.p50), 9) +
