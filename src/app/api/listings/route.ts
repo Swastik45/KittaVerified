@@ -119,10 +119,11 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const safeListings = listings.map(({ landVerification, ...listing }) => ({
+    const safeListings = listings.map(({ landVerification, landParcelId, ...listing }) => ({
       ...listing,
-      // Parcel identifiers stay with the plot owner and admins only; buyers
-      // see just the verification outcome for live listings.
+      // Parcel registry identifiers stay with the plot owner and admins only;
+      // buyers see the verification outcome, not registry identifiers.
+      ...(isBuyer ? {} : { landParcelId }),
       landVerification: landVerification
         ? {
             ...(isBuyer

@@ -140,6 +140,14 @@ check(
   bareJsonRoutes.join(', ')
 );
 
+// 13. Buyers must never receive parcel registry identifiers or reviewer-only
+//     fields from the listings endpoint (owner/admin keep the full record).
+const listingsRoute = readFileSync(join(ROOT, 'src/app/api/listings/route.ts'), 'utf8');
+check(
+  'listings GET hides parcel registry id from buyers',
+  listingsRoute.includes('...(isBuyer ? {} : { landParcelId })')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
