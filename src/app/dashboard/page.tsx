@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import DashboardMetrics, { MetricItem } from '@/components/dashboard/DashboardMetrics';
 import AdminQueue from '@/components/dashboard/AdminQueue';
@@ -120,111 +120,111 @@ export default function DashboardPage() {
         { label: 'Pending audits', value: pendingListings.length },
         { label: 'Live parcels', value: listings.filter((p) => p.listingStatus === 'LIVE').length },
         {
-          label: 'Total land listed',
+          label: 'Total area',
           value: listings.reduce((sum, p) => sum + (p.areaHectares || 0), 0).toFixed(1),
           unit: 'ha',
         },
-        { label: 'All submissions', value: listings.length },
+        { label: 'Submissions', value: listings.length },
       ]
     : isBuyer
       ? [
           { label: 'Live parcels', value: liveListings.length },
           {
-            label: 'Locations covered',
+            label: 'Locations',
             value: new Set(liveListings.map((p) => p.locationName)).size,
           },
           {
-            label: 'Total area available',
+            label: 'Available area',
             value: liveListings.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1),
             unit: 'ha',
           },
           {
-            label: 'With asking price',
+            label: 'Priced listings',
             value: liveListings.filter((p) => p.price != null).length,
           },
         ]
       : [
           { label: 'Your parcels', value: userListings.length },
           {
-            label: 'Live listings',
+            label: 'Live',
             value: userListings.filter((p) => p.listingStatus === 'LIVE').length,
           },
           {
-            label: 'In verification',
+            label: 'In review',
             value: userListings.filter((p) => p.status === 'PENDING').length,
           },
           {
-            label: 'Total area listed',
+            label: 'Area listed',
             value: userListings.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1),
             unit: 'ha',
           },
         ];
 
+  const kicker = isAdmin ? '[ ADMIN VERIFICATION ]' : isBuyer ? '[ MARKETPLACE ]' : '[ LANDOWNER ]';
   const heading = isAdmin
-    ? 'Verification workspace'
+    ? 'Clear the docket.'
     : isBuyer
-      ? 'Verified land marketplace'
-      : 'Your land portfolio';
+      ? 'Checked land.\nReady to inquire.'
+      : 'Your land,\non record.';
   const subheading = isAdmin
-    ? 'Review owner documents, sign the verification checklist, and publish approved parcels.'
+    ? 'Inspect private lalpurja records, sign the four-point checklist, and publish cleared parcels.'
     : isBuyer
-      ? 'Browse document-verified parcels across Nepal and message owners directly.'
-      : 'Track submitted parcels and start a new lalpurja-first listing.';
+      ? 'Every parcel below passed document verification before going live.'
+      : 'Track document verification status or file a new lalpurja-first listing.';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0f0e] text-neutral-200 font-sans">
-      <AppHeader user={user} subtitle="Dashboard" />
+    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+      <div className="relative z-10 flex flex-col flex-1">
+      <AppHeader user={user} subtitle="Overview" />
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 flex-1 space-y-8">
+      <main className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-12">
         {message && (
           <div
-            className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 ${
+            className={`border-l-2 pl-4 py-2 text-xs flex items-center justify-between gap-4 ${
               message.type === 'success'
-                ? 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-200'
-                : 'border-red-500/20 bg-red-500/[0.08] text-red-200'
+                ? 'border-emerald-400 text-emerald-200 bg-emerald-500/[0.05]'
+                : 'border-red-400 text-red-200 bg-red-500/[0.05]'
             }`}
           >
-            <div className="flex items-center gap-2.5">
-              {message.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-              )}
-              <span>{message.text}</span>
-            </div>
+            <span>{message.text}</span>
             <button
               type="button"
               onClick={() => setMessage(null)}
-              className="text-neutral-400 hover:text-white"
+              className="font-mono text-[11px] uppercase tracking-widest text-neutral-400 hover:text-white pr-2"
             >
-              ✕
+              Dismiss
             </button>
           </div>
         )}
 
-        <section className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">{heading}</h1>
-          <p className="text-sm text-neutral-400">{subheading}</p>
+        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+          <div className="space-y-4 max-w-2xl">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
+              {kicker}
+            </p>
+            <h1 className="text-4xl sm:text-5xl font-extrabold leading-[1.04] tracking-tight whitespace-pre-line">
+              {heading}
+            </h1>
+            <p className="text-sm sm:text-base text-neutral-400 max-w-xl leading-relaxed">
+              {subheading}
+            </p>
+          </div>
+
+          {(isBuyer || isAdmin) && (
+            <div className="relative w-full lg:w-80 shrink-0">
+              <Search className="w-4 h-4 text-neutral-500 absolute left-0 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isBuyer ? 'Search location, use, title…' : 'Search parcel ID, owner…'}
+                className="w-full pl-7 pr-2 py-2.5 bg-transparent border-b border-white/[0.2] text-sm text-white placeholder-neutral-500 focus:border-emerald-400 focus:outline-none transition-colors"
+              />
+            </div>
+          )}
         </section>
 
         <DashboardMetrics items={metrics} />
-
-        {(isBuyer || isAdmin) && (
-          <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={
-                isBuyer
-                  ? 'Search by title, location, or land use…'
-                  : 'Search pending parcels by title, parcel ID, or owner…'
-              }
-              className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#101412] border border-white/[0.08] text-sm text-white placeholder-neutral-500 focus:border-white/25 focus:outline-none transition"
-            />
-          </div>
-        )}
 
         {isAdmin && (
           <AdminQueue
@@ -246,6 +246,7 @@ export default function DashboardPage() {
           />
         )}
       </main>
+      </div>
     </div>
   );
 }

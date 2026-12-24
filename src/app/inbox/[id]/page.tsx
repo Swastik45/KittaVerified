@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ImagePlus, Send } from 'lucide-react';
+import { ImagePlus, ArrowUpRight } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import {
   clearSessionCache,
@@ -102,18 +102,22 @@ export default function ThreadPage() {
     thread && user ? (thread.buyerId === user.id ? thread.owner.name : thread.buyer.name) : '';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0f0e] text-neutral-200 font-sans">
+    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+      <div className="relative z-10 flex flex-col flex-1">
       <AppHeader
         user={user}
         backHref="/inbox"
         backLabel="Inbox"
-        subtitle={thread?.listing.title || 'Parcel inquiry'}
+        subtitle={thread?.listing.title || 'Thread'}
       />
 
-      <main className="max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col gap-4">
-        <div className="border-b border-white/[0.08] pb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h1 className="text-lg font-semibold text-white">
+      <main className="max-w-4xl w-full mx-auto px-5 sm:px-8 py-8 flex-1 flex flex-col gap-6">
+        <div className="border-b border-white/[0.12] pb-5 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-300">
+              [ PARCEL RECORD ]
+            </p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white">
               {thread?.listing.title || 'Parcel inquiry'}
             </h1>
             <p className="text-xs text-neutral-400">
@@ -125,42 +129,48 @@ export default function ThreadPage() {
                   : ''}
             </p>
           </div>
-          <span className="text-[11px] text-neutral-500">Append-only parcel record</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+            Append-only log
+          </span>
         </div>
 
         {error && (
-          <p className="text-xs text-red-300 border border-red-500/20 bg-red-500/10 rounded-lg px-4 py-3">
+          <p className="border-l-2 border-red-400 pl-4 py-2 text-xs text-red-200 bg-red-500/[0.05]">
             {error}
           </p>
         )}
 
-        <div className="space-y-3 flex-1">
+        <div className="space-y-4 flex-1">
           {thread?.messages.map((message) => {
             const mine = message.senderId === user?.id;
             return (
-              <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[80%] rounded-xl px-4 py-3 text-sm border ${
-                    mine
-                      ? 'bg-emerald-500/15 border-emerald-400/30 text-neutral-100'
-                      : 'bg-[#101412] border-white/[0.08] text-neutral-200'
-                  }`}
-                >
-                  <div className="text-[11px] text-neutral-400 mb-1">
-                    {message.sender.name} · {new Date(message.createdAt).toLocaleString()}
-                  </div>
-                  {message.body && (
-                    <p className="leading-relaxed whitespace-pre-wrap">{message.body}</p>
-                  )}
-                  {message.attachmentUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={message.attachmentUrl}
-                      alt="Parcel photo"
-                      className="mt-2 rounded-lg max-h-72 object-cover border border-white/[0.08]"
-                    />
-                  )}
+              <div
+                key={message.id}
+                className={`border-l-2 pl-4 py-2 ${
+                  mine
+                    ? 'border-emerald-400 bg-emerald-500/[0.04]'
+                    : 'border-white/[0.2] bg-white/[0.015]'
+                }`}
+              >
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400 mb-1.5">
+                  <span className={mine ? 'text-emerald-300' : 'text-neutral-200'}>
+                    {message.sender.name}
+                  </span>{' '}
+                  · {new Date(message.createdAt).toLocaleString()}
                 </div>
+                {message.body && (
+                  <p className="text-sm text-neutral-100 leading-relaxed whitespace-pre-wrap">
+                    {message.body}
+                  </p>
+                )}
+                {message.attachmentUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={message.attachmentUrl}
+                    alt="Parcel photo"
+                    className="mt-3 max-h-72 object-cover border border-white/[0.12]"
+                  />
+                )}
               </div>
             );
           })}
@@ -169,10 +179,10 @@ export default function ThreadPage() {
 
         <form
           onSubmit={handleSend}
-          className="rounded-xl border border-white/[0.08] bg-[#101412] p-3 flex items-end gap-2 sticky bottom-3"
+          className="border-t border-white/[0.16] bg-[#080b0a]/95 backdrop-blur pt-4 pb-3 flex items-end gap-3 sticky bottom-0"
         >
           <label
-            className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/[0.1] bg-white/[0.03] hover:border-emerald-400/50 text-neutral-300 cursor-pointer transition"
+            className="shrink-0 inline-flex items-center justify-center w-10 h-10 border border-white/[0.15] hover:border-emerald-400 text-neutral-300 hover:text-emerald-300 cursor-pointer transition-colors"
             title="Attach parcel photo"
           >
             <input
@@ -190,31 +200,32 @@ export default function ThreadPage() {
               onChange={(e) => setText(e.target.value)}
               placeholder={
                 pendingPhoto
-                  ? `Photo attached: ${pendingPhoto.name} — add a message or send photo only`
+                  ? `Photo attached: ${pendingPhoto.name} — add note or send photo`
                   : 'Write a message about this parcel…'
               }
-              className="w-full rounded-lg bg-[#0c0f0e] border border-white/[0.08] px-3 py-2 text-sm text-white placeholder-neutral-500 focus:border-white/25 focus:outline-none resize-none"
+              className="w-full bg-transparent border-b border-white/[0.2] py-2 text-sm text-white placeholder-neutral-500 focus:border-emerald-400 focus:outline-none resize-none"
             />
             {pendingPhoto && (
               <button
                 type="button"
                 onClick={() => setPendingPhoto(null)}
-                className="text-[11px] text-red-300 mt-1"
+                className="font-mono text-[10px] uppercase tracking-wider text-red-300 mt-1"
               >
-                Remove photo: {pendingPhoto.name}
+                Remove {pendingPhoto.name}
               </button>
             )}
           </div>
           <button
             type="submit"
             disabled={sending || (!text.trim() && !pendingPhoto)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white text-black text-xs font-semibold hover:bg-neutral-200 transition shrink-0 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 bg-emerald-400 text-black font-bold px-5 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors shrink-0 disabled:opacity-35"
           >
-            <Send className="w-3.5 h-3.5" />
             <span>{sending ? 'Sending…' : 'Send'}</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </form>
       </main>
+      </div>
     </div>
   );
 }

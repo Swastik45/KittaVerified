@@ -101,48 +101,18 @@ svg {
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
 }
 
-/* Auth pages (/login, /signup) */
+/* Auth pages (/login, /signup) — cohesive with LandWorld emerald theme */
 .auth-world-root {
-  background: #0c1a13;
+  background: transparent;
   color: #ffffff;
   isolation: isolate;
-}
-
-.auth-world-root::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: linear-gradient(90deg, rgba(3, 11, 7, 0.82), rgba(4, 17, 10, 0.5) 55%, rgba(3, 10, 7, 0.72)), url('/img/hero-forest.jpg') center / cover;
-  filter: saturate(1.25) contrast(1.1);
-  animation: authCamera 18s ease-in-out infinite alternate;
-}
-
-.auth-world-root::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(circle at 72% 30%, rgba(255, 172, 102, 0.16), transparent 24%), linear-gradient(180deg, transparent, rgba(2, 9, 5, 0.42));
-}
-
-.auth-world-backdrop {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 28vh;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(1, 9, 5, 0.8));
 }
 
 .auth-back-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 0.72rem;
   font-weight: 700;
   text-decoration: none;
@@ -150,20 +120,20 @@ svg {
 }
 
 .auth-back-link:hover {
-  color: #ffb28d;
+  color: #6ee7b7;
   transform: translateX(-3px);
 }
 
 .auth-back-link svg {
-  color: #ff746d;
+  color: #34d399;
 }
 
 .auth-brand-mark {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ff5f5f;
-  box-shadow: 0 0 0 6px rgba(255, 95, 95, 0.14), 0 0 20px rgba(255, 95, 95, 0.6);
+  background: #34d399;
+  box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.16), 0 0 18px rgba(52, 211, 153, 0.85);
 }
 
 .auth-brand-name {
@@ -174,12 +144,13 @@ svg {
 }
 
 .auth-brand-name span {
-  color: #ff9d6c;
+  color: #6ee7b7;
 }
 
 .auth-form-stage {
-  border-left: 2px solid #ff746d;
-  background: linear-gradient(90deg, rgba(4, 15, 9, 0.4), transparent);
+  border-left: 2px solid #34d399;
+  background: linear-gradient(90deg, rgba(6, 12, 9, 0.76), rgba(6, 12, 9, 0.42));
+  backdrop-filter: blur(8px);
   animation: contentRise 0.9s ease-out both;
 }
 
@@ -195,52 +166,54 @@ svg {
 }
 
 .auth-form-stage label {
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .auth-form-stage .input-field {
   border: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 0;
-  background: rgba(3, 12, 7, 0.22);
+  background: rgba(6, 12, 9, 0.36);
   color: #ffffff;
   padding-top: 0.85rem;
   padding-bottom: 0.85rem;
 }
 
 .auth-form-stage .input-field:focus {
-  border-bottom-color: #ff746d;
-  box-shadow: 0 2px 0 #ff746d;
+  border-bottom-color: #34d399;
+  box-shadow: 0 2px 0 #34d399;
 }
 
 .auth-form-stage .gradient-btn,
 .auth-modal-stage .gradient-btn {
   border-radius: 0;
-  background: #e24747;
-  color: #ffffff;
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+  background: #34d399;
+  color: #060a08;
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.32);
 }
 
 .auth-form-stage .gradient-btn:hover,
 .auth-modal-stage .gradient-btn:hover {
-  background: #ff6767;
+  background: #6ee7b7;
 }
 
 .auth-form-stage a,
 .auth-modal-stage a,
 .auth-form-stage .text-emerald-400,
 .auth-modal-stage .text-emerald-400 {
-  color: #ffab86;
+  color: #6ee7b7;
 }
 
 .auth-form-stage .border-t {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .auth-modal-stage {
-  border-left: 2px solid #ff746d;
-  background: rgba(5, 16, 10, 0.94);
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.5);
+  border-left: 2px solid #34d399;
+  background: rgba(6, 12, 9, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55);
 }
 
 .auth-modal-stage .input-field {
@@ -254,12 +227,7 @@ svg {
 .auth-world-root > footer {
   position: relative;
   z-index: 10;
-  color: rgba(255, 255, 255, 0.52);
-}
-
-@keyframes authCamera {
-  0% { transform: scale(1.04) translate3d(-1%, 0, 0); }
-  100% { transform: scale(1.12) translate3d(1%, -1%, 0); }
+  color: rgba(255, 255, 255, 0.6);
 }
 
 @keyframes contentRise {

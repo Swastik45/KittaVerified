@@ -165,9 +165,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-world-root min-h-screen text-carbon-50 flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
-      {/* Background Glow Orbs */}
-      <div className="auth-world-backdrop" aria-hidden="true" />
+    <div className="auth-world-root min-h-screen text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
 
       {/* Top Header Navigation bar for returning Home */}
       <header className="max-w-7xl w-full mx-auto flex items-center justify-between z-20 pb-4">

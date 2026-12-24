@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowUpRight, Check, X } from 'lucide-react';
 import type {
   LandDocumentKey,
   LandReviewChecks,
@@ -128,124 +128,127 @@ export default function AdminQueue({
   };
 
   return (
-    <section className="space-y-5">
-      <div className="border-b border-white/[0.08] pb-3 flex items-baseline justify-between">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-medium text-white">Parcel verification queue</h2>
-          <p className="text-xs text-neutral-400 mt-1">
-            Inspect private records, sign the checklist, then publish approved parcels live
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300 mb-2">
+            Audit docket
           </p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Verification queue
+          </h2>
         </div>
-        <span className="text-xs font-mono text-neutral-500">{listings.length} pending</span>
+        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+          {listings.length} awaiting decision
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-5">
-        {listings.map((plot) => (
-          <div
-            key={plot.id}
-            className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 sm:p-6 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
-              <h3 className="text-base font-semibold text-white">{plot.title}</h3>
-              <span className="text-xs text-neutral-400">
-                Owner: <strong className="text-neutral-200 font-medium">{plot.owner?.name}</strong>{' '}
-                <span className="text-neutral-500">({plot.owner?.email})</span>
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-              <div>
-                <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mb-1">
-                  Land parcel ID
-                </span>
-                <span className="text-white font-medium">{plot.landParcelId || 'Pending'}</span>
-              </div>
-              <div>
-                <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mb-1">
-                  Location
-                </span>
-                <span className="text-neutral-300">{plot.locationName}</span>
-              </div>
-              <div>
-                <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mb-1">
-                  Coordinates
-                </span>
-                <span className="font-mono text-neutral-300">
-                  {plot.latitude.toFixed(4)}°, {plot.longitude.toFixed(4)}°
-                </span>
-              </div>
-              <div>
-                <span className="text-neutral-500 text-[10px] uppercase tracking-wider block mb-1">
-                  Area / use
-                </span>
-                <span className="text-neutral-300">
-                  {plot.measuredAreaHectares ?? plot.areaHectares} ha · {plot.landUse || '—'}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 bg-white/[0.02] border border-white/[0.06] rounded-lg space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs text-neutral-300 font-medium">Land verification</div>
-                  <div className="text-[11px] text-neutral-500 mt-0.5">
-                    {plot.landVerification
-                      ? `${plot.landVerification.district}, ${plot.landVerification.municipality} · Ward ${plot.landVerification.wardNo} · Kitta ${plot.landVerification.kittaNo}${plot.landVerification.sheetNo ? ` · Sheet ${plot.landVerification.sheetNo}` : ''}`
-                      : 'No land verification submission'}
+      {listings.length === 0 ? (
+        ready ? (
+          <div className="border-y border-white/[0.12] py-14 space-y-1">
+            <p className="text-lg font-bold text-white">Queue clear.</p>
+            <p className="text-sm text-neutral-400">
+              New parcel submissions will appear here for document review and sign-off.
+            </p>
+          </div>
+        ) : null
+      ) : (
+        <div className="border-t border-white/[0.14]">
+          {listings.map((plot, idx) => (
+            <article
+              key={plot.id}
+              className="py-7 border-b border-white/[0.12] space-y-6"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex gap-4 min-w-0">
+                  <span className="font-mono text-xs text-emerald-300 pt-1 tabular-nums shrink-0">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-400 mb-1">
+                      {plot.landVerification?.status || 'NOT SUBMITTED'} · {plot.landParcelId || 'PENDING ID'}
+                    </div>
+                    <h3 className="text-xl font-bold text-white tracking-tight">{plot.title}</h3>
+                    <p className="text-xs text-neutral-400 mt-1">
+                      {plot.owner?.name} ({plot.owner?.email}) · {plot.locationName}
+                    </p>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono uppercase tracking-wide text-neutral-300">
-                  {plot.landVerification?.status || 'NOT SUBMITTED'}
-                </span>
+                <div className="font-mono text-xs text-neutral-400 tabular-nums text-right">
+                  <div className="text-white font-semibold">
+                    {plot.measuredAreaHectares ?? plot.areaHectares} ha · {plot.landUse || '—'}
+                  </div>
+                  <div className="text-neutral-500 mt-0.5">
+                    {plot.latitude.toFixed(4)}°, {plot.longitude.toFixed(4)}°
+                  </div>
+                </div>
               </div>
 
               {plot.landVerification && (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-neutral-400">
-                    {DOCUMENT_FIELDS.map(([key, label]) => (
-                      <span key={key}>
-                        {label}: {plot.landVerification?.documents[key] ? 'uploaded' : 'missing'}
-                      </span>
-                    ))}
+                <div className="pl-0 lg:pl-8 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-3">
+                    <div className="font-mono text-xs text-neutral-300">
+                      {plot.landVerification.district}, {plot.landVerification.municipality} · Ward{' '}
+                      {plot.landVerification.wardNo} · Kitta {plot.landVerification.kittaNo}
+                      {plot.landVerification.sheetNo ? ` · Sheet ${plot.landVerification.sheetNo}` : ''}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadVerification(plot.id)}
+                      disabled={loadingId === plot.id}
+                      className="font-mono text-[11px] uppercase tracking-[0.16em] text-emerald-300 hover:text-white inline-flex items-center gap-1 transition-colors disabled:opacity-40"
+                    >
+                      {loadingId === plot.id ? 'Loading…' : 'Inspect private record'}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleLoadVerification(plot.id)}
-                    disabled={loadingId === plot.id}
-                    className="px-3 py-2 rounded-lg border border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-neutral-200 transition disabled:opacity-50"
-                  >
-                    {loadingId === plot.id ? 'Loading private record…' : 'Inspect private record'}
-                  </button>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    {DOCUMENT_FIELDS.map(([key, label]) => {
+                      const present = plot.landVerification?.documents[key];
+                      return (
+                        <div key={key} className="flex items-center gap-2">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              present ? 'bg-emerald-400' : 'bg-red-400'
+                            }`}
+                          />
+                          <span className="text-neutral-300">{label}</span>
+                          <span className="font-mono text-[10px] uppercase text-neutral-500">
+                            {present ? 'ok' : 'missing'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
 
                   {details[plot.id] && (
-                    <div className="space-y-3 border-t border-white/[0.08] pt-3">
-                      <div className="text-xs text-neutral-300">
-                        Owner citizenship number:{' '}
-                        <span className="font-mono text-white">
-                          {details[plot.id].ownerCitizenshipNo}
-                        </span>
+                    <div className="border-l-2 border-emerald-400/70 pl-5 py-2 space-y-4 bg-white/[0.015]">
+                      <div className="font-mono text-xs text-neutral-400">
+                        Citizenship No:{' '}
+                        <span className="text-white">{details[plot.id].ownerCitizenshipNo}</span>
                       </div>
-                      <div className="flex flex-wrap gap-3">
+
+                      <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
                         {DOCUMENT_FIELDS.map(([key, label]) => (
-                          <span key={key} className="inline-flex items-center gap-2 text-xs">
+                          <span key={key}>
                             {details[plot.id].documents[key] ? (
                               docUrls[plot.id]?.[key] ? (
                                 <a
                                   href={docUrls[plot.id][key]}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-emerald-300 underline underline-offset-2"
+                                  className="inline-flex items-center gap-1 text-emerald-300 underline underline-offset-4"
                                 >
-                                  Open {label}
+                                  Open {label} <ArrowUpRight className="w-3 h-3" />
                                 </a>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() => handlePrepareDocument(plot.id, key)}
-                                  className="text-neutral-200 underline underline-offset-2"
+                                  className="text-neutral-200 hover:text-emerald-300 underline underline-offset-4"
                                 >
-                                  Create link: {label}
+                                  Sign URL: {label}
                                 </button>
                               )
                             ) : (
@@ -254,11 +257,16 @@ export default function AdminQueue({
                           </span>
                         ))}
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                         {CHECKLIST_FIELDS.map(([key, label]) => (
-                          <label key={key} className="flex items-center gap-2 text-neutral-300">
+                          <label
+                            key={key}
+                            className="flex items-center gap-2.5 text-neutral-200 cursor-pointer"
+                          >
                             <input
                               type="checkbox"
+                              className="accent-emerald-400"
                               checked={checks[plot.id]?.[key] || false}
                               onChange={(event) =>
                                 setChecks((cur) => ({
@@ -279,6 +287,7 @@ export default function AdminQueue({
                           </label>
                         ))}
                       </div>
+
                       <button
                         type="button"
                         onClick={() => handleSaveReview(plot.id)}
@@ -287,55 +296,45 @@ export default function AdminQueue({
                           plot.landVerification.status === 'VERIFIED' ||
                           !Object.values(checks[plot.id] || {}).every(Boolean)
                         }
-                        className="px-3.5 py-2 rounded-lg bg-emerald-500 text-black text-xs font-semibold hover:bg-emerald-400 transition disabled:opacity-40"
+                        className="bg-emerald-400 text-black font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-35"
                       >
-                        Save verification approval
+                        Approve document checklist
                       </button>
                     </div>
                   )}
-                </>
+                </div>
               )}
-            </div>
 
-            <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs font-mono text-neutral-400">
-                {plot.boundaryGeoJson ? 'Boundary attached' : 'No boundary'} ·{' '}
-                {plot.price != null ? `Rs ${plot.price.toLocaleString()} NPR` : 'Price on request'}
+              <div className="pl-0 lg:pl-8 flex flex-wrap items-center justify-between gap-4">
+                <div className="font-mono text-xs text-neutral-500">
+                  {plot.boundaryGeoJson ? 'Boundary attached' : 'No boundary'} ·{' '}
+                  {plot.price != null ? `Rs ${plot.price.toLocaleString()} NPR` : 'Price on request'}
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPlot(plot.id, 'APPROVE')}
+                    disabled={actionLoading || plot.landVerification?.status !== 'VERIFIED'}
+                    className="inline-flex items-center gap-1.5 bg-white text-black font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-30"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Publish live
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPlot(plot.id, 'REJECT')}
+                    disabled={actionLoading}
+                    className="inline-flex items-center gap-1.5 border border-red-400/40 text-red-300 px-4 py-2 font-mono text-[11px] uppercase tracking-[0.14em] hover:bg-red-500/15 transition-colors disabled:opacity-30"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Reject
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleVerifyPlot(plot.id, 'APPROVE')}
-                  disabled={actionLoading || plot.landVerification?.status !== 'VERIFIED'}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-black text-xs font-semibold hover:bg-neutral-200 transition disabled:opacity-40"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Publish live
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleVerifyPlot(plot.id, 'REJECT')}
-                  disabled={actionLoading}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-xs font-medium hover:bg-red-500/20 transition disabled:opacity-40"
-                >
-                  <XCircle className="w-3.5 h-3.5" />
-                  Reject
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
-
-        {ready && listings.length === 0 && (
-          <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-12 text-center text-sm">
-            <CheckCircle2 className="w-7 h-7 text-neutral-500 mx-auto mb-3" />
-            <p className="text-white font-medium">Verification queue is clear.</p>
-            <p className="text-xs text-neutral-500 mt-1">
-              New parcel submissions will appear here for review.
-            </p>
-          </div>
-        )}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

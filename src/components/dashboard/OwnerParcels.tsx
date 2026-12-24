@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Plus } from 'lucide-react';
 import type { ParcelPlot } from '@/types/parcel';
 
 interface OwnerParcelsProps {
@@ -8,83 +8,113 @@ interface OwnerParcelsProps {
   ready: boolean;
 }
 
+function statusDot(plot: ParcelPlot): string {
+  if (plot.listingStatus === 'LIVE') return 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]';
+  if (plot.status === 'REJECTED') return 'bg-red-400';
+  return 'bg-amber-300';
+}
+
 export default function OwnerParcels({ listings, ready }: OwnerParcelsProps) {
   return (
-    <section className="space-y-5">
-      <div className="border-b border-white/[0.08] pb-3 flex items-end justify-between gap-4">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-medium text-white flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300 mb-2">
+            Registry ledger
+          </p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             Your parcels
           </h2>
-          <p className="text-xs text-neutral-400 mt-1">
-            Verification and listing status for every parcel you have submitted
-          </p>
         </div>
         <Link
           href="/list-parcel"
-          className="shrink-0 px-3.5 py-2 rounded-lg bg-white text-black text-xs font-semibold hover:bg-neutral-200 transition"
+          className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-5 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors"
         >
-          List parcel
+          <Plus className="w-3.5 h-3.5" />
+          New parcel filing
         </Link>
       </div>
 
       {listings.length === 0 ? (
         ready ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-10 text-center text-sm text-neutral-400">
-            No parcels yet.{' '}
-            <Link href="/list-parcel" className="text-emerald-300 underline underline-offset-2">
-              List your first parcel
-            </Link>{' '}
-            — documents first, then draw the boundary.
+          <div className="border-y border-white/[0.12] py-14 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <p className="text-lg font-bold text-white">No filings on record.</p>
+              <p className="text-sm text-neutral-400 max-w-md">
+                Upload your lalpurja, citizenship, naksha, and tax receipt, then trace the parcel boundary.
+              </p>
+            </div>
+            <Link
+              href="/list-parcel"
+              className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.16em] text-emerald-300 hover:text-white transition-colors shrink-0"
+            >
+              Start filing <ArrowUpRight className="w-4 h-4" />
+            </Link>
           </div>
         ) : null
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {listings.map((plot) => (
-            <div
+        <div className="border-t border-white/[0.12]">
+          {listings.map((plot, idx) => (
+            <article
               key={plot.id}
-              className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 space-y-3"
+              className="group grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 py-6 border-b border-white/[0.1] hover:bg-white/[0.02] transition-colors"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-3">
-                <h3 className="text-base font-semibold text-white">{plot.title}</h3>
-                <span className="text-[11px] font-mono uppercase tracking-wide text-neutral-300">
-                  {plot.listingStatus || plot.status}
+              <div className="lg:col-span-5 flex gap-4 min-w-0">
+                <span className="font-mono text-xs text-emerald-300/80 pt-1 shrink-0 tabular-nums">
+                  {String(idx + 1).padStart(2, '0')}
                 </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-neutral-500 block mb-0.5">Parcel ID</span>
-                  <span className="font-mono text-emerald-300">{plot.landParcelId || '—'}</span>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot(plot)}`} />
+                    <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-300">
+                      {plot.listingStatus || plot.status}
+                    </span>
+                    <span className="font-mono text-[10px] text-neutral-600">·</span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                      Docs {plot.landVerification?.status || 'Pending'}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-white tracking-tight truncate">
+                    {plot.title}
+                  </h3>
+                  <p className="text-xs text-neutral-400 truncate">{plot.locationName}</p>
                 </div>
+              </div>
+
+              <div className="lg:col-span-5 grid grid-cols-3 gap-4 items-center pl-8 lg:pl-0">
                 <div>
-                  <span className="text-neutral-500 block mb-0.5">Documents</span>
-                  <span className="font-medium text-neutral-200">
-                    {plot.landVerification?.status || 'Not submitted'}
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                    Parcel ID
+                  </span>
+                  <span className="font-mono text-xs text-neutral-200 truncate block">
+                    {plot.landParcelId || '—'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-neutral-500 block mb-0.5">Location</span>
-                  <span className="font-medium text-neutral-200">{plot.locationName}</span>
-                </div>
-                <div>
-                  <span className="text-neutral-500 block mb-0.5">Area</span>
-                  <span className="font-medium text-neutral-200">
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                    Area
+                  </span>
+                  <span className="font-mono text-xs text-white tabular-nums">
                     {plot.measuredAreaHectares ?? plot.areaHectares} ha
                   </span>
                 </div>
                 <div>
-                  <span className="text-neutral-500 block mb-0.5">Land use</span>
-                  <span className="font-medium text-neutral-200">{plot.landUse || '—'}</span>
-                </div>
-                <div>
-                  <span className="text-neutral-500 block mb-0.5">Asking price</span>
-                  <span className="font-medium text-emerald-300">
-                    {plot.price != null ? `Rs ${plot.price.toLocaleString()} NPR` : 'On request'}
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500 mb-1">
+                    Land use
                   </span>
+                  <span className="text-xs text-neutral-300">{plot.landUse || '—'}</span>
                 </div>
               </div>
-            </div>
+
+              <div className="lg:col-span-2 flex lg:flex-col lg:items-end justify-between lg:justify-center pl-8 lg:pl-0 gap-1">
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                  Asking
+                </span>
+                <span className="font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                  {plot.price != null ? `Rs ${plot.price.toLocaleString()}` : 'On request'}
+                </span>
+              </div>
+            </article>
           ))}
         </div>
       )}

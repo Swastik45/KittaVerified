@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  * Fixes river/road house clipping, giant close-up pins, harsh beams,
  * end-of-scroll floating, and uses elevation-based rounded low-poly trees.
  */
-export default function LandWorld() {
+export default function LandWorld({ ambient = false }: { ambient?: boolean } = {}) {
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -970,9 +970,11 @@ export default function LandWorld() {
       const t = time * 0.001;
       const motion = reducedMotion ? 0 : 1;
 
-      const target = progressAt(window.scrollY);
+      const target = ambient
+        ? (Math.sin(t * 0.045) * 0.5 + 0.5) * 0.72 + 0.08
+        : progressAt(window.scrollY);
       // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
-      currentScroll = THREE.MathUtils.damp(currentScroll, target, 5.5, delta);
+      currentScroll = THREE.MathUtils.damp(currentScroll, target, ambient ? 1.8 : 5.5, delta);
       const p = Math.min(currentScroll, 0.94);
 
       curve.getPointAt(p, camPos);
@@ -1092,7 +1094,7 @@ export default function LandWorld() {
       renderer.forceContextLoss();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
-  }, []);
+  }, [ambient]);
 
   return <div ref={mountRef} className="h-full w-full" aria-hidden="true" />;
 }

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, CheckCircle2, FileCheck2, MapPin } from 'lucide-react';
+import { ArrowUpRight, MapPin } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import PlotBoundaryDrawer, { BoundaryChange } from '@/components/map/PlotBoundaryDrawer';
 import { isOwnerRole, useSession } from '@/hooks/useSession';
@@ -26,7 +26,9 @@ const DOCUMENT_FIELDS: readonly [LandDocumentKey, string][] = [
 ];
 
 const inputClass =
-  'w-full rounded-lg bg-[#0c0f0e] border border-white/[0.1] px-3 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-emerald-400/50 focus:outline-none transition';
+  'w-full bg-transparent border-b border-white/[0.18] py-2.5 text-sm text-white placeholder-neutral-600 focus:border-emerald-400 focus:outline-none transition-colors';
+
+const labelClass = 'block font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-400 mb-1';
 
 export default function ListParcelPage() {
   const router = useRouter();
@@ -94,7 +96,7 @@ export default function ListParcelPage() {
     if (!district.trim() || !municipality.trim()) {
       setMessage({
         type: 'error',
-        text: 'Enter district and municipality first so the map can move to your declared parcel area.',
+        text: 'Enter district and municipality first so the map can centre on your declared area.',
       });
       return;
     }
@@ -107,15 +109,13 @@ export default function ListParcelPage() {
       if (!res.ok) throw new Error(data.error || 'Could not locate declared area.');
       const first = data.results?.[0];
       if (!first) {
-        throw new Error(
-          'Declared area not found on the map. Check district and municipality spelling.'
-        );
+        throw new Error('Declared area not found. Check district and municipality spelling.');
       }
       setFocusRequest({ lat: first.lat, lng: first.lng, nonce: Date.now() });
       if (!locationName.trim()) setLocationName(first.label);
       setMessage({
         type: 'success',
-        text: `Map centred on ${first.label}. Draw the boundary around your parcel below.`,
+        text: `Map centred on ${first.label}. Trace your parcel boundary below.`,
       });
     } catch (err: any) {
       setMessage({ type: 'error', text: err?.message || 'Could not locate declared area.' });
@@ -170,7 +170,7 @@ export default function ListParcelPage() {
     setMessage(null);
 
     if (!boundaryGeoJson) {
-      setMessage({ type: 'error', text: 'Draw the parcel boundary on the map first (Step 2).' });
+      setMessage({ type: 'error', text: 'Draw the parcel boundary on the map first (Step 02).' });
       setSubmitting(false);
       return;
     }
@@ -217,7 +217,7 @@ export default function ListParcelPage() {
 
       setMessage({
         type: 'success',
-        text: `${data.message} Track its verification status on your dashboard.`,
+        text: `${data.message} Track verification status on your overview.`,
       });
       setTitle('');
       setDescription('');
@@ -243,107 +243,97 @@ export default function ListParcelPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#0c0f0e] text-neutral-200 font-sans">
-      <AppHeader user={user} backHref="/dashboard" backLabel="Dashboard" subtitle="List parcel" />
+  const uploadedCount = Object.values(documents).filter((d) => d.fileKey).length;
 
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 flex-1 space-y-8">
-        <section className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-medium text-white tracking-tight">
-            List a verified parcel
+  return (
+    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+      <div className="relative z-10 flex flex-col flex-1">
+      <AppHeader user={user} backHref="/dashboard" backLabel="Overview" subtitle="New filing" />
+
+      <main className="max-w-5xl w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-12">
+        <section className="space-y-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
+            [ NEW PARCEL FILING ]
+          </p>
+          <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.05] tracking-tight">
+            Start with your lalpurja.
           </h1>
-          <p className="text-sm text-neutral-400">
-            Start with details and documents from your lalpurja, then draw the boundary on the map.
-            Your submission goes to admin verification before appearing live.
+          <p className="text-sm text-neutral-400 max-w-xl leading-relaxed">
+            Upload the four registry documents first, then trace the boundary inside your declared district.
           </p>
         </section>
 
         {message && (
           <div
-            className={`p-4 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+            className={`border-l-2 pl-4 py-2 text-xs flex items-start justify-between gap-4 ${
               message.type === 'success'
-                ? 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-200'
-                : 'border-red-500/20 bg-red-500/[0.08] text-red-200'
+                ? 'border-emerald-400 text-emerald-200 bg-emerald-500/[0.05]'
+                : 'border-red-400 text-red-200 bg-red-500/[0.05]'
             }`}
           >
-            <div className="flex items-start gap-2.5">
-              {message.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              )}
-              <span className="leading-relaxed">{message.text}</span>
-            </div>
+            <span className="leading-relaxed">{message.text}</span>
             <button
               type="button"
               onClick={() => setMessage(null)}
-              className="text-neutral-400 hover:text-white shrink-0"
+              className="font-mono text-[10px] uppercase tracking-widest text-neutral-400 hover:text-white pr-2 shrink-0"
             >
-              ✕
+              Dismiss
             </button>
           </div>
         )}
 
-        <form onSubmit={handleSubmitPlot} className="space-y-8">
-          {/* Step 1 */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 sm:p-6 space-y-5">
-            <div className="border-b border-white/[0.06] pb-3 flex items-center gap-2.5">
-              <FileCheck2 className="w-4 h-4 text-emerald-400" />
+        <form onSubmit={handleSubmitPlot} className="space-y-14">
+          {/* Step 01 */}
+          <section className="border-t border-white/[0.14] pt-8 space-y-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <h2 className="text-base font-semibold text-white">
-                  Step 1 — Parcel details &amp; documents
+                <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">01</span>
+                <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
+                  Parcel record &amp; documents
                 </h2>
-                <p className="text-xs text-neutral-400">
-                  Files are stored privately and visible only to you and reviewing admins.
-                </p>
               </div>
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-500">
+                {uploadedCount} / 4 files uploaded
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Parcel title *
-                </label>
+                <label className={labelClass}>Parcel title *</label>
                 <input
                   type="text"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Lower terrace, riverside field"
+                  placeholder="Lower terrace, riverside field"
                   className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-emerald-300 mb-1.5">
-                  District *
-                </label>
+                <label className={`${labelClass} text-emerald-300`}>District *</label>
                 <input
                   required
                   maxLength={100}
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="e.g. Rupandehi"
+                  placeholder="Rupandehi"
                   className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-emerald-300 mb-1.5">
-                  Municipality / rural municipality *
-                </label>
+                <label className={`${labelClass} text-emerald-300`}>Municipality *</label>
                 <input
                   required
                   maxLength={100}
                   value={municipality}
                   onChange={(e) => setMunicipality(e.target.value)}
-                  placeholder="e.g. Siyari"
+                  placeholder="Siyari"
                   className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-emerald-300 mb-1.5">
-                  Ward number *
-                </label>
+                <label className={`${labelClass} text-emerald-300`}>Ward number *</label>
                 <input
                   required
                   inputMode="numeric"
@@ -351,25 +341,23 @@ export default function ListParcelPage() {
                   maxLength={3}
                   value={wardNo}
                   onChange={(e) => setWardNo(e.target.value)}
+                  placeholder="6"
                   className={`${inputClass} font-mono`}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-emerald-300 mb-1.5">
-                  Kitta number *
-                </label>
+                <label className={`${labelClass} text-emerald-300`}>Kitta number *</label>
                 <input
                   required
                   maxLength={64}
                   value={kittaNo}
                   onChange={(e) => setKittaNo(e.target.value)}
+                  placeholder="142"
                   className={`${inputClass} font-mono`}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Sheet number
-                </label>
+                <label className={labelClass}>Sheet number</label>
                 <input
                   maxLength={64}
                   value={sheetNo}
@@ -378,9 +366,7 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-emerald-300 mb-1.5">
-                  Owner citizenship number *
-                </label>
+                <label className={`${labelClass} text-emerald-300`}>Owner citizenship no. *</label>
                 <input
                   required
                   maxLength={64}
@@ -391,23 +377,21 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Location name *
-                </label>
+                <label className={labelClass}>Location label *</label>
                 <input
                   type="text"
                   required
                   value={locationName}
                   onChange={(e) => setLocationName(e.target.value)}
-                  placeholder="e.g. Siyari-06, Rupandehi"
+                  placeholder="Siyari-06, Rupandehi"
                   className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Area (ha) *
+                <label className={labelClass}>
+                  Area (ha) *{' '}
                   {measuredAreaHa != null && (
-                    <span className="text-emerald-400 font-normal ml-1">from map</span>
+                    <span className="text-emerald-300">· measured</span>
                   )}
                 </label>
                 <input
@@ -420,71 +404,72 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Land use
-                </label>
+                <label className={labelClass}>Land use</label>
                 <input
                   type="text"
                   value={landUse}
                   onChange={(e) => setLandUse(e.target.value)}
-                  placeholder="e.g. Agricultural, residential"
+                  placeholder="Agricultural, residential"
                   className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Asking price (NPR, optional)
-                </label>
+                <label className={labelClass}>Asking price (NPR, optional)</label>
                 <input
                   type="number"
                   min="0"
                   step="1"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder="Blank = price on request"
+                  placeholder="Blank = on request"
                   className={`${inputClass} font-mono`}
                 />
               </div>
 
-              <div className="sm:col-span-2 space-y-2.5 pt-2">
-                <div className="text-xs font-medium text-neutral-300">
-                  Required documents (PDF, JPG, PNG, or WEBP · max 8 MB each)
+              <div className="sm:col-span-2 pt-4">
+                <div className={`${labelClass} mb-3`}>
+                  Required documents · private vault · max 8 MB each
                 </div>
-                {DOCUMENT_FIELDS.map(([docType, label]) => (
-                  <div
-                    key={docType}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-white/[0.08] bg-[#0c0f0e]"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-white">{label} *</div>
-                      <div className="text-xs text-neutral-400 truncate">
-                        {documents[docType].uploading
-                          ? 'Uploading…'
-                          : documents[docType].fileKey
-                            ? documents[docType].fileName
-                            : 'Not uploaded yet'}
+                <div className="border-t border-white/[0.1]">
+                  {DOCUMENT_FIELDS.map(([docType, label], idx) => (
+                    <div
+                      key={docType}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-white/[0.1]"
+                    >
+                      <div className="flex items-center gap-4 min-w-0">
+                        <span className="font-mono text-[10px] text-neutral-500">
+                          0{idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-white">{label} *</div>
+                          <div className="font-mono text-[11px] text-neutral-400 truncate mt-0.5">
+                            {documents[docType].uploading
+                              ? 'Uploading…'
+                              : documents[docType].fileKey
+                                ? documents[docType].fileName
+                                : 'PDF, JPG, PNG, or WEBP'}
+                          </div>
+                        </div>
                       </div>
+                      <label className="inline-flex items-center justify-center px-4 py-2 border border-white/[0.2] hover:border-emerald-400 font-mono text-[10px] uppercase tracking-[0.16em] text-white hover:text-emerald-300 cursor-pointer transition-colors shrink-0">
+                        <input
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+                          className="hidden"
+                          disabled={uploadingDoc}
+                          onChange={(e) => handleDocumentPick(docType, e)}
+                        />
+                        {documents[docType].fileKey ? 'Replace' : 'Upload file'}
+                      </label>
                     </div>
-                    <label className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.1] text-xs font-medium text-white cursor-pointer transition shrink-0">
-                      <input
-                        type="file"
-                        accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
-                        className="hidden"
-                        disabled={uploadingDoc}
-                        onChange={(e) => handleDocumentPick(docType, e)}
-                      />
-                      {documents[docType].fileKey ? 'Replace file' : 'Choose file'}
-                    </label>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-neutral-300 mb-1.5">
-                  Notes (optional)
-                </label>
+                <label className={labelClass}>Notes (optional)</label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className={inputClass}
@@ -495,49 +480,46 @@ export default function ListParcelPage() {
               <input type="hidden" value={longitude} readOnly />
             </div>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"
                 onClick={handleLocateDeclaredArea}
                 disabled={locating}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-black text-xs font-semibold hover:bg-neutral-200 transition disabled:opacity-50"
+                className="inline-flex items-center gap-2 bg-white text-black font-bold px-5 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-40"
               >
                 <MapPin className="w-3.5 h-3.5" />
-                {locating ? 'Locating…' : 'Locate declared area on map'}
+                {locating ? 'Locating…' : 'Centre map on declared area'}
               </button>
-              <span className="text-xs text-neutral-500">
-                The boundary in Step 2 must sit inside this declared district.
+              <span className="font-mono text-[11px] text-neutral-500">
+                Server rejects boundaries outside the declared district.
               </span>
             </div>
           </section>
 
-          {/* Step 2 */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 sm:p-6 space-y-4">
-            <div className="border-b border-white/[0.06] pb-3 flex items-center gap-2.5">
-              <MapPin className="w-4 h-4 text-emerald-400" />
-              <div>
-                <h2 className="text-base font-semibold text-white">
-                  Step 2 — Draw parcel boundary
-                </h2>
-                <p className="text-xs text-neutral-400">
-                  Use the polygon tool to trace your parcel inside the declared area.
-                </p>
-              </div>
+          {/* Step 02 */}
+          <section className="border-t border-white/[0.14] pt-8 space-y-6">
+            <div>
+              <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">02</span>
+              <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
+                Trace parcel boundary
+              </h2>
             </div>
 
-            <PlotBoundaryDrawer
-              onBoundaryChange={handleBoundaryChange}
-              onGpsFix={handleGpsFix}
-              onGpsPlace={handleGpsPlace}
-              focusRequest={focusRequest}
-            />
+            <div className="border border-white/[0.12] bg-[#0a0e0d] p-2">
+              <PlotBoundaryDrawer
+                onBoundaryChange={handleBoundaryChange}
+                onGpsFix={handleGpsFix}
+                onGpsPlace={handleGpsPlace}
+                focusRequest={focusRequest}
+              />
+            </div>
 
-            <div className="flex flex-wrap gap-4 text-xs font-mono text-neutral-400 pt-1">
+            <div className="flex flex-wrap gap-6 font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
               <span>
-                Lat <strong className="text-neutral-200">{latitude || '—'}</strong>
+                Lat <strong className="text-white">{latitude || '—'}</strong>
               </span>
               <span>
-                Lng <strong className="text-neutral-200">{longitude || '—'}</strong>
+                Lng <strong className="text-white">{longitude || '—'}</strong>
               </span>
               <span>
                 Area{' '}
@@ -554,22 +536,24 @@ export default function ListParcelPage() {
             </div>
           </section>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="border-t border-white/[0.14] pt-8 flex flex-wrap items-center gap-6">
             <button
               type="submit"
               disabled={submitting || !boundaryGeoJson || !latitude || !longitude}
-              className="px-6 py-3 rounded-lg bg-emerald-500 text-black text-sm font-semibold hover:bg-emerald-400 transition disabled:opacity-40"
+              className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-7 py-3.5 text-xs uppercase tracking-[0.14em] hover:bg-emerald-300 transition-colors disabled:opacity-35"
             >
-              {submitting ? 'Submitting…' : 'Submit parcel for verification'}
+              <span>{submitting ? 'Submitting…' : 'Submit for verification'}</span>
+              <ArrowUpRight className="w-4 h-4" />
             </button>
             {!boundaryGeoJson && (
-              <p className="text-xs text-amber-300">
-                Locate your declared area and draw the boundary in Step 2 before submitting.
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-amber-300">
+                Trace the boundary in Step 02 before submitting.
               </p>
             )}
           </div>
         </form>
       </main>
+      </div>
     </div>
   );
 }

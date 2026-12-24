@@ -72,22 +72,28 @@ export default function MapPage() {
     };
   }, [router]);
 
-  const subtitle = isAdminRole(user?.role) ? 'Audit map' : 'My parcel map';
+  const isAdmin = isAdminRole(user?.role);
+  const subtitle = isAdmin ? 'Audit map' : 'Parcel map';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0c0f0e] text-neutral-200 font-sans">
-      <AppHeader user={user} backHref="/dashboard" backLabel="Dashboard" subtitle={subtitle} />
+    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+      <div className="relative z-10 flex flex-col flex-1">
+      <AppHeader user={user} backHref="/dashboard" backLabel="Overview" subtitle={subtitle} />
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-5">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-medium text-white tracking-tight">{subtitle}</h1>
-          <p className="text-sm text-neutral-400">
-            Inspect submitted parcel locations and owner-declared boundaries across Nepal.
+      <main className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-10 flex-1 space-y-8">
+        <section className="space-y-2.5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
+            {isAdmin ? '[ SPATIAL AUDIT ]' : '[ BOUNDARIES ]'}
           </p>
-        </div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{subtitle}</h1>
+          <p className="text-sm text-neutral-400">
+            Submitted parcel coordinates and owner-declared boundaries across Nepal.
+          </p>
+        </section>
 
         <ParcelMap listings={listings} />
       </main>
+      </div>
     </div>
   );
 }

@@ -3,15 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  LayoutDashboard,
-  PlusCircle,
-  Map as MapIcon,
-  MessageSquare,
-  LogOut,
-  UserCheck,
-  ArrowLeft,
-} from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, LogOut } from 'lucide-react';
 import type { UserProfile } from '@/types/parcel';
 import {
   clearSessionCache,
@@ -48,73 +40,67 @@ export default function AppHeader({ user, backHref, backLabel, subtitle }: AppHe
   };
 
   const navLinkClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition border ${
+    `relative h-14 px-3 inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors ${
       active
-        ? 'bg-white/[0.08] border-white/[0.14] text-white'
-        : 'bg-transparent border-white/[0.08] text-neutral-300 hover:bg-white/[0.05] hover:text-white'
+        ? 'text-white after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-emerald-400'
+        : 'text-neutral-400 hover:text-white'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#0b0e0d]/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+    <header className="sticky top-0 z-40 border-b border-white/[0.1] bg-[#080b0a]/90 backdrop-blur-md">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
           {backHref && (
             <Link
               href={backHref}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.08] text-xs font-medium text-neutral-300 hover:text-white hover:bg-white/[0.05] transition shrink-0"
+              className="inline-flex items-center gap-1.5 pr-4 border-r border-white/[0.12] font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400 hover:text-emerald-300 transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{backLabel || 'Back'}</span>
             </Link>
           )}
-          <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.6)]" />
-            <span className="text-white text-sm sm:text-base font-semibold tracking-tight">
-              Kitta<span className="text-emerald-400">Verified</span>
+          <Link href="/dashboard" className="flex items-center gap-2.5 shrink-0 group">
+            <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.95)]" />
+            <span className="text-xs sm:text-[13px] font-semibold uppercase tracking-[0.16em] text-white">
+              KittaVerified
             </span>
           </Link>
           {subtitle && (
-            <span className="hidden sm:inline-flex items-center gap-2 text-xs text-neutral-500 truncate">
-              <span>/</span>
+            <span className="hidden md:inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500 truncate">
+              <span className="text-white/20">/</span>
               <span className="text-neutral-300 truncate">{subtitle}</span>
             </span>
           )}
         </div>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           <Link href="/dashboard" className={navLinkClass(pathname === '/dashboard')}>
-            <LayoutDashboard className="w-3.5 h-3.5 text-neutral-400" />
-            <span className="hidden sm:inline">Dashboard</span>
+            <span>Overview</span>
           </Link>
 
           {isOwner && (
             <Link href="/list-parcel" className={navLinkClass(pathname === '/list-parcel')}>
-              <PlusCircle className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-emerald-300">+</span>
               <span className="hidden sm:inline">List parcel</span>
             </Link>
           )}
 
           {(isOwner || isAdmin) && (
             <Link href="/map" className={navLinkClass(pathname === '/map')}>
-              <MapIcon className="w-3.5 h-3.5 text-neutral-400" />
-              <span className="hidden sm:inline">{isAdmin ? 'Audit map' : 'Map'}</span>
+              <span>{isAdmin ? 'Audit map' : 'Map'}</span>
             </Link>
           )}
 
           {(isOwner || isBuyer) && (
             <Link href="/inbox" className={navLinkClass(pathname.startsWith('/inbox'))}>
-              <MessageSquare className="w-3.5 h-3.5 text-neutral-400" />
-              <span className="hidden sm:inline">Inbox</span>
+              <span>Inbox</span>
             </Link>
           )}
 
           {user && (
-            <div className="hidden lg:flex items-center gap-2 pl-2 ml-1 border-l border-white/[0.08] text-xs text-neutral-300">
-              <UserCheck className="w-3.5 h-3.5 text-neutral-500" />
-              <span className="font-medium text-white truncate max-w-[140px]">{user.name}</span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
-                {formatRoleLabel(user.role)}
-              </span>
+            <div className="hidden lg:flex items-center gap-2.5 pl-4 ml-2 border-l border-white/[0.12] font-mono text-[10px] uppercase tracking-[0.16em]">
+              <span className="text-neutral-300 truncate max-w-[140px]">{user.name}</span>
+              <span className="text-emerald-300">[{formatRoleLabel(user.role)}]</span>
             </div>
           )}
 
@@ -122,10 +108,11 @@ export default function AppHeader({ user, backHref, backLabel, subtitle }: AppHe
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] text-xs font-medium text-neutral-300 hover:text-white hover:bg-white/[0.05] transition disabled:opacity-50"
+            className="ml-2 pl-3 sm:pl-4 border-l border-white/[0.12] inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400 hover:text-white transition-colors disabled:opacity-40"
+            title="Sign out"
           >
-            <LogOut className="w-3.5 h-3.5 text-neutral-400" />
-            <span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Logout'}</span>
+            <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{loggingOut ? 'Exit…' : 'Exit'}</span>
           </button>
         </nav>
       </div>

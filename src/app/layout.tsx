@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import PersistentWorld from '@/components/layout/PersistentWorld';
 
 export const metadata: Metadata = {
   title: 'KittaVerified — Verified Land Parcels, Nepal',
@@ -16,6 +17,7 @@ export default function RootLayout({
     <html lang="en" data-theme="dark" className="dark">
       <body className="antialiased">
         <ThemeProvider>
+          <PersistentWorld />
           {children}
         </ThemeProvider>
       </body>

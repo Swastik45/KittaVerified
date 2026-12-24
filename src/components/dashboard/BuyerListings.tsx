@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Send } from 'lucide-react';
+import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import type { ParcelPlot } from '@/types/parcel';
 
 interface BuyerListingsProps {
@@ -16,66 +16,98 @@ export default function BuyerListings({
   onInquire,
 }: BuyerListingsProps) {
   return (
-    <section className="space-y-5">
-      <div className="border-b border-white/[0.08] pb-3">
-        <h2 className="text-xl font-medium text-white">Verified parcels for sale</h2>
-        <p className="text-xs text-neutral-400 mt-1">
-          Document-checked by admin before listing. Inquire to open a parcel-bound thread with the owner.
-        </p>
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-300 mb-2">
+            Verified inventory
+          </p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            Live parcels
+          </h2>
+        </div>
+        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-500">
+          {listings.length} cleared for inquiry
+        </span>
       </div>
 
       {listings.length === 0 ? (
         ready ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-10 text-center text-sm text-neutral-400">
-            No live parcels yet. Check back soon — new verified listings appear here.
+          <div className="border-y border-white/[0.12] py-14 text-sm text-neutral-400">
+            No live parcels match your filter. New admin-verified listings appear here automatically.
           </div>
         ) : null
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {listings.map((plot) => (
-            <div
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 border-t border-l border-white/[0.1]">
+          {listings.map((plot, idx) => (
+            <article
               key={plot.id}
-              className="rounded-xl border border-white/[0.08] bg-[#101412]/80 p-5 flex flex-col gap-3"
+              className="p-6 border-r border-b border-white/[0.1] bg-[#0a0e0d] hover:bg-white/[0.025] transition-colors flex flex-col justify-between gap-6"
             >
-              <div>
-                <h3 className="font-semibold text-white line-clamp-1">{plot.title}</h3>
-                <p className="text-xs text-neutral-400 line-clamp-1 mt-0.5">{plot.locationName}</p>
-              </div>
-              <div className="text-xs space-y-1.5 text-neutral-300">
-                <div className="flex justify-between">
-                  <span className="text-neutral-500">Area</span>
-                  <span>{plot.measuredAreaHectares ?? plot.areaHectares} ha</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-500">Land use</span>
-                  <span>{plot.landUse || '—'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-500">Owner</span>
-                  <span>{plot.owner?.name || 'Verified owner'}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-neutral-500">Documents</span>
-                  <span className="inline-flex items-center gap-1 text-emerald-300">
-                    <ShieldCheck className="w-3.5 h-3.5" /> Admin-verified
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] text-neutral-500 tracking-[0.2em]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-300">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Verified
                   </span>
                 </div>
+
+                <div>
+                  <h3 className="text-xl font-bold text-white tracking-tight leading-snug line-clamp-2">
+                    {plot.title}
+                  </h3>
+                  <p className="text-xs text-neutral-400 mt-1 line-clamp-1">{plot.locationName}</p>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-y-3 gap-x-4 pt-4 border-t border-white/[0.08] text-xs">
+                  <div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                      Area
+                    </dt>
+                    <dd className="font-mono text-white mt-0.5 tabular-nums">
+                      {plot.measuredAreaHectares ?? plot.areaHectares} ha
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                      Land use
+                    </dt>
+                    <dd className="text-neutral-200 mt-0.5">{plot.landUse || '—'}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                      Listed by
+                    </dt>
+                    <dd className="text-neutral-300 mt-0.5">
+                      {plot.owner?.name || 'Verified owner'}
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <div className="mt-auto pt-3 border-t border-white/[0.06]">
-                <div className="text-lg font-semibold text-white mb-2.5">
-                  {plot.price != null ? `Rs ${plot.price.toLocaleString()} NPR` : 'Price on request'}
+
+              <div className="pt-4 border-t border-white/[0.08] flex items-end justify-between gap-4">
+                <div>
+                  <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500 mb-0.5">
+                    Asking price
+                  </span>
+                  <span className="font-mono text-lg font-extrabold text-white tabular-nums">
+                    {plot.price != null ? `Rs ${plot.price.toLocaleString()}` : 'On request'}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onInquire(plot.id)}
                   disabled={inquiringId === plot.id}
-                  className="w-full py-2.5 text-xs font-semibold rounded-lg bg-white text-black hover:bg-neutral-200 transition disabled:opacity-40 flex items-center justify-center gap-1.5"
+                  className="shrink-0 inline-flex items-center gap-1.5 bg-emerald-400 text-black font-bold px-4 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-40"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{inquiringId === plot.id ? 'Opening thread…' : 'Inquire — message owner'}</span>
+                  <span>{inquiringId === plot.id ? 'Opening…' : 'Inquire'}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

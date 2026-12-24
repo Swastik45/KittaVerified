@@ -106,9 +106,7 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="auth-world-root min-h-screen text-carbon-50 flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
-      {/* Background Glow Orbs */}
-      <div className="auth-world-backdrop" aria-hidden="true" />
+    <div className="auth-world-root min-h-screen text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
 
       {/* Top Header Navigation bar for returning Home */}
       <header className="max-w-7xl w-full mx-auto flex items-center justify-between z-20 pb-4">
@@ -133,7 +131,7 @@ export default function SignupPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <h2 className="text-2xl font-extrabold text-white mt-1">Create your account</h2>
-          <p className="text-xs text-carbon-300 mt-1">Join the net-zero certified carbon exchange</p>
+          <p className="text-xs text-neutral-300 mt-1">Verify, list, or buy checked land parcels in Nepal</p>
         </div>
 
         {/* Admin Auto-detect Banner */}
