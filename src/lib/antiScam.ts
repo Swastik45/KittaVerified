@@ -91,7 +91,7 @@ export async function evaluateListingScamRisk(params: {
   };
 }
 
-/** Business marketplace gates */
+/** Buyer marketplace gates */
 export const RISK_WARN_AT = 35;
 export const RISK_BLOCK_AT = 60;
 

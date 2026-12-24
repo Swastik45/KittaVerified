@@ -82,10 +82,10 @@ export async function GET(request: Request) {
     const statusParam = searchParams.get('status');
     const ownerIdParam = searchParams.get('ownerId');
     const isAdmin = user.role === Role.ADMIN;
-    const isBusiness = user.role === Role.BUYER || user.role === Role.COMPANY;
+    const isBuyer = user.role === Role.BUYER || user.role === Role.COMPANY;
     const isOwner = user.role === Role.OWNER || user.role === Role.USER;
 
-    if (!isAdmin && !isBusiness && !isOwner) {
+    if (!isAdmin && !isBuyer && !isOwner) {
       return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
     }
     if (!isAdmin && ownerIdParam && ownerIdParam !== user.id) {
@@ -97,7 +97,7 @@ export async function GET(request: Request) {
       whereClause.status = statusParam.toUpperCase() as VerificationStatus;
     }
     if (isAdmin && ownerIdParam) whereClause.ownerId = ownerIdParam;
-    if (isBusiness) whereClause.listingStatus = ListingStatus.LIVE;
+    if (isBuyer) whereClause.listingStatus = ListingStatus.LIVE;
     if (isOwner) whereClause.ownerId = user.id;
 
     const listings = await prisma.parcelListing.findMany({
@@ -124,7 +124,7 @@ export async function GET(request: Request) {
       // see just the verification outcome for live listings.
       landVerification: landVerification
         ? {
-            ...(isBusiness
+            ...(isBuyer
               ? {}
               : {
                   district: landVerification.district,

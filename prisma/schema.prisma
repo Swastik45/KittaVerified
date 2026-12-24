@@ -23,6 +23,8 @@ model User {
   taxId               String?
   otpCodeHash         String?
   otpExpiresAt        DateTime?
+  otpAttempts         Int                 @default(0)
+  otpSentAt           DateTime?
   resetOtpExpiresAt   DateTime?
   resetOtpHash        String?
   otpPreviousCodeHash String?

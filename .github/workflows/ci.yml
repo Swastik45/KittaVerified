@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+    branches: [main, next]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Dummy values only — build must not need a live database.
+      DATABASE_URL: postgresql://user:pass@localhost:5432/ci_dummy
+      DIRECT_URL: postgresql://user:pass@localhost:5432/ci_dummy
+      JWT_SECRET: ci-dummy-secret-for-build-only
+      SUPABASE_URL: https://dummy.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://dummy.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: dummy-service-role-key
+      SUPABASE_ANON_KEY: dummy-anon-key
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate + validate
+        run: |
+          npx prisma generate
+          npx prisma validate
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Static checks
+        run: node tests/static-checks.mjs
+
+      - name: Build
+        run: npm run build

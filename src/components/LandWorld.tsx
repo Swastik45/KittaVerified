@@ -17,6 +17,7 @@ export default function LandWorld() {
     if (!mount) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
     const disposables: { dispose: () => void }[] = [];
 
     // ---------------------------------------------------------------
@@ -29,15 +30,15 @@ export default function LandWorld() {
     const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.15, 480);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isCoarsePointer,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.25 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isCoarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
 
@@ -172,7 +173,7 @@ export default function LandWorld() {
 
     const sun = new THREE.DirectionalLight(0xffdca8, 2.9);
     sun.position.set(-42, 32, 12);
-    sun.castShadow = true;
+    sun.castShadow = !isCoarsePointer;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 260;
@@ -873,11 +874,22 @@ export default function LandWorld() {
     window.addEventListener('resize', onResize);
     window.addEventListener('mousemove', onMouseMove);
 
+    // Pause rendering entirely while the tab is hidden (battery + mobile thermals)
+    let pageHidden = document.hidden;
+    const onVisibilityChange = () => {
+      pageHidden = document.hidden;
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     let frame = 0;
     let lastTime = performance.now();
 
     const animate = (time: number) => {
       frame = requestAnimationFrame(animate);
+      if (pageHidden) {
+        lastTime = time;
+        return;
+      }
       const delta = Math.min((time - lastTime) * 0.001, 0.05);
       lastTime = time;
       const t = time * 0.001;
@@ -968,7 +980,7 @@ export default function LandWorld() {
         runner.mixer?.update(delta * motion * 1.6);
       }
 
-      if (motesObj) {
+      if (motesObj && !isCoarsePointer) {
         const posAttr = motesObj.geometry.getAttribute('position') as THREE.BufferAttribute;
         for (let i = 0; i < MOTES; i++) {
           posAttr.setXYZ(
@@ -989,6 +1001,7 @@ export default function LandWorld() {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       scene.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry && !disposables.includes(mesh.geometry)) mesh.geometry.dispose();

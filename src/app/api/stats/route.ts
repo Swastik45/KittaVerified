@@ -5,6 +5,9 @@ import { getCache, setCache } from '@/lib/redis';
 
 const STATS_CACHE_KEY = 'carbon:stats:global';
 
+// Dynamic: avoids DB access at build/prerender time (CI builds without a database).
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const cachedStats = await getCache(STATS_CACHE_KEY);

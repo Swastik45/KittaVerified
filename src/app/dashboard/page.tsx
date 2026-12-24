@@ -251,7 +251,7 @@ export default function DashboardPage() {
 
   const isAdmin = user?.role === 'ADMIN';
   const isOwner = user?.role === 'OWNER' || user?.role === 'USER';
-  const isBusiness = user?.role === 'BUYER' || user?.role === 'COMPANY';
+  const isBuyer = user?.role === 'BUYER' || user?.role === 'COMPANY';
 
   const filteredListings = listings.filter((plot) => {
     const q = searchQuery.toLowerCase();
@@ -283,7 +283,7 @@ export default function DashboardPage() {
   const mapListings = isOwner ? userListings : isAdmin ? filteredListings : [];
 
   const heroCount = isAdmin ? adminLiveCount : isOwner ? userLivePlots : liveListings.length;
-  const heroLabel = isAdmin ? 'Live verified parcels' : isBusiness ? 'Live parcels to browse' : 'Your live parcels';
+  const heroLabel = isAdmin ? 'Live verified parcels' : isBuyer ? 'Live parcels to browse' : 'Your live parcels';
 
   return (
     <div className="portal-world-root portal-dashboard-root min-h-screen flex flex-col relative font-sans text-neutral-200">
@@ -311,7 +311,7 @@ export default function DashboardPage() {
               </Link>
             )}
 
-            {(isOwner || isBusiness) && (
+            {(isOwner || isBuyer) && (
               <Link href="/inbox" className="btn-download py-1.5 px-3 text-xs font-medium rounded-lg">
                 <MessageSquare className="w-3.5 h-3.5 text-neutral-400" />
                 <span>Inbox</span>
@@ -324,7 +324,7 @@ export default function DashboardPage() {
                 <span className="font-medium text-white">{user.name}</span>
                 <span className="text-neutral-600">·</span>
                 <span className="font-mono text-[11px] text-neutral-400 uppercase tracking-wider">
-                  {isAdmin ? 'Admin' : isBusiness ? 'Buyer' : 'Landowner'}
+                  {isAdmin ? 'Admin' : isBuyer ? 'Buyer' : 'Landowner'}
                 </span>
               </div>
             )}
@@ -374,7 +374,7 @@ export default function DashboardPage() {
               </div>
               <div className="mt-2 pt-2 border-t border-white/[0.06] text-[11px] text-neutral-400 flex items-center justify-between">
                 <span>{user?.name}</span>
-                <span className="font-mono text-[10px] uppercase text-neutral-500">{isAdmin ? 'Admin' : isBusiness ? 'Buyer' : 'Landowner'}</span>
+                <span className="font-mono text-[10px] uppercase text-neutral-500">{isAdmin ? 'Admin' : isBuyer ? 'Buyer' : 'Landowner'}</span>
               </div>
             </div>
           </div>
@@ -423,7 +423,7 @@ export default function DashboardPage() {
               </div>
             </>
           )}
-          {isBusiness && (
+          {isBuyer && (
             <>
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80">
                 <span className="text-neutral-400 text-xs block mb-1">Live parcels</span>
@@ -447,7 +447,7 @@ export default function DashboardPage() {
           )}
         </section>
 
-        {(isBusiness || isAdmin) && (
+        {(isBuyer || isAdmin) && (
           <section className="p-4 sm:p-5 rounded-xl border border-white/[0.08] bg-[#101412]/80 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="relative flex-1 min-w-0 sm:min-w-[260px]">
               <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -455,7 +455,7 @@ export default function DashboardPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isBusiness ? 'Search parcels by title, location, or land use…' : 'Search pending parcels by title, parcel ID, or owner…'}
+                placeholder={isBuyer ? 'Search parcels by title, location, or land use…' : 'Search pending parcels by title, parcel ID, or owner…'}
                 className="w-full pl-9 pr-3 py-2 bg-neutral-900/60 border border-white/10 rounded-lg text-white placeholder-neutral-500 text-xs focus:border-white/30 focus:outline-none transition"
               />
             </div>
@@ -705,7 +705,7 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {isBusiness && (
+        {isBuyer && (
           <section className="space-y-6">
             <div className="border-b border-white/[0.08] pb-3">
               <h2 className="text-xl sm:text-2xl font-normal text-white">Verified parcels for sale</h2>

@@ -124,7 +124,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <main className="relative min-h-screen bg-[#0b100e] text-white font-sans selection:bg-emerald-500/30 overflow-x-hidden">
+    <main className="relative min-h-[100dvh] bg-[#0b100e] text-white font-sans selection:bg-emerald-500/30 overflow-x-hidden">
       {/* Fixed 3D flight canvas */}
       <div className="fixed inset-0 z-0">
         <LandWorld />
@@ -175,7 +175,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="relative min-h-screen flex items-end px-6 md:px-12 pb-24 md:pb-28"
+          className="relative min-h-[100dvh] flex items-end px-6 md:px-12 pb-24 md:pb-28"
         >
           <div
             ref={(el) => {
@@ -225,7 +225,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[1] = el;
           }}
-          className="relative min-h-screen flex items-center justify-end px-6 md:px-12"
+          className="relative min-h-[100dvh] flex items-center justify-end px-6 md:px-12"
         >
           <div
             ref={(el) => {
@@ -260,7 +260,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[2] = el;
           }}
-          className="relative min-h-screen flex items-center px-6 md:px-12"
+          className="relative min-h-[100dvh] flex items-center px-6 md:px-12"
         >
           <div
             ref={(el) => {
@@ -295,7 +295,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[3] = el;
           }}
-          className="relative min-h-screen flex items-end justify-center px-6 md:px-12 pb-16 md:pb-24"
+          className="relative min-h-[100dvh] flex items-end justify-center px-6 md:px-12 pb-16 md:pb-24"
         >
           <div
             ref={(el) => {

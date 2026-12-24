@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+/**
+ * Static checks: fast, dependency-free source assertions for CI.
+ * Run: npm test
+ */
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = process.cwd();
+const SRC = join(ROOT, 'src');
+const failures = [];
+const passes = [];
+
+function check(name, ok, detail = '') {
+  if (ok) passes.push(name);
+  else failures.push(detail ? `${name} — ${detail}` : name);
+}
+
+function* walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(full);
+    else if (/\.(ts|tsx)$/.test(entry.name)) yield full;
+  }
+}
+
+// 1. No legacy naming in src (post-pivot invariants)
+const legacyPattern = /carbon\s*credit|FARMER|BUSINESS|plantation/i;
+const offenders = [];
+for (const file of walk(SRC)) {
+  const text = readFileSync(file, 'utf8');
+  if (legacyPattern.test(text)) offenders.push(file.replace(ROOT, ''));
+}
+check('no legacy strings in src (carbon-credit/FARMER/BUSINESS/plantation)', offenders.length === 0, offenders.join(', '));
+
+// 2. tsconfig target is not deprecated ES5
+const tsconfig = JSON.parse(readFileSync(join(ROOT, 'tsconfig.json'), 'utf8'));
+check('tsconfig target is ES2017+', /^es(2017|2018|2019|2020|2021|2022)$/i.test(tsconfig.compilerOptions?.target ?? ''), `got ${tsconfig.compilerOptions?.target}`);
+
+// 3. Preferred region pinned on hot API routes (DB region: ap-northeast-2)
+for (const route of ['src/app/api/listings/route.ts', 'src/app/api/threads/route.ts', 'src/app/api/auth/me/route.ts']) {
+  const text = readFileSync(join(ROOT, route), 'utf8');
+  check(`${route} pins icn1 region`, text.includes("preferredRegion = 'icn1'"));
+}
+
+// 4. Stats route is dynamic (no DB at build time)
+const stats = readFileSync(join(ROOT, 'src/app/api/stats/route.ts'), 'utf8');
+check('stats route is force-dynamic', stats.includes("dynamic = 'force-dynamic'"));
+
+// 5. .env.example documents every env key used in code docs (spot check)
+const envExample = existsSync(join(ROOT, '.env.example')) ? readFileSync(join(ROOT, '.env.example'), 'utf8') : '';
+for (const key of ['DATABASE_URL', 'DIRECT_URL', 'JWT_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) {
+  check(`.env.example documents ${key}`, envExample.includes(key));
+}
+
+// 6. Private buckets only — landing-photo + land-verification uploads must not create public buckets
+const uploadSources = [
+  readFileSync(join(ROOT, 'src/app/api/uploads/land-title/route.ts'), 'utf8'),
+  readFileSync(join(ROOT, 'src/app/api/uploads/listing-photo/route.ts'), 'utf8'),
+];
+check('upload buckets are private', uploadSources.every((s) => s.includes('public: false')));
+check('no getPublicUrl usage in uploads', uploadSources.every((s) => !s.includes('getPublicUrl')));
+
+console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
+for (const p of passes) console.log(`  PASS  ${p}`);
+for (const f of failures) console.log(`  FAIL  ${f}`);
+
+process.exit(failures.length > 0 ? 1 : 0);

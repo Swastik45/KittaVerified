@@ -1,0 +1,41 @@
+# Bug Audit — KittaVerified
+
+Audit date: 2026-12-24. Scope: frontend + backend. Severity: **C**ritical / **H**igh / **M**edium / **L**ow.
+Status: `FIXED` (in code), `PARTIAL`, `OPEN`.
+
+## Frontend
+
+| ID | Sev | Issue | Status / Fix |
+|---|---|---|---|
+| F1 | **H** | Landing 3D scene renders continuously at full DPR with AA + shadows on mobile GPUs → lag, heat, battery drain | `FIXED` — coarse-pointer caps (DPR 1.25, no AA, shadows off on mobile), RAF pauses when tab hidden, dust-mote updates skipped on mobile |
+| F2 | **H** | `100vh` sections jump on mobile as the URL bar shows/hides → scroll jank on landing | `FIXED` — landing sections use `100dvh` |
+| F3 | M | Scroll handler calls `setActiveStep` on every scroll event (landing progress rail) | `OPEN` — React bails on identical state, but throttle (rAF flag) still recommended |
+| F4 | M | Sequential fetch waterfalls (`/me` → listings) doubled wall-clock latency | `FIXED` — dashboard/farmer/inbox/map fetch in parallel; redundant `farmerId` param removed |
+| F5 | M | Dev-only duplicate requests (React StrictMode double effects) make Network tab look 2× slower | `OPEN` (dev only) — inflight-promise dedupe if desired; production unaffected |
+| F6 | M | `sessionStorage` caches (user, plots) have no TTL/version — stale data can flash before refresh | `OPEN` — add versioned keys or short TTL |
+| F7 | M | `PlotBoundaryDrawer` loads Leaflet + draw plugin from CDN at runtime → latency + single point of failure | `OPEN` — bundle from npm (`leaflet` is already a dependency) |
+| F8 | L | Thread photo `<img>` without `loading="lazy"`/alt optimisation | `OPEN` |
+| F9 | L | Inbox thread view has no polling — new messages invisible until reload | `OPEN` — add interval refetch (10–15 s) or focus refresh |
+| F10 | L | Landing canvas keeps animating at page bottom (last section) — minor battery cost | `PARTIAL` — tab-hidden pause exists; off-screen pause N/A for fixed canvas |
+
+## Backend
+
+| ID | Sev | Issue | Status / Fix |
+|---|---|---|---|
+| B1 | **H** | No rate limiting on auth (login/signup/OTP) or upload endpoints → brute-force / abuse surface | `PARTIAL` — OTP now DB-limited (5 attempts then invalidate, 60 s resend cooldown, CSPRNG codes; migration `20261231_otp_limits`). Still OPEN: login attempt limiting + upload throttling (needs IP-based limiter, e.g. Upstash) |
+| B2 | M | `getUserFromRequest` fetches the full `User` row (incl. password hash, OTP fields) on every request | `OPEN` — `select` only fields routes need; never return hash-bearing objects |
+| B3 | M | Nominatim calls (district check, geo search/reverse) uncached → rate-limit (1 req/s policy) risk under load | `OPEN` — cache by rounded coordinates (L1/L2 Redis already wired) |
+| B4 | M | Function region vs DB region round-trips (DB in Seoul `ap-northeast-2`) | `FIXED` — `preferredRegion = 'icn1'` on hot routes + `connection_limit=10` |
+| B5 | M | `/api/stats` prerendered at build → DB hit during CI/build without a database | `FIXED` — `force-dynamic` |
+| B6 | M | No security headers (CSP, HSTS, X-Content-Type-Options) | `OPEN` — add `next.config` headers or middleware |
+| B7 | L | Upload routes call `createBucket` + `getBucket` on every request | `OPEN` — memoise bucket check per instance |
+| B8 | L | Some routes return raw `error.message` to clients (geo routes) | `OPEN` — sanitise to generic messages, log detail server-side |
+| B9 | L | No request timeouts on Supabase Storage operations (hangs possible) | `OPEN` |
+
+## Resolved during pivot (for record)
+
+- Land-verification data exposure (file keys/citizenship numbers in listing payloads) — owner/admin only, signed URLs ✔
+- Credit-counter drift (stored wallet vs ledger) — counters removed, ledger-derived reads, append-only triggers ✔
+- Cascade-delete provenance loss — FKs switched to `Restrict` ✔
+- Legacy `FARMER`/`BUSINESS`/`Plantation` naming — renamed to `OWNER`/`BUYER`/`ParcelListing` ✔
+- Terrain/asset height offset mismatch on landing 3D — world-space sampling fixed ✔

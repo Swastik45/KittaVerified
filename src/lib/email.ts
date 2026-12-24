@@ -65,7 +65,7 @@ export async function sendOtpEmail(
 
   const logDevOtp = () => {
     console.log('\n' + '='.repeat(54));
-    console.log('       🍃 CARBON CREDIT DEVELOPMENT OTP EMAIL 🍃');
+    console.log('       🌿 KITTAVERIFIED DEVELOPMENT OTP EMAIL 🌿');
     console.log('='.repeat(54));
     console.log(`To:          ${email}`);
     console.log(`Purpose:     ${isReset ? 'Password Reset Verification' : 'Account Activation Verification'}`);

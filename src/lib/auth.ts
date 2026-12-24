@@ -1,11 +1,22 @@
+import { randomInt } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import prisma from './dbconnect';
 import { sendOtpEmail, isValidEmail } from './email';
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 1 minute between sends
 
 export function generate6DigitOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000, 1000000).toString();
+}
+
+function assertOtpResendAllowed(lastSentAt: Date | null): void {
+  if (!lastSentAt) return;
+  const waitMs = OTP_RESEND_COOLDOWN_MS - (Date.now() - new Date(lastSentAt).getTime());
+  if (waitMs > 0) {
+    throw new Error(`Please wait ${Math.ceil(waitMs / 1000)} seconds before requesting a new code.`);
+  }
 }
 
 export function validatePasswordStrength(password: string): void {
@@ -43,6 +54,8 @@ export async function sendAccountVerificationOtp(email: string): Promise<void> {
     throw new Error('No account found for this email address.');
   }
 
+  assertOtpResendAllowed(user.otpSentAt);
+
   const otp = generate6DigitOtp();
   const otpCodeHash = await hashPassword(otp);
   const otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -53,6 +66,8 @@ export async function sendAccountVerificationOtp(email: string): Promise<void> {
       otpCodeHash,
       otpExpiresAt,
       otpPreviousCodeHash: user.otpCodeHash ?? null,
+      otpAttempts: 0,
+      otpSentAt: new Date(),
     },
   });
 
@@ -78,8 +93,20 @@ export async function verifyAccountOtp(email: string, otp: string): Promise<stri
     throw new Error('Verification code has expired. Please request a new code.');
   }
 
+  if (user.otpAttempts >= OTP_MAX_ATTEMPTS) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { otpCodeHash: null, otpExpiresAt: null, otpPreviousCodeHash: null, otpAttempts: 0 },
+    });
+    throw new Error('Too many incorrect attempts. Please request a new code and try again.');
+  }
+
   const matches = await comparePassword(otp.trim(), user.otpCodeHash);
   if (!matches) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { otpAttempts: { increment: 1 } },
+    });
     throw new Error('Invalid verification code. Please check and try again.');
   }
 
@@ -90,6 +117,7 @@ export async function verifyAccountOtp(email: string, otp: string): Promise<stri
       otpCodeHash: null,
       otpExpiresAt: null,
       otpPreviousCodeHash: null,
+      otpAttempts: 0,
     },
   });
 
@@ -112,13 +140,19 @@ export async function sendForgotPasswordOtp(email: string): Promise<void> {
     return;
   }
 
+  // Silent cooldown: resetting during the window is a no-op response-wise
+  // for enumeration safety, but skip sending to prevent mail bombing.
+  if (user.otpSentAt && Date.now() - new Date(user.otpSentAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
+    return;
+  }
+
   const otp = generate6DigitOtp();
   const resetOtpHash = await hashPassword(otp);
   const resetOtpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { resetOtpHash, resetOtpExpiresAt },
+    data: { resetOtpHash, resetOtpExpiresAt, otpAttempts: 0, otpSentAt: new Date() },
   });
 
   await sendOtpEmail(normalizedEmail, otp, { ttlMs: OTP_TTL_MS, isPasswordReset: true });
@@ -145,8 +179,20 @@ export async function resetPasswordWithOtp(email: string, otp: string, newPasswo
     throw new Error('Password reset code has expired. Please request a new one.');
   }
 
+  if (user.otpAttempts >= OTP_MAX_ATTEMPTS) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { resetOtpHash: null, resetOtpExpiresAt: null, otpAttempts: 0 },
+    });
+    throw new Error('Too many incorrect attempts. Please request a new code and try again.');
+  }
+
   const matches = await comparePassword(otp.trim(), user.resetOtpHash);
   if (!matches) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { otpAttempts: { increment: 1 } },
+    });
     throw new Error('Invalid password reset code.');
   }
 
@@ -157,6 +203,7 @@ export async function resetPasswordWithOtp(email: string, otp: string, newPasswo
       passwordHash,
       resetOtpHash: null,
       resetOtpExpiresAt: null,
+      otpAttempts: 0,
     },
   });
 }
