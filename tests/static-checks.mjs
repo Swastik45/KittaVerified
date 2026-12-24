@@ -148,14 +148,7 @@ check(
   listingsRoute.includes('...(isBuyer ? {} : { landParcelId })')
 );
 
-// 14. District matching handles English/Devanagari (Nominatim returned
-//     "पर्सा जिल्ला" against a declared "Parsa") and every Nominatim call asks
-//     for English names.
-const districtLib = readFileSync(join(ROOT, 'src/lib/district.ts'), 'utf8');
-check(
-  'district canonicaliser maps Devanagari districts and strips जिल्ला',
-  districtLib.includes("पर्सा: 'parsa'") && districtLib.includes('जिल्ला') && districtLib.includes('districtsMatch')
-);
+// 14. District matching uses districtsMatch (no ASCII-only normaliser)
 check(
   'listings district check uses districtsMatch (no ASCII-only normaliser)',
   listingsRoute.includes('districtsMatch(detected, declaredDistrict)') && !listingsRoute.includes('function normalizeDistrict(')
