@@ -109,6 +109,17 @@ check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.
 check('horses ride the road offset constant (no asymmetric hard-code)', landWorld.includes('runnerRight.x * ROAD_OFFSET') && landWorld.includes('runnerRight.z * ROAD_OFFSET'));
 check('portrait FOV widening present', landWorld.includes('computeBaseFov'));
 
+// 10. Session resolution lazily imports Prisma (logged-out requests / 401s
+//     must not pay the Prisma client cold-start cost) and only selects safe columns
+const sessionLib = readFileSync(join(ROOT, 'src/lib/session.ts'), 'utf8');
+check('session.ts lazy-loads Prisma', sessionLib.includes("await import('@/lib/dbconnect')") && !sessionLib.includes("import prisma from '@/lib/dbconnect'"));
+check('session.ts never selects password/OTP columns', !sessionLib.includes('passwordHash') && !sessionLib.includes('otpCodeHash'));
+
+// 11. Latency probe has spike retry + region diagnostics
+const latencyProbe = readFileSync(join(ROOT, 'tests/latency.mjs'), 'utf8');
+check('latency probe retries transient spikes', latencyProbe.includes('spikeThreshold') && latencyProbe.includes('retryMs'));
+check('latency probe reports Vercel region', latencyProbe.includes('x-vercel-id') && latencyProbe.includes('EXPECT_REGION'));
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);

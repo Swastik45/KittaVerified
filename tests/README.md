@@ -23,18 +23,22 @@ npx tsc --noEmit       # typecheck (also part of CI)
 
 Measures, per hot endpoint: **cold** request (first hit, reported not budgeted), then N warm samples with **TTFB**, total time, payload bytes, status — reports p50 / p95 / max and enforces a **p95 budget**. Also runs a **concurrent burst** of 6 tiny requests (what a page load does) with a wall-time budget.
 
-Checks: landing page, `/login`, `/signup`, `/api/stats`, `/api/auth/me` (expects 401), `/api/listings` (expects 401). Flags tiny payloads (<1 KB) with slow p95, high jitter (p95 > 2.5× p50), and cold requests > 1 s (classic sign of cold start or wrong region).
+Checks: landing page, `/login`, `/signup`, `/api/stats`, `/api/auth/me` (expects 401), `/api/listings` (expects 401). Flags tiny payloads (<1 KB) with slow p95, high jitter (p95 > 2.5× p50), cold requests > 1 s (classic sign of cold start or wrong region), and API routes served from a region other than `icn1` (read from Vercel's `x-vercel-id`).
+
+**Single-blip protection:** with small sample counts p95 equals the max, so one carrier hiccup would fail a healthy route. Any warm sample above `max(1000ms, 3× median)` is re-probed once: if the retry is normal it is reported as a transient spike (`1551ms → 340ms`) and replaced; if the retry is still slow the failure stands. Both outcomes are printed and included in `--json` (`outliers`).
 
 | Env var | Default | Meaning |
 |---|---|---|
 | `LATENCY_BASE_URL` | `http://localhost:3000` | target base URL |
-| `LATENCY_SAMPLES` | `5` | warm samples per endpoint |
+| `LATENCY_SAMPLES` | `7` | warm samples per endpoint |
 | `LATENCY_BUDGET_API_MS` | `700` | p95 TTFB budget for tiny JSON APIs |
 | `LATENCY_BUDGET_PAGE_MS` | `1500` | p95 TTFB budget for HTML pages |
 | `LATENCY_BUDGET_BURST_MS` | `2000` | wall-time budget for the 6-request burst |
 | `LATENCY_BURST` | `6` | concurrent requests in the burst |
 | `LATENCY_BYPASS_CACHE` | `0` | `1` adds `Cache-Control: no-cache` to force origin (skip CDN) |
 | `LATENCY_STRICT` | `0` | `1` exits non-zero when target is unreachable (CI) |
+| `LATENCY_EXPECT_REGION` | `icn1` | required Vercel function region for API routes (`''` disables) |
+| `LATENCY_SPIKE_MS` | `1000` | minimum sample time eligible for spike retry |
 | `LATENCY_COLD_FLAG_MS` | `1000` | cold request above this is flagged |
 
 `node tests/latency.mjs --json > latency.json` emits machine-readable output for CI artifacts.

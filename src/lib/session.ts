@@ -1,7 +1,9 @@
 import jwt from 'jsonwebtoken';
 import { NextResponse } from 'next/server';
 import type { User } from '@prisma/client';
-import prisma from '@/lib/dbconnect';
+
+/** Only the columns routes actually read — never the password hash or OTP fields. */
+export type SessionUser = Pick<User, 'id' | 'name' | 'email' | 'companyName' | 'role' | 'createdAt' | 'isActive'>;
 
 export const SESSION_COOKIE_NAME = 'carbon_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -89,7 +91,7 @@ export function clearSessionCookie(response: NextResponse): NextResponse {
 }
 
 /** Resolve authenticated User from incoming request. */
-export async function getUserFromRequest(request: Request): Promise<User | null> {
+export async function getUserFromRequest(request: Request): Promise<SessionUser | null> {
   const token = readSessionCookie(request);
   if (!token) return null;
 
@@ -97,8 +99,21 @@ export async function getUserFromRequest(request: Request): Promise<User | null>
   if (!payload) return null;
 
   try {
+    // Lazy-load Prisma only when there is a verified session token. Logged-out
+    // requests (e.g. the unauthenticated /api/auth/me 401) never pay the
+    // Prisma client cold-start cost.
+    const { default: prisma } = await import('@/lib/dbconnect');
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        companyName: true,
+        role: true,
+        createdAt: true,
+        isActive: true,
+      },
     });
 
     if (!user || user.isActive === false) return null;

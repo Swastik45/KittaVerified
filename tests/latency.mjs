@@ -17,8 +17,10 @@
  *
  * Env:
  *   LATENCY_BASE_URL          target (default http://localhost:3000)
- *   LATENCY_SAMPLES           warm samples per endpoint (default 5)
+ *   LATENCY_SAMPLES           warm samples per endpoint (default 7)
  *   LATENCY_STRICT            1 = exit non-zero if target unreachable (for CI)
+ *   LATENCY_EXPECT_REGION     expected Vercel function region for API routes (default icn1; '' disables)
+ *   LATENCY_SPIKE_MS          min sample time treated as a retryable spike (default 1000)
  *   LATENCY_BUDGET_API_MS     p95 budget for tiny JSON APIs (default 700)
  *   LATENCY_BUDGET_PAGE_MS    p95 budget for HTML pages (default 1500)
  *   LATENCY_BUDGET_BURST_MS   wall-time budget for the concurrent burst (default 2000)
@@ -27,11 +29,13 @@
  *   LATENCY_TIMEOUT_MS        per-request timeout (default 15000)
  */
 const BASE = (process.env.LATENCY_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const SAMPLES = Math.max(1, Number(process.env.LATENCY_SAMPLES || 5));
+const SAMPLES = Math.max(1, Number(process.env.LATENCY_SAMPLES || 7));
 const TIMEOUT_MS = Number(process.env.LATENCY_TIMEOUT_MS || 15000);
 const STRICT = process.env.LATENCY_STRICT === '1';
 const JSON_OUT = process.argv.includes('--json');
 const COLD_FLAG_MS = Number(process.env.LATENCY_COLD_FLAG_MS || 1000);
+const EXPECT_REGION = process.env.LATENCY_EXPECT_REGION ?? 'icn1';
+const SPIKE_MS = Number(process.env.LATENCY_SPIKE_MS || 1000);
 // CDN cache behaves like a fresh visitor by default (Node fetch has no local
 // cache). Set LATENCY_BYPASS_CACHE=1 to force origin (Cache-Control: no-cache).
 const BYPASS_CACHE = process.env.LATENCY_BYPASS_CACHE === '1';
@@ -100,7 +104,16 @@ async function probe(path) {
     bytes: Buffer.byteLength(body),
     cacheControl: res.headers.get('cache-control') || '',
     age: res.headers.get('age'),
+    // Vercel diagnostics: x-vercel-id = "<edge-pop>::<function-region>::<id>"
+    vercelId: res.headers.get('x-vercel-id') || '',
+    vercelCache: res.headers.get('x-vercel-cache') || '',
   };
+}
+
+/** Function region from Vercel's x-vercel-id header ('' when not on Vercel). */
+function regionOf(sample) {
+  const parts = (sample?.vercelId || '').split('::');
+  return parts.length >= 2 ? parts[1] : '';
 }
 
 const failures = [];
@@ -120,6 +133,27 @@ for (const ep of ENDPOINTS) {
     warm.push(await probe(ep.path));
   }
 
+  // Robustness: a single network blip in a small sample set shouldn't fail a
+  // route (with n=7, p95 is literally the max). Re-probe samples above
+  // max(LATENCY_SPIKE_MS, 3× median); a fast retry marks it a transient spike
+  // and replaces it — a slow retry keeps the failure. Both are reported.
+  const outliers = [];
+  if (warm.length >= 3) {
+    const sorted = warm.filter((r) => r.ok).map((r) => r.ttfb).sort((a, b) => a - b);
+    const median = percentile(sorted, 50);
+    const spikeThreshold = Math.max(SPIKE_MS, (median ?? 0) * 3);
+    for (let i = 0; i < warm.length; i++) {
+      if (!warm[i].ok || warm[i].ttfb <= spikeThreshold) continue;
+      const retry = await probe(ep.path);
+      if (retry.ok && retry.ttfb <= spikeThreshold) {
+        outliers.push({ spikeMs: warm[i].ttfb, retryMs: retry.ttfb, kept: false });
+        warm[i] = { ...retry, retriedFrom: warm[i].ttfb };
+      } else {
+        outliers.push({ spikeMs: warm[i].ttfb, retryMs: retry.ok ? retry.ttfb : null, kept: true });
+      }
+    }
+  }
+
   const okSamples = warm.filter((r) => r.ok);
   const errors = warm.filter((r) => !r.ok);
   const badStatus = okSamples.filter((r) => !ep.accept.includes(r.status));
@@ -127,20 +161,31 @@ for (const ep of ENDPOINTS) {
   const total = summarize(okSamples.map((r) => r.total).sort((a, b) => a - b));
   const bytes = okSamples[okSamples.length - 1]?.bytes ?? cold.bytes ?? null;
   const budget = BUDGET[ep.tier];
+  const region = okSamples.map(regionOf).find(Boolean) || '';
+  const cache = okSamples[okSamples.length - 1]?.vercelCache || '';
+  const regionMismatch = ep.tier === 'api' && region !== '' && EXPECT_REGION !== '' && region !== EXPECT_REGION;
 
   const coldOk = cold.ok && ep.accept.includes(cold.status);
   const pass =
     coldOk &&
     errors.length === 0 &&
     badStatus.length === 0 &&
+    !regionMismatch &&
     ttfb.p95 !== null &&
     ttfb.p95 <= budget;
 
   if (!coldOk) failures.push(`${ep.label}: cold request unexpected (${cold.ok ? `status ${cold.status}` : cold.error})`);
   if (errors.length) failures.push(`${ep.label}: ${errors.length}/${SAMPLES} warm requests failed`);
   if (badStatus.length) failures.push(`${ep.label}: unexpected status ${badStatus.map((r) => r.status).join(', ')}`);
+  if (regionMismatch) failures.push(`${ep.label}: served from region '${region}', expected '${EXPECT_REGION}'`);
   if (ttfb.p95 !== null && ttfb.p95 > budget) {
-    failures.push(`${ep.label}: warm p95 TTFB ${fmtMs(ttfb.p95)} over budget ${budget}ms`);
+    const keptSpikes = outliers.filter((o) => o.kept);
+    const retriedFast = outliers.filter((o) => !o.kept).length;
+    failures.push(
+      `${ep.label}: warm p95 TTFB ${fmtMs(ttfb.p95)} over budget ${budget}ms` +
+        (keptSpikes.length ? ` (${keptSpikes.length} slow spike(s) persisted on retry)` : '') +
+        (retriedFast ? ` (${retriedFast} transient spike(s) already retried fast)` : '')
+    );
   }
 
   results.push({
@@ -150,7 +195,17 @@ for (const ep of ENDPOINTS) {
     budgetP95: budget,
     accept: ep.accept,
     cold: { ok: cold.ok, status: cold.status, ttfb: cold.ttfb ?? null, bytes: cold.bytes ?? null, error: cold.error ?? null },
-    warm: { count: SAMPLES, errors: errors.length, bytes, ttfb, total },
+    warm: {
+      count: SAMPLES,
+      errors: errors.length,
+      bytes,
+      ttfb,
+      total,
+      samples: okSamples.map((r) => Math.round(r.ttfb)),
+    },
+    region,
+    cache,
+    outliers,
     pass,
   });
 }
@@ -210,17 +265,22 @@ const pad = (s, n) => String(s).padEnd(n);
 const lpad = (s, n) => String(s).padStart(n);
 
 console.log(`\nLatency probe — ${BASE}`);
-console.log(`Warm samples per endpoint: ${SAMPLES} · budgets (warm p95 TTFB): API ≤ ${BUDGET.api}ms · page ≤ ${BUDGET.page}ms\n`);
 console.log(
-  `${pad('ENDPOINT', 44)}${lpad('STATUS', 7)}${lpad('SIZE', 9)}${lpad('COLD', 9)}${lpad('P50', 9)}${lpad('P95', 9)}${lpad('MAX', 9)}${lpad('BUDGET', 9)}  RESULT`
+  `Warm samples per endpoint: ${SAMPLES} · budgets (warm p95 TTFB): API ≤ ${BUDGET.api}ms · page ≤ ${BUDGET.page}ms` +
+    (EXPECT_REGION ? ` · expected API region: ${EXPECT_REGION}` : '') +
+    '\n'
+);
+console.log(
+  `${pad('ENDPOINT', 42)}${lpad('STATUS', 7)}${lpad('REGION', 8)}${lpad('SIZE', 9)}${lpad('COLD', 9)}${lpad('P50', 9)}${lpad('P95', 9)}${lpad('MAX', 9)}${lpad('BUDGET', 9)}  RESULT`
 );
 for (const r of results) {
   const status = r.cold.ok && r.cold.status !== undefined ? String(r.cold.status) : 'ERR';
   // Cold column gets a marker when it looks like a cold start / wrong region.
   const coldCell = r.cold.ttfb != null && r.cold.ttfb > COLD_FLAG_MS ? `${Math.round(r.cold.ttfb)}ms!` : fmtMs(r.cold.ttfb);
   console.log(
-    pad(r.label.slice(0, 43), 44) +
+    pad(r.label.slice(0, 41), 42) +
       lpad(status, 7) +
+      lpad(r.region || '—', 8) +
       lpad(fmtBytes(r.warm.bytes), 9) +
       lpad(coldCell, 9) +
       lpad(fmtMs(r.warm.ttfb.p50), 9) +
@@ -231,8 +291,18 @@ for (const r of results) {
   );
   const p50 = r.warm.ttfb.p50;
   const p95 = r.warm.ttfb.p95;
+  for (const o of r.outliers || []) {
+    console.log(
+      o.kept
+        ? `      ! persistent spike: ${fmtMs(o.spikeMs)} kept after retry (${o.retryMs == null ? 'retry failed' : fmtMs(o.retryMs)})`
+        : `      ! transient spike: ${fmtMs(o.spikeMs)} → retry ${fmtMs(o.retryMs)} (ignored as network blip)`
+    );
+  }
   if (p50 && p95 && p95 > p50 * 2.5) {
     console.log(`      ! high jitter: p95 is ${(p95 / p50).toFixed(1)}× p50 (cold parent? region miss? cache busting?)`);
+  }
+  if (r.region && EXPECT_REGION && r.tier === 'api' && r.region !== EXPECT_REGION) {
+    console.log(`      ! served from region '${r.region}' — expected '${EXPECT_REGION}' (check preferredRegion)`);
   }
   if (r.cold.ttfb != null && r.cold.ttfb > COLD_FLAG_MS) {
     console.log(

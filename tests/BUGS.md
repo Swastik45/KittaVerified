@@ -31,7 +31,7 @@ Status: `FIXED` (in code), `PARTIAL`, `OPEN`.
 | ID | Sev | Issue | Status / Fix |
 |---|---|---|---|
 | B1 | **H** | No rate limiting on auth (login/signup/OTP) or upload endpoints → brute-force / abuse surface | `PARTIAL` — OTP now DB-limited (5 attempts then invalidate, 60 s resend cooldown, CSPRNG codes; migration `20261231_otp_limits`). Still OPEN: login attempt limiting + upload throttling (needs IP-based limiter, e.g. Upstash) |
-| B2 | M | `getUserFromRequest` fetches the full `User` row (incl. password hash, OTP fields) on every request | `OPEN` — `select` only fields routes need; never return hash-bearing objects |
+| B2 | M | `getUserFromRequest` fetches the full `User` row (incl. password hash, OTP fields) on every request | `FIXED` — selects only `id/name/email/companyName/role/createdAt/isActive` (`SessionUser`), and lazy-loads Prisma only after a session token verifies — logged-out `/api/auth/me` 401s skip Prisma cold start entirely |
 | B3 | M | Nominatim calls (district check, geo search/reverse) uncached → rate-limit (1 req/s policy) risk under load | `OPEN` — cache by rounded coordinates (L1/L2 Redis already wired) |
 | B4 | M | Function region vs DB region round-trips (DB in Seoul `ap-northeast-2`) | `FIXED` — `preferredRegion = 'icn1'` on hot routes + `connection_limit=10` |
 | B5 | M | `/api/stats` prerendered at build → DB hit during CI/build without a database | `FIXED` — `force-dynamic` |
@@ -40,7 +40,8 @@ Status: `FIXED` (in code), `PARTIAL`, `OPEN`.
 | B8 | L | Some routes return raw `error.message` to clients (geo routes) | `OPEN` — sanitise to generic messages, log detail server-side |
 | B9 | L | No request timeouts on Supabase Storage operations (hangs possible) | `OPEN` |
 | B10 | **H** | Most API routes (stats, all auth flows, admin, uploads, geo) were not region-pinned → executed in Vercel's default US region while the DB is in Seoul; `/api/stats` also sent no HTTP cache headers, so the landing page's tiny fetch hit a cold far-away function on every visit (~1.3 s for 0.3 KB) | `FIXED` — every API route pins `preferredRegion = 'icn1'` (enforced by static check); `/api/stats` sends `Cache-Control: public, s-maxage=30, stale-while-revalidate=300` (errors `no-store`); geo GET routes are `force-dynamic` |
-| B11 | M | No latency regression harness — slow small fetches (cold start, region miss, missing cache) were only visible in the browser Network tab | `FIXED` — `tests/latency.mjs` (`npm run test:latency`): cold vs warm TTFB, p50/p95/max, payload size, p95 budgets, 6-request burst wall time, `--json` output, jitter / tiny-payload / cold-start flags; nightly + manual workflow `.github/workflows/latency.yml`; probe scripts use `process.exitCode` to avoid the Node-on-Windows libuv exit crash |
+| B11 | M | No latency regression harness — slow small fetches (cold start, region miss, missing cache) were only visible in the browser Network tab | `FIXED` — `tests/latency.mjs` (`npm run test:latency`): cold vs warm TTFB, p50/p95/max, payload size, p95 budgets, 6-request burst wall time, `--json` output, jitter / tiny-payload / cold-start / region-mismatch flags, single-spike retry; nightly + manual workflow `.github/workflows/latency.yml`; probe scripts use `process.exitCode` to avoid the Node-on-Windows libuv exit crash |
+| B12 | L | `/api/auth/me` and other dynamic GET JSON routes responded with `Cache-Control: public, max-age=0, must-revalidate` (Next.js default) — session-shaped responses should never be `public` | `FIXED` — `/api/auth/me` sends `Cache-Control: private, no-store` on every path (401/200/500) |
 
 ## Resolved during pivot (for record)
 
