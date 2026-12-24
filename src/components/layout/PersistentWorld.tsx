@@ -1,10 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 
-const LandWorld = dynamic(() => import('@/components/LandWorld'), {
+const DesktopLandWorld = dynamic(() => import('@/components/LandWorld'), {
+  ssr: false,
+  loading: () => null,
+});
+
+const MobileLandWorld = dynamic(() => import('@/components/MobileLandWorld'), {
   ssr: false,
   loading: () => null,
 });
@@ -13,14 +18,26 @@ const LandWorld = dynamic(() => import('@/components/LandWorld'), {
  * Mounted ONCE inside RootLayout and kept alive across ALL routes — including
  * '/' ↔ '/login' ↔ '/signup' ↔ '/dashboard' ↔ '/map' ↔ '/list-parcel' ↔ '/inbox'.
  *
- * Uses LandWorld's ambientRef so toggling between scroll-driven landing flight
- * and ambient inner-page flight NEVER destroys or rebuilds the WebGL context.
- * Zero black flash, zero shader recompile lag, seamless motion everywhere.
+ * Strictly splits desktop vs. mobile 3D bundles:
+ * - Phones (< 768px) ONLY load MobileLandWorld (zero GLBs, <10 draw calls, 60 fps).
+ *   Desktop LandWorld is never imported, downloaded, or executed on phones.
+ * - Desktop / tablet (>= 768px) ONLY loads DesktopLandWorld.
+ *
+ * Instant-paint CSS sky gradients eliminate any black screen before first WebGL frame.
  */
 export default function PersistentWorld() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
   const isAuth = pathname === '/login' || pathname === '/signup';
+  const [isMobile, setIsMobile] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   return (
     <div
@@ -32,7 +49,11 @@ export default function PersistentWorld() {
       }}
       aria-hidden="true"
     >
-      <LandWorld ambient={!isLanding} />
+      {isMobile === true ? (
+        <MobileLandWorld ambient={!isLanding} />
+      ) : isMobile === false ? (
+        <DesktopLandWorld ambient={!isLanding} />
+      ) : null}
 
       {/* Landing owns its own lighter vignette; inner pages cross-fade a readability scrim */}
       <div

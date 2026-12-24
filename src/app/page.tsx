@@ -211,7 +211,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[0] = el;
             }}
-            className="w-full max-w-2xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-2xl will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[0].kicker}</p>
             <h1 className="text-[clamp(1.65rem,7.4vw,2.4rem)] sm:text-5xl md:text-7xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
@@ -261,7 +261,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[1] = el;
             }}
-            className="w-full max-w-xl md:mr-[6vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-xl md:mr-[6vw] will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[1].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[1].title}</h2>
@@ -295,7 +295,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[2] = el;
             }}
-            className="w-full max-w-xl md:ml-[2vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-xl md:ml-[2vw] will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[2].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[2].title}</h2>
@@ -327,7 +327,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[3] = el;
             }}
-            className="w-full max-w-xl md:mr-[5vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-xl md:mr-[5vw] will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[3].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[3].title}</h2>
@@ -359,7 +359,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[4] = el;
             }}
-            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[4].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[4].title}</h2>
@@ -391,7 +391,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[5] = el;
             }}
-            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_10px_rgba(0,0,0,0.85)] md:[text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[5].kicker}</p>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 md:gap-8">
