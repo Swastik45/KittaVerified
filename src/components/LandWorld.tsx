@@ -33,16 +33,16 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // vertical FOV on portrait aspect ratios so the landscape keeps breathing room.
     const computeBaseFov = () => {
       const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-      return aspect < 0.8 ? 70 : 55;
+      return aspect < 0.8 ? 59 : 55;
     };
     let baseFov = computeBaseFov();
     const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.15, 480);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isCoarsePointer,
+      antialias: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.15 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.65 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -246,7 +246,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     grassPhoto.colorSpace = THREE.SRGBColorSpace;
     grassPhoto.wrapS = grassPhoto.wrapT = THREE.RepeatWrapping;
     grassPhoto.repeat.set(42, 42);
-    grassPhoto.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 2 : 8);
+    grassPhoto.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
     disposables.push(grassPhoto);
     const canopyTex = grassPhoto.clone();
     canopyTex.repeat.set(3, 3);
@@ -423,7 +423,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     scene.add(moonSprite, moonCore);
 
     // Star field fading in smoothly through dusk → night
-    const STAR_COUNT = isCoarsePointer ? 180 : 420;
+    const STAR_COUNT = isCoarsePointer ? 280 : 420;
     const starPositions = new Float32Array(STAR_COUNT * 3);
     for (let i = 0; i < STAR_COUNT; i++) {
       starPositions[i * 3] = (Math.random() - 0.5) * 380;
@@ -752,11 +752,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       };
 
       const addVillageLight = (x: number, y: number, z: number, maxInt = 28, distance = 42, phase = 0) => {
-        if (isCoarsePointer) return;
+        const scaleInt = isCoarsePointer ? maxInt * 0.85 : maxInt;
         const ptLight = new THREE.PointLight(0xffb860, 0, distance, 1.45);
         ptLight.position.set(x, y, z);
         scene.add(ptLight);
-        villageLights.push({ light: ptLight, phase, maxInt });
+        villageLights.push({ light: ptLight, phase, maxInt: scaleInt });
       };
 
       const placeGlbGroup = (url: string, positions: GlbPlacement[]) => {
@@ -865,8 +865,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // -----------------------------------------------------------
       // Zone 1: Riverbank shoreline rocks, benches facing water & gazebos
       // -----------------------------------------------------------
-      const riverRocks1 = sampleAlongValley(isCoarsePointer ? 10 : 18, 0, 0, 0.75, 1.65, 251, { nearRiver: true });
-      const riverRocks2 = sampleAlongValley(isCoarsePointer ? 10 : 18, 0, 0, 0.65, 1.45, 263, { nearRiver: true });
+      const riverRocks1 = sampleAlongValley(isCoarsePointer ? 14 : 18, 0, 0, 0.75, 1.65, 251, { nearRiver: true });
+      const riverRocks2 = sampleAlongValley(isCoarsePointer ? 14 : 18, 0, 0, 0.65, 1.45, 263, { nearRiver: true });
       placeGlbGroup('/models/Rock_1.glb', riverRocks1);
       placeGlbGroup('/models/Rock_2.glb', riverRocks2);
 
@@ -991,8 +991,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // -----------------------------------------------------------
       // Zone 3: Elevation-banded outer forest & ridge outcrops
       // -----------------------------------------------------------
-      const treePerType = isCoarsePointer ? 14 : 30;
-      const bushCount = isCoarsePointer ? 20 : 40;
+      const treePerType = isCoarsePointer ? 20 : 30;
+      const bushCount = isCoarsePointer ? 28 : 40;
 
       placeGlbGroup('/models/CommonTree_1.glb', sampleAlongValley(treePerType, 20, 52, 4.5, 6.6, 223, { avoidParcels: true, minSpacing: 6.0, maxHeight: 11.5 }));
       placeGlbGroup('/models/BirchTree_1.glb', sampleAlongValley(treePerType, 22, 48, 4.3, 6.2, 229, { avoidParcels: true, minSpacing: 6.0, maxHeight: 12.0 }));
@@ -1061,7 +1061,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const endBirches: GlbPlacement[] = [];
       const endBushes: GlbPlacement[] = [];
       const endRocks: GlbPlacement[] = [];
-      const endTreeTotal = isCoarsePointer ? 22 : 44;
+      const endTreeTotal = isCoarsePointer ? 32 : 44;
       for (let i = 0; i < endTreeTotal; i++) {
         const side = i % 2 === 0 ? -1 : 1;
         const farBand = i >= endTreeTotal * 0.62;
@@ -1082,7 +1082,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         if (i % 3 === 0) endBirches.push(placement);
         else endPines.push(placement);
       }
-      const endBushTotal = isCoarsePointer ? 14 : 28;
+      const endBushTotal = isCoarsePointer ? 22 : 28;
       for (let i = 0; i < endBushTotal; i++) {
         const bx = (cellHash(i, 331) - 0.5) * 68;
         const bz = -152 - cellHash(i, 337) * 62;
@@ -1196,16 +1196,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // ---------------------------------------------------------------
     // Dust / pollen motes
     // ---------------------------------------------------------------
-    const MOTES = 340;
+    const MOTES = isCoarsePointer ? 110 : 340;
     const moteBase = new Float32Array(MOTES * 3);
     const motePhase = new Float32Array(MOTES);
-    // Skipped entirely on phones — they were the most fragment-heavy filler
-    // and are barely visible on a small screen.
     let motesObj: THREE.Points | undefined;
     let moteMatRef: THREE.PointsMaterial | undefined;
     const pollenColor = new THREE.Color(0xffe9bb);
     const fireflyColor = new THREE.Color(0x9fffa8);
-    if (!isCoarsePointer) {
+    if (MOTES > 0) {
       const positions = new Float32Array(MOTES * 3);
       for (let i = 0; i < MOTES; i++) {
         const pt = curve.getPointAt(Math.random() * 0.92);
@@ -1369,8 +1367,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       curve.getTangentAt(p, tangent);
       const bob = Math.sin(t * 0.55) * 0.25 * motion;
 
-      const floorY = terrainHeight(camPos.x, camPos.z) + 5.2;
-      const desiredY = Math.max(camPos.y + mouseY * 0.55 * motion + bob, floorY);
+      const mobileDrop = isCoarsePointer ? -1.1 : 0;
+      const floorY = terrainHeight(camPos.x, camPos.z) + (isCoarsePointer ? 4.4 : 5.2);
+      const desiredY = Math.max(camPos.y + mobileDrop + mouseY * 0.55 * motion + bob, floorY);
 
       camera.position.set(camPos.x + mouseX * 0.9 * motion, desiredY, camPos.z);
       camera.lookAt(lookPos.x, Math.max(lookPos.y - 1.4, terrainHeight(lookPos.x, lookPos.z) + 1.2), lookPos.z);
@@ -1504,7 +1503,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         bird.mixer?.update(delta * motion);
       }
 
-      if (motesObj && !isCoarsePointer) {
+      if (motesObj) {
         const posAttr = motesObj.geometry.getAttribute('position') as THREE.BufferAttribute;
         for (let i = 0; i < MOTES; i++) {
           posAttr.setXYZ(

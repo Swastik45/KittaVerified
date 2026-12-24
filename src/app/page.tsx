@@ -183,14 +183,15 @@ export default function HomePage() {
               KittaVerified
             </span>
           </Link>
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-3 sm:gap-5">
             <AmbientAudio />
-            <span className="hidden md:inline-block font-mono text-xs text-neutral-200 uppercase tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
-              [ 0{activeStep} / 06 · {TIME_LABELS[activeStep - 1]} ]
+            <span className="font-mono text-[10px] sm:text-xs text-neutral-200 uppercase tracking-wider sm:tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)] whitespace-nowrap">
+              <span className="hidden sm:inline">[ 0{activeStep} / 06 · {TIME_LABELS[activeStep - 1]} ]</span>
+              <span className="sm:hidden">{TIME_LABELS[activeStep - 1]}</span>
             </span>
             <Link
               href="/login"
-              className="font-mono text-xs tracking-wider text-neutral-100 hover:text-white transition-colors flex items-center gap-1 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]"
+              className="font-mono text-[11px] sm:text-xs tracking-wider text-neutral-100 hover:text-white transition-colors flex items-center gap-1 whitespace-nowrap [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]"
             >
               <span>Sign In</span>
               <ArrowUpRight size={14} />
