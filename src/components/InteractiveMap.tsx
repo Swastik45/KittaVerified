@@ -55,7 +55,7 @@ interface InteractiveMapProps {
 
 export default function InteractiveMap({ listings, onSelectPlot }: InteractiveMapProps) {
   const [activePlot, setActivePlot] = useState<ParcelPlot | null>(listings[0] || null);
-  const [filter, setFilter] = useState<'ALL' | 'VERIFIED' | 'PENDING'>('ALL');
+  const [filter, setFilter] = useState<'ALL' | 'VERIFIED' | 'PENDING'>('VERIFIED');
   const [scamAudit, setScamAudit] = useState<AntiScamResult | null>(null);
 
   const filteredListings = listings.filter((plot) => {
