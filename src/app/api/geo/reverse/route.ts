@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
+import { getCache, setCache } from '@/lib/redis';
 
-// Run beside the Supabase DB (ap-northeast-2 / Seoul) and read Nominatim per request.
+// Run beside the Supabase DB (ap-northeast-2 / Seoul) and cache Nominatim responses.
 export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
+const GEO_CACHE_TTL_SECONDS = 3600;
+const CDN_CACHE_HEADER = 'public, s-maxage=86400, stale-while-revalidate=604800';
+
 /**
  * Reverse-geocode lat/lng via Nominatim (server-side to avoid browser CORS).
- * Used to show "you are near X" for live GPS — not the same as a saved plot audit.
+ * Public, non-session endpoint cached in L1/L2 memory + CDN edge (~11m rounding).
  */
 export async function GET(request: Request) {
   try {
@@ -15,7 +19,25 @@ export async function GET(request: Request) {
     const lng = parseFloat(searchParams.get('lng') || '');
 
     if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      return NextResponse.json({ error: 'Valid lat and lng are required.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Valid lat and lng are required.' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const rLat = lat.toFixed(4);
+    const rLng = lng.toFixed(4);
+    const cacheKey = `geo:reverse:${rLat}:${rLng}`;
+    const cached = await getCache(cacheKey);
+    if (cached) {
+      return new NextResponse(cached, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': CDN_CACHE_HEADER,
+          'X-Cache': 'HIT',
+        },
+      });
     }
 
     const controller = new AbortController();
@@ -34,7 +56,10 @@ export async function GET(request: Request) {
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      return NextResponse.json({ error: `Geocoder HTTP ${response.status}` }, { status: 502 });
+      return NextResponse.json(
+        { error: `Geocoder HTTP ${response.status}` },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const data = await response.json();
@@ -52,9 +77,13 @@ export async function GET(request: Request) {
     const state = a.state || a.region || '';
     const country = a.country || '';
 
-    const shortLabel = [place, district, state].filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).slice(0, 3).join(', ');
+    const shortLabel = [place, district, state]
+      .filter(Boolean)
+      .filter((v, i, arr) => arr.indexOf(v) === i)
+      .slice(0, 3)
+      .join(', ');
 
-    return NextResponse.json({
+    const payload = JSON.stringify({
       lat,
       lng,
       displayName: data.display_name || shortLabel,
@@ -63,7 +92,6 @@ export async function GET(request: Request) {
       district,
       state,
       country,
-      /** Rough region hint for Nepal valley vs Terai west */
       regionHint:
         lng >= 85.0 && lng <= 85.6 && lat >= 27.5 && lat <= 27.9
           ? 'Kathmandu Valley (e.g. Kathmandu / Lalitpur / Bhaktapur)'
@@ -71,7 +99,21 @@ export async function GET(request: Request) {
             ? 'Western Terai (e.g. Rupandehi / Lumbini area)'
             : country || null,
     });
+
+    await setCache(cacheKey, payload, GEO_CACHE_TTL_SECONDS);
+
+    return new NextResponse(payload, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': CDN_CACHE_HEADER,
+        'X-Cache': 'MISS',
+      },
+    });
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || 'Reverse geocode failed.' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'Reverse geocode failed.' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

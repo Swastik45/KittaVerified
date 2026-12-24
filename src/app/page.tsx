@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, ShieldCheck, FileCheck2, Landmark } from 'lucide-react';
-import LandWorld from '@/components/LandWorld';
 
 type PublicStats = {
   totalListings: number;
@@ -130,11 +129,8 @@ export default function HomePage() {
   }, []);
 
   return (
-    <main className="relative min-h-[100svh] bg-[#0b100e] text-white font-sans selection:bg-emerald-500/30 overflow-x-clip">
-      {/* Fixed 3D flight canvas */}
-      <div className="fixed inset-0 z-0">
-        <LandWorld />
-      </div>
+    <main className="relative min-h-[100svh] bg-transparent text-white font-sans selection:bg-emerald-500/30 overflow-x-clip">
+      {/* Persistent 3D world is mounted once in RootLayout (zero flash across routes) */}
 
       {/* Seamless edge vignette */}
       <div

@@ -164,6 +164,37 @@ const missingAcceptLanguage = nominatimFiles.filter(
 );
 check('all Nominatim requests ask for English names', missingAcceptLanguage.length === 0, missingAcceptLanguage.join(', '));
 
+// 15. Persistent 3D world never unmounts across '/' <-> inner routes (zero black flash)
+const persistentWorld = readFileSync(join(ROOT, 'src/components/layout/PersistentWorld.tsx'), 'utf8');
+check(
+  'PersistentWorld stays mounted on / (never returns null on landing)',
+  !persistentWorld.includes('if (pathname === \'/\') return null;') && persistentWorld.includes('ambient={!isLanding}')
+);
+check(
+  'LandWorld uses ambientRef so toggling ambient never rebuilds WebGL',
+  landWorld.includes('ambientRef.current = ambient') && landWorld.includes('}, []);')
+);
+check(
+  'landing page delegates LandWorld to RootLayout PersistentWorld',
+  !landing.includes('<LandWorld')
+);
+
+// 16. Public geo routes use L1/L2 cache + CDN s-maxage (errors remain no-store)
+for (const geoRoute of ['src/app/api/geo/search/route.ts', 'src/app/api/geo/reverse/route.ts']) {
+  const text = readFileSync(join(ROOT, geoRoute), 'utf8');
+  check(
+    `${geoRoute} caches responses (L1/L2 + s-maxage)`,
+    text.includes('getCache(') && text.includes('setCache(') && text.includes('s-maxage=') && text.includes("'no-store'")
+  );
+}
+
+// 17. next.config.mjs enables compression, immutable 3D asset caching, and security headers
+const nextConfig = readFileSync(join(ROOT, 'next.config.mjs'), 'utf8');
+check(
+  'next.config.mjs sets immutable cache for models/textures and security headers',
+  nextConfig.includes('immutable') && nextConfig.includes('models|textures') && nextConfig.includes('X-Content-Type-Options')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);

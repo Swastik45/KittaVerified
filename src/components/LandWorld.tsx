@@ -11,6 +11,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
  */
 export default function LandWorld({ ambient = false }: { ambient?: boolean } = {}) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const ambientRef = useRef(ambient);
+  ambientRef.current = ambient;
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -970,11 +972,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const t = time * 0.001;
       const motion = reducedMotion ? 0 : 1;
 
-      const target = ambient
+      const isAmbient = ambientRef.current;
+      const target = isAmbient
         ? (Math.sin(t * 0.045) * 0.5 + 0.5) * 0.72 + 0.08
         : progressAt(window.scrollY);
       // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
-      currentScroll = THREE.MathUtils.damp(currentScroll, target, ambient ? 1.8 : 5.5, delta);
+      currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 1.8 : 5.5, delta);
       const p = Math.min(currentScroll, 0.94);
 
       curve.getPointAt(p, camPos);
@@ -1094,7 +1097,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       renderer.forceContextLoss();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
-  }, [ambient]);
+  }, []);
 
   return <div ref={mountRef} className="h-full w-full" aria-hidden="true" />;
 }
