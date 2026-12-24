@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { clearPlatformCaches } from '@/lib/redis';
 
 export const preferredRegion = 'icn1';
 
@@ -86,11 +87,17 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       if (status === 'REJECTED') {
         await tx.parcelListing.update({
           where: { id: params.id },
-          data: { status: 'REJECTED', rejectionReason: rejectionReason.trim().slice(0, 1000) },
+          data: {
+            status: 'REJECTED',
+            listingStatus: 'WITHDRAWN',
+            rejectionReason: rejectionReason.trim().slice(0, 1000),
+          },
         });
       }
       return record;
     });
+
+    await clearPlatformCaches();
 
     outcome = 'success';
     return NextResponse.json({ message: 'Land verification review saved.', verification: updated }, {

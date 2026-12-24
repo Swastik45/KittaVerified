@@ -39,9 +39,13 @@ export async function POST(request: Request) {
     }
 
     if (String(action).toUpperCase() === 'REJECT') {
-      const reason = rejectionReason
-        ? String(rejectionReason).trim().slice(0, 1000)
-        : 'Documents incomplete or parcel not verified.';
+      const reason = typeof rejectionReason === 'string' ? rejectionReason.trim().slice(0, 1000) : '';
+      if (!reason) {
+        return NextResponse.json(
+          { error: 'A clear rejection reason is required so the owner knows what to fix.' },
+          { status: 400 }
+        );
+      }
       const updated = await prisma.$transaction(async (tx) => {
         const result = await tx.parcelListing.updateMany({
           where: { id: listingId, status: VerificationStatus.PENDING },

@@ -62,6 +62,7 @@ export type ParcelPlot = {
   status: 'PENDING' | 'VERIFIED' | 'REJECTED';
   listingStatus?: string;
   landParcelId?: string;
+  rejectionReason?: string | null;
   landVerification?: LandVerificationSummary | null;
   boundaryGeoJson?: string | null;
   owner?: {

@@ -27,6 +27,7 @@ export default function DashboardPage() {
   const [listings, setListings] = useState<ParcelPlot[]>([]);
   const [listReady, setListReady] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [adminTab, setAdminTab] = useState<'PENDING' | 'VERIFIED' | 'REJECTED'>('PENDING');
   const [inquiringId, setInquiringId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -106,6 +107,8 @@ export default function DashboardPage() {
   );
 
   const pendingListings = filteredListings.filter((p) => p.status === 'PENDING');
+  const verifiedListings = filteredListings.filter((p) => p.status === 'VERIFIED');
+  const rejectedListings = filteredListings.filter((p) => p.status === 'REJECTED');
   const liveListings = filteredListings.filter((p) => p.listingStatus === 'LIVE');
   const userListings = listings.filter((p) => {
     if (!user) return false;
@@ -214,13 +217,45 @@ export default function DashboardPage() {
         <DashboardMetrics items={metrics} />
 
         {isAdmin && (
-          <AdminQueue
-            listings={pendingListings}
-            allListings={listings}
-            ready={listReady}
-            onRefresh={fetchData}
-            onMessage={setMessage}
-          />
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center gap-6 border-b border-white/[0.12] font-mono text-xs uppercase tracking-[0.16em]">
+              {(
+                [
+                  ['PENDING', `Pending (${pendingListings.length})`],
+                  ['VERIFIED', `Live (${verifiedListings.length})`],
+                  ['REJECTED', `Rejected (${rejectedListings.length})`],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setAdminTab(tab)}
+                  className={`pb-3 border-b-2 transition-colors ${
+                    adminTab === tab
+                      ? 'border-emerald-400 text-white'
+                      : 'border-transparent text-neutral-400 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <AdminQueue
+              listings={
+                adminTab === 'PENDING'
+                  ? pendingListings
+                  : adminTab === 'VERIFIED'
+                    ? verifiedListings
+                    : rejectedListings
+              }
+              allListings={listings}
+              mode={adminTab}
+              ready={listReady}
+              onRefresh={fetchData}
+              onMessage={setMessage}
+            />
+          </div>
         )}
 
         {isOwner && <OwnerParcels listings={userListings} ready={listReady} />}
