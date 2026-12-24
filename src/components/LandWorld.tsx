@@ -467,7 +467,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const px = pt.x + right.x * offset * side + (cellHash(i, 5) - 0.5) * 2.5;
       const pz = pt.z + right.z * offset * side + (cellHash(i, 9) - 0.5) * 2.5;
       const py = terrainHeight(px, pz);
-      if (py > 11.5) continue;
+      if (py > 24.0) continue;
       if (isNearCorridor(px, pz, riverPts, RIVER_WIDTH * 0.9)) continue;
 
       const w = 5.5 + cellHash(i, 11) * 4.5;
@@ -545,6 +545,78 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         segment: t,
       });
     }
+
+    // Closing overlook cluster so the final scroll stop frames verified parcels
+    // across the ridge vista instead of an empty end-of-flight horizon.
+    const closingSpecs: [number, number, number, number, number][] = [
+      [-11, -150, 7.5, 5.2, 0.14],
+      [2, -158, 9.0, 6.0, -0.08],
+      [14, -148, 6.8, 4.8, 0.2],
+    ];
+    closingSpecs.forEach(([px, pz, w, d, yaw], idx) => {
+      const py = terrainHeight(px, pz);
+      parcelCenters.push({ x: px, z: pz, r: Math.max(w, d) * 0.8 });
+
+      const fillGeo = buildTerrainQuad(w, d, px, pz, yaw);
+      const edgeGeo = new THREE.EdgesGeometry(fillGeo);
+      const headGeo = new THREE.SphereGeometry(0.28, 12, 10);
+      const tipGeo = new THREE.ConeGeometry(0.25, 0.76, 10);
+      const beamGeo = new THREE.CylinderGeometry(0.16, 0.4, 5.2, 10, 1, true);
+      disposables.push(fillGeo, edgeGeo, headGeo, tipGeo, beamGeo);
+
+      const fillMat = new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      });
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: 0x7df0c0,
+        transparent: true,
+        opacity: 0.52,
+      });
+      const pinMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const beam = new THREE.MeshBasicMaterial({
+        color: 0x6ee7b7,
+        transparent: true,
+        opacity: 0.18,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      disposables.push(fillMat, edgeMat, pinMat, beam);
+
+      scene.add(new THREE.Mesh(fillGeo, fillMat));
+      scene.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+      const pin = new THREE.Group();
+      const head = new THREE.Mesh(headGeo, pinMat);
+      const tip = new THREE.Mesh(tipGeo, pinMat);
+      tip.rotation.x = Math.PI;
+      tip.position.y = -0.46;
+      const beamMesh = new THREE.Mesh(beamGeo, beam);
+      beamMesh.position.y = 2.3;
+      pin.add(head, tip, beamMesh);
+      const pinBaseY = py + 1.25;
+      pin.position.set(px, pinBaseY, pz);
+      scene.add(pin);
+
+      parcels.push({
+        px,
+        pz,
+        fill: fillMat,
+        edge: edgeMat,
+        pin,
+        pinBaseY,
+        beam,
+        pinPhase: 20 + idx * 1.4,
+        segment: 0.94,
+      });
+    });
 
     // ---------------------------------------------------------------
     // Trees — rounded low-poly canopies, shorter trunks, corridor-safe
@@ -874,14 +946,13 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     let mouseX = 0;
     let mouseY = 0;
 
-    // Progress follows the four landing sections directly (anchors at each
-    // section's centered scroll position) so camera steps stay aligned even if
-    // a section grows taller on small viewports.
-    const worldSections = Array.from(document.querySelectorAll<HTMLElement>('[data-world-section]'));
+    // Re-query landing sections dynamically so persistent mounts stay accurate
+    // across client navigations (e.g. /login -> / or hydration timing).
     let maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
     let anchors: number[] = [];
 
     const refreshScrollMetrics = () => {
+      const worldSections = Array.from(document.querySelectorAll<HTMLElement>('[data-world-section]'));
       maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
       anchors = worldSections.map((el) => {
         const rect = el.getBoundingClientRect();
@@ -960,6 +1031,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     let frame = 0;
     let lastTime = performance.now();
+    let wasAmbient = ambientRef.current;
 
     const animate = (time: number) => {
       frame = requestAnimationFrame(animate);
@@ -973,11 +1045,20 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const motion = reducedMotion ? 0 : 1;
 
       const isAmbient = ambientRef.current;
+      if (isAmbient !== wasAmbient) {
+        wasAmbient = isAmbient;
+        if (!isAmbient) {
+          refreshScrollMetrics();
+        }
+      }
+      if (!isAmbient && anchors.length < 2) {
+        refreshScrollMetrics();
+      }
       const target = isAmbient
-        ? (Math.sin(t * 0.045) * 0.5 + 0.5) * 0.72 + 0.08
+        ? (Math.sin(t * 0.025) * 0.5 + 0.5) * 0.58 + 0.06
         : progressAt(window.scrollY);
       // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
-      currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 1.8 : 5.5, delta);
+      currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 1.4 : 5.5, delta);
       const p = Math.min(currentScroll, 0.94);
 
       curve.getPointAt(p, camPos);
