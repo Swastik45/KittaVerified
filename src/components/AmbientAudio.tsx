@@ -4,10 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 
 /**
- * Procedural peaceful nature ambience using the Web Audio API (zero downloads):
- *   - gentle flowing river (LFO-modulated bandpass noise tuned for laptop/phone speakers)
- *   - soft Himalayan breeze (warm low-pass filtered noise)
- *   - peaceful pentatonic chime harmonics (first note plays right after enabling)
+ * Calm, peaceful procedural Himalayan morning ambience (Web Audio API, zero downloads):
+ *   - soft distant stream (gentle low-volume bandpass noise)
+ *   - quiet mountain breeze
+ *   - natural morning bird chirps (delicate 2–3 note frequency-swept sine calls)
+ *   - warm pentatonic bell shimmer
  */
 const PENTATONIC_HZ = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
 
@@ -24,7 +25,7 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 4): AudioBuffer {
     b0 = 0.997 * b0 + white * 0.029;
     b1 = 0.985 * b1 + white * 0.032;
     b2 = 0.95 * b2 + white * 0.048;
-    data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.14) * 1.15));
+    data[i] = (b0 + b1 + b2 + white * 0.06) * 0.65;
   }
   return buffer;
 }
@@ -33,13 +34,60 @@ export default function AmbientAudio() {
   const [enabled, setEnabled] = useState(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
+  const birdTimerRef = useRef<number | null>(null);
   const chimeTimerRef = useRef<number | null>(null);
 
-  const stopChimes = () => {
+  const stopTimers = () => {
+    if (birdTimerRef.current != null) {
+      window.clearTimeout(birdTimerRef.current);
+      birdTimerRef.current = null;
+    }
     if (chimeTimerRef.current != null) {
       window.clearTimeout(chimeTimerRef.current);
       chimeTimerRef.current = null;
     }
+  };
+
+  const playBirdCall = () => {
+    const ctx = ctxRef.current;
+    const master = masterRef.current;
+    if (!ctx || !master || ctx.state !== 'running') return;
+
+    const now = ctx.currentTime;
+    const notes = 2 + (Math.random() > 0.55 ? 1 : 0);
+    const baseFreq = 2200 + Math.random() * 1100;
+
+    for (let i = 0; i < notes; i++) {
+      const start = now + i * (0.14 + Math.random() * 0.08);
+      const dur = 0.09 + Math.random() * 0.07;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      const f0 = baseFreq * (1 + i * 0.08 + (Math.random() - 0.5) * 0.08);
+      osc.frequency.setValueAtTime(f0, start);
+      osc.frequency.exponentialRampToValueAtTime(
+        f0 * (Math.random() > 0.35 ? 1.28 : 0.84),
+        start + dur
+      );
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.11, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.03);
+
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }
+  };
+
+  const scheduleBirds = (first = false) => {
+    const delay = first ? 450 : 2800 + Math.random() * 3800;
+    birdTimerRef.current = window.setTimeout(() => {
+      playBirdCall();
+      scheduleBirds(false);
+    }, delay);
   };
 
   const playChimeOnce = () => {
@@ -50,33 +98,22 @@ export default function AmbientAudio() {
     const now = ctx.currentTime;
     const freq = PENTATONIC_HZ[Math.floor(Math.random() * PENTATONIC_HZ.length)];
     const osc = ctx.createOscillator();
-    const harm = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    harm.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
-    harm.frequency.setValueAtTime(freq * 2, now);
-
-    const harmGain = ctx.createGain();
-    harmGain.gain.value = 0.18;
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.12);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
+    gain.gain.exponentialRampToValueAtTime(0.15, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
 
     osc.connect(gain);
-    harm.connect(harmGain);
-    harmGain.connect(gain);
     gain.connect(master);
-
     osc.start(now);
-    harm.start(now);
-    osc.stop(now + 4.0);
-    harm.stop(now + 4.0);
+    osc.stop(now + 4.4);
   };
 
   const scheduleChime = (first = false) => {
-    const delay = first ? 350 : 4800 + Math.random() * 5200;
+    const delay = first ? 1800 : 8500 + Math.random() * 6500;
     chimeTimerRef.current = window.setTimeout(() => {
       playChimeOnce();
       scheduleChime(false);
@@ -97,48 +134,48 @@ export default function AmbientAudio() {
 
     const noiseBuffer = createNoiseBuffer(ctx, 4);
 
-    // 1. Flowing river — tuned around 720 Hz so laptop/phone speakers carry it cleanly
+    // 1. Soft distant stream
     const riverSource = ctx.createBufferSource();
     riverSource.buffer = noiseBuffer;
     riverSource.loop = true;
 
     const riverFilter = ctx.createBiquadFilter();
     riverFilter.type = 'bandpass';
-    riverFilter.frequency.value = 720;
-    riverFilter.Q.value = 0.55;
+    riverFilter.frequency.value = 520;
+    riverFilter.Q.value = 0.7;
 
     const riverLfo = ctx.createOscillator();
-    riverLfo.frequency.value = 0.13;
+    riverLfo.frequency.value = 0.09;
     const riverLfoGain = ctx.createGain();
-    riverLfoGain.gain.value = 180;
+    riverLfoGain.gain.value = 85;
     riverLfo.connect(riverLfoGain);
     riverLfoGain.connect(riverFilter.frequency);
 
     const riverGain = ctx.createGain();
-    riverGain.gain.value = 0.42;
+    riverGain.gain.value = 0.14;
 
     riverSource.connect(riverFilter);
     riverFilter.connect(riverGain);
     riverGain.connect(master);
 
-    // 2. Gentle valley breeze
+    // 2. Whisper-quiet valley breeze
     const windSource = ctx.createBufferSource();
     windSource.buffer = noiseBuffer;
     windSource.loop = true;
 
     const windFilter = ctx.createBiquadFilter();
     windFilter.type = 'lowpass';
-    windFilter.frequency.value = 340;
+    windFilter.frequency.value = 260;
 
     const windLfo = ctx.createOscillator();
-    windLfo.frequency.value = 0.07;
+    windLfo.frequency.value = 0.05;
     const windLfoGain = ctx.createGain();
-    windLfoGain.gain.value = 120;
+    windLfoGain.gain.value = 65;
     windLfo.connect(windLfoGain);
     windLfoGain.connect(windFilter.frequency);
 
     const windGain = ctx.createGain();
-    windGain.gain.value = 0.28;
+    windGain.gain.value = 0.09;
 
     windSource.connect(windFilter);
     windFilter.connect(windGain);
@@ -164,18 +201,19 @@ export default function AmbientAudio() {
       const now = ctx.currentTime;
       masterRef.current.gain.cancelScheduledValues(now);
       masterRef.current.gain.setValueAtTime(Math.max(masterRef.current.gain.value, 0.0001), now);
-      masterRef.current.gain.exponentialRampToValueAtTime(0.75, now + 0.65);
+      masterRef.current.gain.exponentialRampToValueAtTime(0.62, now + 0.8);
       setEnabled(true);
+      scheduleBirds(true);
       scheduleChime(true);
     } else {
-      stopChimes();
+      stopTimers();
       const ctx = ctxRef.current;
       const master = masterRef.current;
       if (ctx && master) {
         const now = ctx.currentTime;
         master.gain.cancelScheduledValues(now);
         master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
-        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
       }
       setEnabled(false);
     }
@@ -183,7 +221,7 @@ export default function AmbientAudio() {
 
   useEffect(() => {
     return () => {
-      stopChimes();
+      stopTimers();
       const ctx = ctxRef.current;
       ctxRef.current = null;
       masterRef.current = null;

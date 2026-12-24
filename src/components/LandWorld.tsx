@@ -52,27 +52,168 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     mount.appendChild(renderer.domElement);
 
     // ---------------------------------------------------------------
-    // Procedural textures
+    // Procedural textures (dynamic sky gradient for scroll day → night)
     // ---------------------------------------------------------------
-    function makeSkyTexture() {
-      const c = document.createElement('canvas');
-      c.width = 4;
-      c.height = 512;
-      const ctx = c.getContext('2d')!;
-      const g = ctx.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0.0, '#0a1b2b');
-      g.addColorStop(0.28, '#284c5c');
-      g.addColorStop(0.56, '#648563');
-      g.addColorStop(0.79, '#c7a66e');
-      g.addColorStop(1.0, '#e3ca97');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 4, 512);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      disposables.push(tex);
-      return tex;
-    }
-    scene.background = makeSkyTexture();
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 2;
+    skyCanvas.height = 128;
+    const skyCtx = skyCanvas.getContext('2d')!;
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    disposables.push(skyTex);
+    scene.background = skyTex;
+
+    type SkyStopKey = {
+      t: number;
+      stops: [string, string, string, string, string];
+      fog: string;
+      fogDensity: number;
+      hemiSky: string;
+      hemiGround: string;
+      hemiInt: number;
+      amb: string;
+      ambInt: number;
+      sunCol: string;
+      sunInt: number;
+      moonCol: string;
+      moonInt: number;
+      cloud: string;
+      cloudOp: number;
+      riverEmissive: string;
+      shimmer: string;
+      exposure: number;
+    };
+
+    const TOD_KEYS: SkyStopKey[] = [
+      {
+        t: 0.0, // Crisp bright Nepal morning day
+        stops: ['#1a4f78', '#3c7ba6', '#7ba494', '#d8bc84', '#f2e0b4'],
+        fog: '#8fa88c',
+        fogDensity: 0.0041,
+        hemiSky: '#f4f7de',
+        hemiGround: '#436337',
+        hemiInt: 1.85,
+        amb: '#dcebc6',
+        ambInt: 0.44,
+        sunCol: '#ffebc2',
+        sunInt: 2.95,
+        moonCol: '#9ec4d0',
+        moonInt: 0.72,
+        cloud: '#fff8ea',
+        cloudOp: 0.56,
+        riverEmissive: '#174f68',
+        shimmer: '#eef9ff',
+        exposure: 1.2,
+      },
+      {
+        t: 0.28, // Late morning / bright golden sun
+        stops: ['#1c426b', '#41698f', '#899a86', '#dfb87c', '#f7dfb0'],
+        fog: '#a3a782',
+        fogDensity: 0.0042,
+        hemiSky: '#fff0cc',
+        hemiGround: '#4a5d34',
+        hemiInt: 1.65,
+        amb: '#e6deb8',
+        ambInt: 0.4,
+        sunCol: '#ffd899',
+        sunInt: 2.75,
+        moonCol: '#8aaec4',
+        moonInt: 0.65,
+        cloud: '#ffeed2',
+        cloudOp: 0.55,
+        riverEmissive: '#234a5d',
+        shimmer: '#fff0c8',
+        exposure: 1.16,
+      },
+      {
+        t: 0.52, // Deep amber sunset
+        stops: ['#1b2847', '#4f4668', '#b5674e', '#ec8f52', '#ffc578'],
+        fog: '#aa7355',
+        fogDensity: 0.0045,
+        hemiSky: '#ffc48a',
+        hemiGround: '#453b2b',
+        hemiInt: 1.2,
+        amb: '#dfad84',
+        ambInt: 0.34,
+        sunCol: '#ff964f',
+        sunInt: 2.1,
+        moonCol: '#7c8db8',
+        moonInt: 0.62,
+        cloud: '#ffc194',
+        cloudOp: 0.5,
+        riverEmissive: '#3c2e40',
+        shimmer: '#ffc894',
+        exposure: 1.11,
+      },
+      {
+        t: 0.76, // Indigo dusk / twilight
+        stops: ['#0d1630', '#233156', '#564166', '#9e625e', '#d68968'],
+        fog: '#3d3b5c',
+        fogDensity: 0.0046,
+        hemiSky: '#8a98c8',
+        hemiGround: '#293040',
+        hemiInt: 0.98,
+        amb: '#848db8',
+        ambInt: 0.38,
+        sunCol: '#f28252',
+        sunInt: 0.72,
+        moonCol: '#9fc0f0',
+        moonInt: 1.05,
+        cloud: '#a890a8',
+        cloudOp: 0.36,
+        riverEmissive: '#1d3454',
+        shimmer: '#d2c8e8',
+        exposure: 1.1,
+      },
+      {
+        t: 1.0, // Deep starry moonlit night with cohesive silver-blue fill
+        stops: ['#060c1b', '#0d1b34', '#182f4e', '#244261', '#315370'],
+        fog: '#192c46',
+        fogDensity: 0.0048,
+        hemiSky: '#7ea6db',
+        hemiGround: '#223142',
+        hemiInt: 0.96,
+        amb: '#5f82b3',
+        ambInt: 0.46,
+        sunCol: '#455b7f',
+        sunInt: 0.0,
+        moonCol: '#c6dcff',
+        moonInt: 1.55,
+        cloud: '#4a6382',
+        cloudOp: 0.26,
+        riverEmissive: '#11304f',
+        shimmer: '#cbe2ff',
+        exposure: 1.1,
+      },
+    ];
+
+    const todPre = TOD_KEYS.map((k) => ({
+      ...k,
+      stopsC: k.stops.map((h) => new THREE.Color(h)),
+      fogC: new THREE.Color(k.fog),
+      hemiSkyC: new THREE.Color(k.hemiSky),
+      hemiGroundC: new THREE.Color(k.hemiGround),
+      ambC: new THREE.Color(k.amb),
+      sunC: new THREE.Color(k.sunCol),
+      moonC: new THREE.Color(k.moonCol),
+      cloudC: new THREE.Color(k.cloud),
+      riverEmissiveC: new THREE.Color(k.riverEmissive),
+      shimmerC: new THREE.Color(k.shimmer),
+    }));
+
+    const tmpSkyStop = new THREE.Color();
+    const paintSkyGradient = (a: (typeof todPre)[number], b: (typeof todPre)[number], u: number) => {
+      const g = skyCtx.createLinearGradient(0, 0, 0, 128);
+      const offsets = [0.0, 0.28, 0.56, 0.8, 1.0];
+      for (let i = 0; i < 5; i++) {
+        tmpSkyStop.copy(a.stopsC[i]).lerp(b.stopsC[i], u);
+        g.addColorStop(offsets[i], '#' + tmpSkyStop.getHexString());
+      }
+      skyCtx.fillStyle = g;
+      skyCtx.fillRect(0, 0, 2, 128);
+      skyTex.needsUpdate = true;
+    };
+    paintSkyGradient(todPre[0], todPre[0], 0);
 
     function makeNoiseTexture(base: string, fleckA: string, fleckB: string, count: number) {
       const c = document.createElement('canvas');
@@ -154,31 +295,43 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     function makeWaterTexture() {
       const c = document.createElement('canvas');
-      c.width = 256;
-      c.height = 64;
+      c.width = 512;
+      c.height = 128;
       const ctx = c.getContext('2d')!;
-      const bg = ctx.createLinearGradient(0, 0, 0, 64);
-      bg.addColorStop(0.0, '#2f6c88');
-      bg.addColorStop(0.5, '#3e84a3');
-      bg.addColorStop(1.0, '#2b617b');
+      // Natural deeper channel center grading to shallower turquoise edges
+      const bg = ctx.createLinearGradient(0, 0, 0, 128);
+      bg.addColorStop(0.0, '#4f8c96');
+      bg.addColorStop(0.18, '#2d708e');
+      bg.addColorStop(0.5, '#1f5a78');
+      bg.addColorStop(0.82, '#2d708e');
+      bg.addColorStop(1.0, '#4f8c96');
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 256, 64);
-      for (let i = 0; i < 160; i++) {
-        const rx = Math.random() * 256;
-        const ry = Math.random() * 64;
-        const rw = 10 + Math.random() * 34;
-        const rh = 1 + Math.random() * 1.8;
-        ctx.globalAlpha = 0.08 + Math.random() * 0.24;
-        ctx.fillStyle = Math.random() > 0.38 ? '#e6f7fc' : '#265870';
-        ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillRect(0, 0, 512, 128);
+
+      // Soft curved ripple bands (no harsh rectangles)
+      for (let i = 0; i < 65; i++) {
+        const y = 8 + Math.random() * 112;
+        const x = Math.random() * 512;
+        const w = 32 + Math.random() * 76;
+        ctx.strokeStyle = Math.random() > 0.35 ? 'rgba(218,244,252,0.22)' : 'rgba(18,52,70,0.28)';
+        ctx.lineWidth = 1.2 + Math.random() * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + w * 0.5, y + (Math.random() - 0.5) * 9, x + w, y);
+        ctx.stroke();
       }
-      // Subtle sunlit sparkle flecks along the current
-      for (let i = 0; i < 45; i++) {
-        ctx.globalAlpha = 0.16 + Math.random() * 0.32;
-        ctx.fillStyle = '#fff3d1';
-        ctx.fillRect(Math.random() * 256, Math.random() * 64, 3 + Math.random() * 9, 1);
+      // Delicate sunlit water glints
+      for (let i = 0; i < 38; i++) {
+        const gx = Math.random() * 512;
+        const gy = 18 + Math.random() * 92;
+        const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 5 + Math.random() * 8);
+        g.addColorStop(0, 'rgba(255,244,210,0.42)');
+        g.addColorStop(1, 'rgba(255,244,210,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 10 + Math.random() * 14, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.globalAlpha = 1;
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -194,9 +347,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // ---------------------------------------------------------------
     // Lighting
     // ---------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xf1f5d8, 0x436337, 1.8);
+    const hemi = new THREE.HemisphereLight(0xf4f7de, 0x436337, 1.85);
     scene.add(hemi);
-    scene.add(new THREE.AmbientLight(0xdcebc6, 0.42));
+    const ambientLight = new THREE.AmbientLight(0xdcebc6, 0.44);
+    scene.add(ambientLight);
 
     const sun = new THREE.DirectionalLight(0xffdca8, 2.9);
     sun.position.set(-42, 32, 12);
@@ -234,12 +388,62 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(sunSpriteMat, sunCoreMat);
     const sunSprite = new THREE.Sprite(sunSpriteMat);
-    sunSprite.position.set(-28, 44, -225);
+    sunSprite.position.set(-28, 48, -225);
     sunSprite.scale.set(145, 145, 1);
     const sunCore = new THREE.Sprite(sunCoreMat);
-    sunCore.position.set(-28, 44, -225);
+    sunCore.position.set(-28, 48, -225);
     sunCore.scale.set(42, 42, 1);
     scene.add(sunSprite, sunCore);
+
+    // Moon halo & core (rises smoothly as scroll enters dusk → night)
+    const moonGlowTex = makeGlowTexture('rgba(220,235,255,0.9)', 'rgba(130,170,235,0.28)');
+    const moonCoreTex = makeGlowTexture('rgba(248,252,255,1)', 'rgba(210,228,255,0.55)');
+    const moonSpriteMat = new THREE.SpriteMaterial({
+      map: moonGlowTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      opacity: 0,
+    });
+    const moonCoreMat = new THREE.SpriteMaterial({
+      map: moonCoreTex,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      opacity: 0,
+    });
+    disposables.push(moonSpriteMat, moonCoreMat);
+    const moonSprite = new THREE.Sprite(moonSpriteMat);
+    moonSprite.position.set(30, 8, -222);
+    moonSprite.scale.set(92, 92, 1);
+    const moonCore = new THREE.Sprite(moonCoreMat);
+    moonCore.position.set(30, 8, -222);
+    moonCore.scale.set(18, 18, 1);
+    scene.add(moonSprite, moonCore);
+
+    // Star field fading in smoothly through dusk → night
+    const STAR_COUNT = isCoarsePointer ? 180 : 420;
+    const starPositions = new Float32Array(STAR_COUNT * 3);
+    for (let i = 0; i < STAR_COUNT; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 380;
+      starPositions[i * 3 + 1] = 20 + Math.random() * 92;
+      starPositions[i * 3 + 2] = -245 - Math.random() * 55;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xe6efff,
+      size: isCoarsePointer ? 1.8 : 2.1,
+      transparent: true,
+      opacity: 0,
+      fog: false,
+      depthWrite: false,
+      sizeAttenuation: false,
+    });
+    disposables.push(starGeo, starMat);
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
 
     // ---------------------------------------------------------------
     // Terrain: Terai -> terraced hills -> snow ridge
@@ -337,12 +541,13 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // Flight path
     // ---------------------------------------------------------------
     const rawPts: [number, number][] = [
-      [0, 30],
-      [6, -10],
-      [-7, -44],
-      [4, -78],
-      [-2, -112],
-      [0, -142],
+      [0, 36],
+      [7, 0],
+      [-8, -36],
+      [5, -72],
+      [-6, -108],
+      [3, -140],
+      [0, -168],
     ];
     const curve = new THREE.CatmullRomCurve3(
       rawPts.map(([x, z], idx) => {
@@ -354,10 +559,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const upVec = new THREE.Vector3(0, 1, 0);
 
     // Sample river & road centerlines for collision/exclusion checks
-    const RIVER_OFFSET = -8.5;
-    const RIVER_WIDTH = 3.2;
-    const ROAD_OFFSET = 11;
-    const ROAD_WIDTH = 1.7;
+    const RIVER_OFFSET = -13.5;
+    const RIVER_WIDTH = 5.6;
+    const ROAD_OFFSET = 14.5;
+    const ROAD_WIDTH = 2.6;
 
     const riverPts: { x: number; z: number }[] = [];
     const roadPts: { x: number; z: number }[] = [];
@@ -428,23 +633,35 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       return mesh;
     }
 
+    // Soft pebble/sand riverbank underneath the wider river for natural edge blending
+    const bankTex = makeNoiseTexture('#7e7869', '#9a927f', '#5f5b4f', 2600);
+    const bankMat = new THREE.MeshStandardMaterial({
+      map: bankTex,
+      roughness: 0.96,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    disposables.push(bankMat);
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 2.2, 0.14, bankMat));
+
     const riverMat = new THREE.MeshStandardMaterial({
       map: riverTex,
-      roughness: 0.18,
-      metalness: 0.22,
-      emissive: new THREE.Color(0x164156),
-      emissiveIntensity: 0.22,
+      roughness: 0.14,
+      metalness: 0.28,
+      emissive: new THREE.Color(0x164a62),
+      emissiveIntensity: 0.24,
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.88,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
     const riverShimmerMat = new THREE.MeshBasicMaterial({
       map: riverShimmerTex,
-      color: 0xe6f6ff,
+      color: 0xeaf8ff,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
@@ -453,7 +670,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(riverMat, riverShimmerMat);
     scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH, 0.22, riverMat));
-    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.9, 0.26, riverShimmerMat));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.86, 0.27, riverShimmerMat));
 
     const roadTex = makeNoiseTexture('#34363a', '#4c4f55', '#232529', 2200);
     roadTex.repeat.set(1, 1);
@@ -467,414 +684,445 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     disposables.push(roadMat);
     scene.add(buildRibbon(ROAD_OFFSET, ROAD_WIDTH, 0.18, roadMat));
 
+    // Open valley & overlook sightline clearings (no floating pins/quads/arrows)
+    const parcelCenters: { x: number; z: number; r: number }[] = [
+      { x: 0, z: -166, r: 9.5 },
+      { x: -12, z: -154, r: 7.5 },
+      { x: 12, z: -154, r: 7.5 },
+      { x: 0, z: -182, r: 8.5 },
+    ];
+
     // ---------------------------------------------------------------
-    // Terrain-conforming parcel quads + pins + soft beams
+    // Cohesive GLB-only environment (CC0 Quaternius models)
+    // Auto-scaled & grounded via Box3; spacing-checked against overlaps.
     // ---------------------------------------------------------------
-    type ParcelFx = {
-      px: number;
-      pz: number;
-      fill: THREE.MeshBasicMaterial;
-      edge: THREE.LineBasicMaterial;
-      pin?: THREE.Group;
-      pinBaseY: number;
-      beam?: THREE.MeshBasicMaterial;
-      pinPhase: number;
-      segment: number;
-    };
-    const parcels: ParcelFx[] = [];
-    const parcelCenters: { x: number; z: number; r: number }[] = [];
+    {
+      type GlbPlacement = { x: number; z: number; targetHeight: number; yaw: number; sink?: number };
+      type SampleOpts = {
+        avoidParcels?: boolean;
+        nearRiver?: boolean;
+        minSpacing?: number;
+        maxHeight?: number;
+        sink?: number;
+      };
+      const envLoader = new GLTFLoader();
+      const placedHouses: { x: number; z: number }[] = [];
+      const placedTrees: { x: number; z: number }[] = [];
 
-    function buildTerrainQuad(w: number, d: number, cx: number, cz: number, yaw: number) {
-      const geo = new THREE.PlaneGeometry(w, d, 4, 4);
-      geo.rotateX(-Math.PI / 2);
-      const cos = Math.cos(yaw);
-      const sin = Math.sin(yaw);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const lx = pos.getX(i);
-        const lz = pos.getZ(i);
-        const wx = cx + lx * cos - lz * sin;
-        const wz = cz + lx * sin + lz * cos;
-        pos.setXYZ(i, wx, terrainHeight(wx, wz) + 0.26, wz);
-      }
-      geo.computeVertexNormals();
-      return geo;
-    }
+      // Bright warm-amber lantern glow (crisp core + soft wide halo) & real ground-spill point lights
+      const lanternCoreTex = makeGlowTexture('rgba(255,250,225,1)', 'rgba(255,205,112,0.82)');
+      const lanternHaloTex = makeGlowTexture('rgba(255,190,92,0.68)', 'rgba(255,120,36,0.16)');
+      type NightLantern = {
+        coreMat: THREE.SpriteMaterial;
+        haloMat: THREE.SpriteMaterial;
+        phase: number;
+        baseScale: number;
+        halo: THREE.Sprite;
+        core: THREE.Sprite;
+      };
+      var nightLanterns: NightLantern[] = [];
+      var villageLights: { light: THREE.PointLight; phase: number; maxInt: number }[] = [];
 
-    for (let i = 0; i < 12; i++) {
-      const t = i / 12;
-      const pt = curve.getPointAt(t);
-      const tangent = curve.getTangentAt(t);
-      const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-      const side = i % 2 === 0 ? 1 : -1;
-      const offset = 12 + cellHash(i, 3) * 6; // Keep clear of river/road
-      const px = pt.x + right.x * offset * side + (cellHash(i, 5) - 0.5) * 2.5;
-      const pz = pt.z + right.z * offset * side + (cellHash(i, 9) - 0.5) * 2.5;
-      const py = terrainHeight(px, pz);
-      if (py > 24.0) continue;
-      if (isNearCorridor(px, pz, riverPts, RIVER_WIDTH * 0.9)) continue;
-
-      const w = 5.5 + cellHash(i, 11) * 4.5;
-      const d = 4.2 + cellHash(i, 13) * 3.5;
-      const yaw = Math.atan2(tangent.x, tangent.z) + (cellHash(i, 17) - 0.5) * 0.4;
-      parcelCenters.push({ x: px, z: pz, r: Math.max(w, d) * 0.8 });
-
-      const fillGeo = buildTerrainQuad(w, d, px, pz, yaw);
-      const edgeGeo = new THREE.EdgesGeometry(fillGeo);
-      disposables.push(fillGeo, edgeGeo);
-
-      const fillMat = new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        transparent: true,
-        opacity: 0.16,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      });
-      const edgeMat = new THREE.LineBasicMaterial({
-        color: 0x7df0c0,
-        transparent: true,
-        opacity: 0.42,
-      });
-      disposables.push(fillMat, edgeMat);
-
-      scene.add(new THREE.Mesh(fillGeo, fillMat));
-      scene.add(new THREE.LineSegments(edgeGeo, edgeMat));
-
-      let pin: THREE.Group | undefined;
-      let beam: THREE.MeshBasicMaterial | undefined;
-      const pinBaseY = py + 1.15;
-
-      if (i % 2 === 0) {
-        pin = new THREE.Group();
-        const headGeo = new THREE.SphereGeometry(0.26, 12, 10);
-        const tipGeo = new THREE.ConeGeometry(0.24, 0.72, 10);
-        const beamGeo = new THREE.CylinderGeometry(0.14, 0.34, 4.5, 10, 1, true);
-        disposables.push(headGeo, tipGeo, beamGeo);
-
-        const pinMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-        beam = new THREE.MeshBasicMaterial({
-          color: 0x6ee7b7,
+      const addNightLantern = (x: number, y: number, z: number, baseScale = 3.8, phase = 0) => {
+        const haloMat = new THREE.SpriteMaterial({
+          map: lanternHaloTex,
           transparent: true,
-          opacity: 0,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
-          side: THREE.DoubleSide,
+          fog: false,
+          opacity: 0,
         });
-        disposables.push(pinMat, beam);
+        const coreMat = new THREE.SpriteMaterial({
+          map: lanternCoreTex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+          opacity: 0,
+        });
+        disposables.push(haloMat, coreMat);
+        const halo = new THREE.Sprite(haloMat);
+        halo.position.set(x, y, z);
+        halo.scale.setScalar(baseScale * 1.9);
+        const core = new THREE.Sprite(coreMat);
+        core.position.set(x, y, z);
+        core.scale.setScalar(baseScale * 0.58);
+        scene.add(halo, core);
+        nightLanterns.push({ coreMat, haloMat, phase, baseScale, halo, core });
+      };
 
-        const head = new THREE.Mesh(headGeo, pinMat);
-        const tip = new THREE.Mesh(tipGeo, pinMat);
-        tip.rotation.x = Math.PI;
-        tip.position.y = -0.44;
-        const beamMesh = new THREE.Mesh(beamGeo, beam);
-        beamMesh.position.y = 2.0;
+      const addVillageLight = (x: number, y: number, z: number, maxInt = 28, distance = 42, phase = 0) => {
+        if (isCoarsePointer) return;
+        const ptLight = new THREE.PointLight(0xffb860, 0, distance, 1.45);
+        ptLight.position.set(x, y, z);
+        scene.add(ptLight);
+        villageLights.push({ light: ptLight, phase, maxInt });
+      };
 
-        pin.add(head, tip, beamMesh);
-        pin.position.set(px, pinBaseY, pz);
-        scene.add(pin);
-      }
-
-      parcels.push({
-        px,
-        pz,
-        fill: fillMat,
-        edge: edgeMat,
-        pin,
-        pinBaseY,
-        beam,
-        pinPhase: i * 1.3,
-        segment: t,
-      });
-    }
-
-    // Closing overlook cluster so the final scroll stop frames verified parcels
-    // across the ridge vista instead of an empty end-of-flight horizon.
-    const closingSpecs: [number, number, number, number, number][] = [
-      [-11, -150, 7.5, 5.2, 0.14],
-      [2, -158, 9.0, 6.0, -0.08],
-      [14, -148, 6.8, 4.8, 0.2],
-    ];
-    closingSpecs.forEach(([px, pz, w, d, yaw], idx) => {
-      const py = terrainHeight(px, pz);
-      parcelCenters.push({ x: px, z: pz, r: Math.max(w, d) * 0.8 });
-
-      const fillGeo = buildTerrainQuad(w, d, px, pz, yaw);
-      const edgeGeo = new THREE.EdgesGeometry(fillGeo);
-      const headGeo = new THREE.SphereGeometry(0.28, 12, 10);
-      const tipGeo = new THREE.ConeGeometry(0.25, 0.76, 10);
-      const beamGeo = new THREE.CylinderGeometry(0.16, 0.4, 5.2, 10, 1, true);
-      disposables.push(fillGeo, edgeGeo, headGeo, tipGeo, beamGeo);
-
-      const fillMat = new THREE.MeshBasicMaterial({
-        color: 0x34d399,
-        transparent: true,
-        opacity: 0.22,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      });
-      const edgeMat = new THREE.LineBasicMaterial({
-        color: 0x7df0c0,
-        transparent: true,
-        opacity: 0.52,
-      });
-      const pinMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-      const beam = new THREE.MeshBasicMaterial({
-        color: 0x6ee7b7,
-        transparent: true,
-        opacity: 0.18,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      disposables.push(fillMat, edgeMat, pinMat, beam);
-
-      scene.add(new THREE.Mesh(fillGeo, fillMat));
-      scene.add(new THREE.LineSegments(edgeGeo, edgeMat));
-
-      const pin = new THREE.Group();
-      const head = new THREE.Mesh(headGeo, pinMat);
-      const tip = new THREE.Mesh(tipGeo, pinMat);
-      tip.rotation.x = Math.PI;
-      tip.position.y = -0.46;
-      const beamMesh = new THREE.Mesh(beamGeo, beam);
-      beamMesh.position.y = 2.3;
-      pin.add(head, tip, beamMesh);
-      const pinBaseY = py + 1.25;
-      pin.position.set(px, pinBaseY, pz);
-      scene.add(pin);
-
-      parcels.push({
-        px,
-        pz,
-        fill: fillMat,
-        edge: edgeMat,
-        pin,
-        pinBaseY,
-        beam,
-        pinPhase: 20 + idx * 1.4,
-        segment: 0.94,
-      });
-    });
-
-    // ---------------------------------------------------------------
-    // Trees — rounded low-poly canopies, shorter trunks, corridor-safe
-    // ---------------------------------------------------------------
-    {
-      const COUNT = isCoarsePointer ? 300 : 400;
-      const trunkGeo = new THREE.CylinderGeometry(0.07, 0.13, 1.15, 6);
-      const canopyGeo = new THREE.IcosahedronGeometry(0.85, 1);
-      disposables.push(trunkGeo, canopyGeo);
-
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5a3d, roughness: 1 });
-      const canopyMat = new THREE.MeshStandardMaterial({ map: canopyTex, roughness: 0.92, flatShading: true });
-      disposables.push(trunkMat, canopyMat);
-
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, COUNT);
-      const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, COUNT);
-      trunks.castShadow = true;
-      trunks.receiveShadow = true;
-      canopies.castShadow = true;
-      canopies.receiveShadow = true;
-
-      const dummy = new THREE.Object3D();
-      const treeColor = new THREE.Color();
-      const teraiGreen = new THREE.Color(0x6eb856);
-      const hillOlive = new THREE.Color(0x4b8c4c);
-      const alpinePine = new THREE.Color(0x36694c);
-      const snowTint = new THREE.Color(0xc5d1c7);
-
-      let placed = 0;
-      let guard = 0;
-      while (placed < COUNT && guard++ < COUNT * 40) {
-        const t = Math.random();
-        const pt = curve.getPointAt(t);
-        const tangent = curve.getTangentAt(t);
-        const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-        const side = Math.random() > 0.5 ? 1 : -1;
-        const spread = 8 + Math.pow(Math.random(), 1.35) * 38;
-        const x = pt.x + right.x * spread * side + (Math.random() - 0.5) * 6;
-        const z = pt.z + right.z * spread * side + (Math.random() - 0.5) * 6;
-        const h = terrainHeight(x, z);
-
-        if (h > 11.8) continue;
-        if (isNearCorridor(x, z, riverPts, RIVER_WIDTH * 0.85)) continue;
-        if (isNearCorridor(x, z, roadPts, ROAD_WIDTH * 1.15)) continue;
-        if (parcelCenters.some((p) => Math.hypot(p.x - x, p.z - z) < p.r)) continue;
-
-        const elevFactor = THREE.MathUtils.clamp(h / 11.8, 0, 1);
-        const s = (0.8 + Math.random() * 1.1) * (1 - elevFactor * 0.22);
-
-        // Sink trunk slightly into terrain so slopes never leave floating bases
-        dummy.position.set(x, h + 0.35 * s, z);
-        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-        dummy.scale.set(s, s, s);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(placed, dummy.matrix);
-
-        dummy.position.set(x, h + 1.35 * s, z);
-        dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
-        dummy.scale.set(s * 1.05, s * (0.82 + Math.random() * 0.2), s * 1.05);
-        dummy.updateMatrix();
-        canopies.setMatrixAt(placed, dummy.matrix);
-
-        if (elevFactor < 0.4) {
-          treeColor.copy(teraiGreen).lerp(hillOlive, elevFactor / 0.4);
-        } else if (elevFactor < 0.8) {
-          treeColor.copy(hillOlive).lerp(alpinePine, (elevFactor - 0.4) / 0.4);
-        } else {
-          treeColor.copy(alpinePine).lerp(snowTint, (elevFactor - 0.8) / 0.2);
-        }
-        treeColor.multiplyScalar(0.9 + cellHash(placed, 91) * 0.2);
-        canopies.setColorAt(placed, treeColor);
-
-        placed++;
-      }
-
-      trunks.count = placed;
-      canopies.count = placed;
-      trunks.instanceMatrix.needsUpdate = true;
-      canopies.instanceMatrix.needsUpdate = true;
-      if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
-      scene.add(trunks, canopies);
-    }
-
-    // ---------------------------------------------------------------
-    // Village houses — strictly outside river, road & parcels
-    // ---------------------------------------------------------------
-    {
-      const HOUSE_COUNT = 60;
-      const baseGeo = new THREE.BoxGeometry(1, 0.95, 0.85);
-      const roofGeo = new THREE.ConeGeometry(0.85, 0.55, 4);
-      disposables.push(baseGeo, roofGeo);
-
-      const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
-      const roofMat = new THREE.MeshStandardMaterial({
-        color: 0x9a5b43,
-        roughness: 0.95,
-        flatShading: true,
-      });
-      disposables.push(baseMat, roofMat);
-
-      const bases = new THREE.InstancedMesh(baseGeo, baseMat, HOUSE_COUNT);
-      const roofs = new THREE.InstancedMesh(roofGeo, roofMat, HOUSE_COUNT);
-      bases.castShadow = true;
-      bases.receiveShadow = true;
-      roofs.castShadow = true;
-
-      const dummy = new THREE.Object3D();
-      const houseColor = new THREE.Color();
-      const palette = [0xe8e0cc, 0xd8c9a8, 0xcbb59a, 0xf0e9d8];
-
-      let placed = 0;
-      let guard = 0;
-      while (placed < HOUSE_COUNT && guard++ < HOUSE_COUNT * 20) {
-        const cluster = placed % 6;
-        const ct = 0.06 + cluster * 0.14 + Math.random() * 0.07;
-        const pt = curve.getPointAt(Math.min(ct, 0.9));
-        const tangent = curve.getTangentAt(Math.min(ct, 0.9));
-        const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-        const side = cluster % 2 === 0 ? 1 : -1;
-        const cxp = pt.x + right.x * (12 + Math.random() * 8) * side;
-        const czp = pt.z + right.z * (12 + Math.random() * 8) * side;
-        const hx = cxp + (Math.random() - 0.5) * 7;
-        const hz = czp + (Math.random() - 0.5) * 7;
-        const hy = terrainHeight(hx, hz);
-
-        if (hy > 10.2) continue;
-        if (isNearCorridor(hx, hz, riverPts, RIVER_WIDTH * 1.15)) continue;
-        if (isNearCorridor(hx, hz, roadPts, ROAD_WIDTH * 1.45)) continue;
-        if (parcelCenters.some((p) => Math.hypot(p.x - hx, p.z - hz) < p.r * 0.9)) continue;
-
-        const s = 0.78 + Math.random() * 0.55;
-        const yaw = Math.random() * Math.PI;
-
-        dummy.position.set(hx, hy + 0.16 * s, hz);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(s, s, s);
-        dummy.updateMatrix();
-        bases.setMatrixAt(placed, dummy.matrix);
-        bases.setColorAt(placed, houseColor.setHex(palette[Math.floor(Math.random() * palette.length)]));
-
-        dummy.position.set(hx, hy + 0.88 * s, hz);
-        dummy.rotation.set(0, yaw + Math.PI / 4, 0);
-        dummy.updateMatrix();
-        roofs.setMatrixAt(placed, dummy.matrix);
-        placed++;
-      }
-
-      bases.count = placed;
-      roofs.count = placed;
-      bases.instanceMatrix.needsUpdate = true;
-      roofs.instanceMatrix.needsUpdate = true;
-      if (bases.instanceColor) bases.instanceColor.needsUpdate = true;
-      scene.add(bases, roofs);
-    }
-
-    // Single bundled GLB horse galloping naturally along the full valley road
-    type Runner = {
-      model: THREE.Object3D;
-      mixer: THREE.AnimationMixer | null;
-      t: number;
-      dir: number;
-      speed: number;
-      minT: number;
-      maxT: number;
-      yaw: number;
-    };
-    const runners: Runner[] = [];
-    {
-      const loader = new GLTFLoader();
-      const spots = [{ t: 0.18, scale: 0.012, speed: 0.036 }];
-      for (const spot of spots) {
-        loader.load(
-          '/models/Horse.glb',
+      const placeGlbGroup = (url: string, positions: GlbPlacement[]) => {
+        envLoader.load(
+          url,
           (gltf) => {
-            const model = gltf.scene;
-            model.scale.setScalar(spot.scale);
-            model.traverse((part) => {
+            const template = gltf.scene;
+            const rawBox = new THREE.Box3().setFromObject(template);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            const rawHeight = Math.max(rawSize.y, 0.001);
+            const rawMinY = rawBox.min.y;
+
+            template.traverse((part) => {
               const mesh = part as THREE.Mesh;
-              mesh.castShadow = true;
+              if (mesh.isMesh) {
+                mesh.castShadow = !isCoarsePointer;
+                mesh.receiveShadow = true;
+                const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
+                if (mat && 'roughness' in mat) {
+                  mat.roughness = Math.min(Math.max(mat.roughness, 0.65), 0.96);
+                }
+              }
             });
-            let mixer: THREE.AnimationMixer | null = null;
-            if (gltf.animations.length > 0) {
-              mixer = new THREE.AnimationMixer(model);
-              const action = mixer.clipAction(gltf.animations[0]);
-              action.timeScale = 1.15;
-              action.play();
+
+            for (const p of positions) {
+              const instance = template.clone(true);
+              const scale = p.targetHeight / rawHeight;
+              instance.scale.setScalar(scale);
+              instance.rotation.y = p.yaw;
+              const y = terrainHeight(p.x, p.z) - rawMinY * scale - (p.sink ?? 0.1);
+              instance.position.set(p.x, y, p.z);
+              scene.add(instance);
             }
-            scene.add(model);
-            runners.push({
-              model,
-              mixer,
-              t: spot.t,
-              dir: 1,
-              speed: spot.speed,
-              minT: 0.06,
-              maxT: 0.88,
-              yaw: 0,
-            });
           },
           undefined,
           () => undefined
         );
-      }
-    }
+      };
 
+      const sampleAlongValley = (
+        count: number,
+        minOffset: number,
+        maxOffset: number,
+        heightMin: number,
+        heightMax: number,
+        seed: number,
+        opts: SampleOpts = {}
+      ): GlbPlacement[] => {
+        const list: GlbPlacement[] = [];
+        let guard = 0;
+        while (list.length < count && guard++ < count * 28) {
+          const i: number = list.length + guard;
+          let x;
+          let z;
+          let yaw;
+          if (opts.nearRiver) {
+            const rp = riverPts[Math.floor(cellHash(i, seed) * riverPts.length)];
+            const angle = cellHash(i, seed + 3) * Math.PI * 2;
+            const dist = RIVER_WIDTH * 0.48 + cellHash(i, seed + 7) * 2.4;
+            x = rp.x + Math.cos(angle) * dist;
+            z = rp.z + Math.sin(angle) * dist;
+            yaw = angle;
+          } else {
+            const t = 0.04 + cellHash(i, seed) * 0.95;
+            const pt = curve.getPointAt(t);
+            const tan = curve.getTangentAt(t);
+            const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+            const side = cellHash(i, seed + 2) > 0.5 ? 1 : -1;
+            const offset = minOffset + cellHash(i, seed + 5) * (maxOffset - minOffset);
+            x = pt.x + right.x * offset * side;
+            z = pt.z + right.z * offset * side;
+            yaw = Math.atan2(tan.x, tan.z) + (cellHash(i, seed + 11) - 0.5) * 0.65;
+          }
+
+          if (!opts.nearRiver) {
+            if (isNearCorridor(x, z, riverPts, RIVER_WIDTH * 1.12)) continue;
+            if (isNearCorridor(x, z, roadPts, ROAD_WIDTH * 1.9)) continue;
+          }
+          if (opts.avoidParcels && parcelCenters.some((pc) => Math.hypot(pc.x - x, pc.z - z) < pc.r * 0.96)) {
+            continue;
+          }
+          if (opts.minSpacing) {
+            const groupPool = opts.maxHeight === 11 ? placedHouses : placedTrees;
+            const minGap = opts.minSpacing;
+            if (groupPool.some((p) => Math.hypot(p.x - x, p.z - z) < minGap)) continue;
+            if (placedHouses.some((h) => Math.hypot(h.x - x, h.z - z) < 5.5)) continue;
+          }
+          const h = terrainHeight(x, z);
+          if (!opts.nearRiver && h > (opts.maxHeight ?? 14)) continue;
+
+          if (opts.minSpacing) {
+            (opts.maxHeight === 11 ? placedHouses : placedTrees).push({ x, z });
+          }
+          list.push({
+            x,
+            z,
+            targetHeight: heightMin + cellHash(i, seed + 17) * (heightMax - heightMin),
+            yaw,
+            sink: opts.sink ?? (opts.nearRiver ? 0.16 : 0.12),
+          });
+        }
+        return list;
+      };
+
+      // -----------------------------------------------------------
+      // Zone 1: Riverbank shoreline rocks, benches facing water & gazebos
+      // -----------------------------------------------------------
+      const riverRocks1 = sampleAlongValley(isCoarsePointer ? 10 : 18, 0, 0, 0.75, 1.65, 251, { nearRiver: true });
+      const riverRocks2 = sampleAlongValley(isCoarsePointer ? 10 : 18, 0, 0, 0.65, 1.45, 263, { nearRiver: true });
+      placeGlbGroup('/models/Rock_1.glb', riverRocks1);
+      placeGlbGroup('/models/Rock_2.glb', riverRocks2);
+
+      const riverBenches: GlbPlacement[] = [];
+      const riverGazebos: GlbPlacement[] = [];
+      const benchTs = isCoarsePointer ? [0.14, 0.36, 0.6, 0.82] : [0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.88];
+      for (const bt of benchTs) {
+        const pt = curve.getPointAt(bt);
+        const tan = curve.getTangentAt(bt);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const bx = pt.x + right.x * (RIVER_OFFSET + RIVER_WIDTH * 0.9 + 2.1);
+        const bz = pt.z + right.z * (RIVER_OFFSET + RIVER_WIDTH * 0.9 + 2.1);
+        // Face toward the river
+        const yaw = Math.atan2(-right.x, -right.z);
+        riverBenches.push({ x: bx, z: bz, targetHeight: 1.0, yaw, sink: 0.06 });
+      }
+      for (const gt of isCoarsePointer ? [0.28, 0.74] : [0.2, 0.48, 0.78]) {
+        const pt = curve.getPointAt(gt);
+        const tan = curve.getTangentAt(gt);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const gx = pt.x + right.x * (RIVER_OFFSET + RIVER_WIDTH * 0.95 + 4.4);
+        const gz = pt.z + right.z * (RIVER_OFFSET + RIVER_WIDTH * 0.95 + 4.4);
+        riverGazebos.push({ x: gx, z: gz, targetHeight: 3.9, yaw: Math.atan2(-right.x, -right.z), sink: 0.18 });
+        addNightLantern(gx, terrainHeight(gx, gz) + 2.6, gz, 4.4, gt * 11);
+      }
+      placeGlbGroup('/models/Bench_1.glb', riverBenches);
+      placeGlbGroup('/models/Gazebo.glb', riverGazebos);
+
+      // -----------------------------------------------------------
+      // Zone 2: Three cohesive Nepali hamlets (houses + fences + carts + hay + crops)
+      // -----------------------------------------------------------
+      const hamlets = [
+        { t: 0.14, side: 1, houseOffset: 24 },   // Lower Terai hamlet (Morning)
+        { t: 0.36, side: -1, houseOffset: 28 },  // Mid-valley river hamlet (Golden Hour)
+        { t: 0.58, side: 1, houseOffset: 26 },   // Terraced hillside hamlet (Sunset)
+        { t: 0.82, side: -1, houseOffset: 27 },  // Upper foothill hamlet (Dusk / Night glow)
+      ];
+      const h1: GlbPlacement[] = [];
+      const h2: GlbPlacement[] = [];
+      const h3: GlbPlacement[] = [];
+      const fences: GlbPlacement[] = [];
+      const hays: GlbPlacement[] = [];
+      const carts: GlbPlacement[] = [];
+      const wheats: GlbPlacement[] = [];
+      const corns: GlbPlacement[] = [];
+
+      hamlets.forEach((hamlet, hIdx) => {
+        const pt = curve.getPointAt(hamlet.t);
+        const tan = curve.getTangentAt(hamlet.t);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const baseYaw = Math.atan2(tan.x, tan.z);
+        const cx = pt.x + right.x * hamlet.houseOffset * hamlet.side;
+        const cz = pt.z + right.z * hamlet.houseOffset * hamlet.side;
+
+        // Arrange 3–4 houses in a calm natural arc around each hamlet center
+        const offsets = [
+          { dx: 0, dz: 0, type: hIdx % 3 },
+          { dx: -11, dz: 8, type: (hIdx + 1) % 3 },
+          { dx: 12, dz: -7, type: (hIdx + 2) % 3 },
+        ];
+        if (!isCoarsePointer) offsets.push({ dx: 6, dz: 13, type: hIdx % 3 });
+
+        for (const o of offsets) {
+          const hx = cx + o.dx;
+          const hz = cz + o.dz;
+          if (isNearCorridor(hx, hz, riverPts, RIVER_WIDTH * 1.15)) continue;
+          if (isNearCorridor(hx, hz, roadPts, ROAD_WIDTH * 1.85)) continue;
+          if (parcelCenters.some((pc) => Math.hypot(pc.x - hx, pc.z - hz) < pc.r * 0.95)) continue;
+
+          placedHouses.push({ x: hx, z: hz });
+          const placement: GlbPlacement = {
+            x: hx,
+            z: hz,
+            targetHeight: 3.4 + (o.type === 1 ? 0.5 : 0),
+            yaw: baseYaw + (o.dx * 0.03),
+            sink: 0.22,
+          };
+          if (o.type === 0) h1.push(placement);
+          else if (o.type === 1) h2.push(placement);
+          else h3.push(placement);
+
+          // Warm homestead lantern glowing at dusk & night
+          addNightLantern(hx, terrainHeight(hx, hz) + 2.15, hz, 3.8, hIdx * 2.1 + o.dx * 0.3);
+
+          // Yard fence, hay bale & parked cart belonging to the homestead
+          fences.push({ x: hx - right.x * 3.8 * hamlet.side, z: hz - right.z * 3.8 * hamlet.side, targetHeight: 1.25, yaw: baseYaw, sink: 0.1 });
+          hays.push({ x: hx + right.x * 3.4 * hamlet.side, z: hz + 2.4, targetHeight: 1.15, yaw: baseYaw + 0.4, sink: 0.08 });
+        }
+
+        // Soft warm ambient spill from this hamlet's lanterns onto nearby roofs, trees & terrain
+        addVillageLight(cx, terrainHeight(cx, cz) + 4.8, cz, 32, 46, hIdx * 1.9);
+
+        // One parked cart near each hamlet's road-facing edge
+        carts.push({ x: cx - right.x * 5.8 * hamlet.side, z: cz + 4.2, targetHeight: 1.7, yaw: baseYaw + 0.35, sink: 0.08 });
+
+        // Neat wheat & corn farm rows right beside each hamlet
+        const farmRows = isCoarsePointer ? 3 : 5;
+        for (let r = 0; r < farmRows; r++) {
+          for (let c = 0; c < 2; c++) {
+            const fx = cx - right.x * (7.5 + c * 3.2) * hamlet.side + (r - (farmRows - 1) / 2) * 3.0;
+            const fz = cz + (r - (farmRows - 1) / 2) * 2.2 - 5.5;
+            if (isNearCorridor(fx, fz, riverPts, RIVER_WIDTH * 1.05)) continue;
+            if (isNearCorridor(fx, fz, roadPts, ROAD_WIDTH * 1.7)) continue;
+            if ((r + hIdx) % 2 === 0) {
+              wheats.push({ x: fx, z: fz, targetHeight: 1.25, yaw: baseYaw, sink: 0.06 });
+            } else {
+              corns.push({ x: fx, z: fz, targetHeight: 1.55, yaw: baseYaw, sink: 0.06 });
+            }
+          }
+        }
+      });
+
+      placeGlbGroup('/models/House_1.glb', h1);
+      placeGlbGroup('/models/House_2.glb', h2);
+      placeGlbGroup('/models/House_3.glb', h3);
+      placeGlbGroup('/models/Fence.glb', fences);
+      placeGlbGroup('/models/Hay.glb', hays);
+      placeGlbGroup('/models/Cart.glb', carts);
+      placeGlbGroup('/models/Wheat_Crop.glb', wheats);
+      placeGlbGroup('/models/Corn_Crop.glb', corns);
+
+      // -----------------------------------------------------------
+      // Zone 3: Elevation-banded outer forest & ridge outcrops
+      // -----------------------------------------------------------
+      const treePerType = isCoarsePointer ? 14 : 30;
+      const bushCount = isCoarsePointer ? 20 : 40;
+
+      placeGlbGroup('/models/CommonTree_1.glb', sampleAlongValley(treePerType, 20, 52, 4.5, 6.6, 223, { avoidParcels: true, minSpacing: 6.0, maxHeight: 11.5 }));
+      placeGlbGroup('/models/BirchTree_1.glb', sampleAlongValley(treePerType, 22, 48, 4.3, 6.2, 229, { avoidParcels: true, minSpacing: 6.0, maxHeight: 12.0 }));
+      placeGlbGroup('/models/PineTree_1.glb', sampleAlongValley(treePerType, 24, 60, 5.4, 8.2, 233, { avoidParcels: true, minSpacing: 6.0, maxHeight: 26.0 }));
+      placeGlbGroup('/models/Bush_1.glb', sampleAlongValley(bushCount, 12, 40, 0.9, 1.5, 241, { maxHeight: 22.0 }));
+      placeGlbGroup('/models/Rock_3.glb', sampleAlongValley(isCoarsePointer ? 8 : 16, 24, 54, 1.0, 2.3, 271, { avoidParcels: true, maxHeight: 26.0 }));
+
+      // -----------------------------------------------------------
+      // Zone 4: Ending Ridge Overlook Sanctuary (camera ends at z ≈ -152 looking toward -170..-225)
+      // Directly placed in world coordinates so the closing night vista is ALWAYS rich & framed.
+      // -----------------------------------------------------------
+      const endHouses1: GlbPlacement[] = [
+        { x: -21, z: -170, targetHeight: 3.7, yaw: 0.48, sink: 0.2 },
+        { x: 24, z: -186, targetHeight: 3.6, yaw: -0.62, sink: 0.2 },
+      ];
+      const endHouses2: GlbPlacement[] = [
+        { x: 21, z: -168, targetHeight: 4.1, yaw: -0.45, sink: 0.22 },
+        { x: -28, z: -192, targetHeight: 4.0, yaw: 0.55, sink: 0.22 },
+      ];
+      const endHouses3: GlbPlacement[] = [
+        { x: -16, z: -198, targetHeight: 3.8, yaw: 0.22, sink: 0.2 },
+        { x: 14, z: -206, targetHeight: 3.7, yaw: -0.3, sink: 0.2 },
+      ];
+      [...endHouses1, ...endHouses2, ...endHouses3].forEach((h, idx) => {
+        addNightLantern(h.x, terrainHeight(h.x, h.z) + 2.25, h.z, 4.4, 30 + idx * 1.7);
+      });
+      placeGlbGroup('/models/House_1.glb', endHouses1);
+      placeGlbGroup('/models/House_2.glb', endHouses2);
+      placeGlbGroup('/models/House_3.glb', endHouses3);
+
+      const endGazebos: GlbPlacement[] = [
+        { x: -11, z: -163, targetHeight: 3.9, yaw: 0.25, sink: 0.18 },
+        { x: 13, z: -172, targetHeight: 3.9, yaw: -0.35, sink: 0.18 },
+      ];
+      endGazebos.forEach((g, idx) => {
+        addNightLantern(g.x, terrainHeight(g.x, g.z) + 2.65, g.z, 4.8, 40 + idx * 2.3);
+      });
+      addVillageLight(-12, terrainHeight(-12, -166) + 5.2, -166, 38, 52, 12.4);
+      addVillageLight(14, terrainHeight(14, -172) + 5.2, -172, 38, 52, 15.1);
+      addVillageLight(0, terrainHeight(0, -198) + 6.0, -198, 42, 60, 18.2);
+      placeGlbGroup('/models/Gazebo.glb', endGazebos);
+
+      placeGlbGroup('/models/Bench_1.glb', [
+        { x: -6.5, z: -160, targetHeight: 1.0, yaw: 0.12, sink: 0.06 },
+        { x: 7.5, z: -164, targetHeight: 1.0, yaw: -0.18, sink: 0.06 },
+        { x: -2.0, z: -176, targetHeight: 1.0, yaw: 0.0, sink: 0.06 },
+      ]);
+      placeGlbGroup('/models/Fence.glb', [
+        { x: -17.5, z: -169, targetHeight: 1.25, yaw: 0.45, sink: 0.1 },
+        { x: 17.5, z: -167, targetHeight: 1.25, yaw: -0.42, sink: 0.1 },
+        { x: -24, z: -190, targetHeight: 1.25, yaw: 0.5, sink: 0.1 },
+        { x: 20, z: -185, targetHeight: 1.25, yaw: -0.58, sink: 0.1 },
+      ]);
+      placeGlbGroup('/models/Hay.glb', [
+        { x: -23, z: -166, targetHeight: 1.2, yaw: 0.2, sink: 0.08 },
+        { x: 23, z: -164, targetHeight: 1.2, yaw: -0.4, sink: 0.08 },
+        { x: -12, z: -196, targetHeight: 1.15, yaw: 0.3, sink: 0.08 },
+      ]);
+      placeGlbGroup('/models/Cart.glb', [
+        { x: -15, z: -174, targetHeight: 1.75, yaw: 0.6, sink: 0.08 },
+        { x: 16, z: -180, targetHeight: 1.75, yaw: -0.5, sink: 0.08 },
+      ]);
+
+      // Dense ridge treeline, bushes & boulders framing both sides and the far horizon
+      const endPines: GlbPlacement[] = [];
+      const endBirches: GlbPlacement[] = [];
+      const endBushes: GlbPlacement[] = [];
+      const endRocks: GlbPlacement[] = [];
+      const endTreeTotal = isCoarsePointer ? 22 : 44;
+      for (let i = 0; i < endTreeTotal; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const farBand = i >= endTreeTotal * 0.62;
+        const tx = farBand
+          ? (cellHash(i, 311) - 0.5) * 96
+          : side * (16 + cellHash(i, 313) * 34);
+        const tz = farBand
+          ? -194 - cellHash(i, 317) * 30
+          : -152 - cellHash(i, 319) * 52;
+        if (parcelCenters.some((pc) => Math.hypot(pc.x - tx, pc.z - tz) < pc.r * 0.95)) continue;
+        const placement: GlbPlacement = {
+          x: tx,
+          z: tz,
+          targetHeight: 5.2 + cellHash(i, 323) * 3.8,
+          yaw: cellHash(i, 329) * Math.PI * 2,
+          sink: 0.14,
+        };
+        if (i % 3 === 0) endBirches.push(placement);
+        else endPines.push(placement);
+      }
+      const endBushTotal = isCoarsePointer ? 14 : 28;
+      for (let i = 0; i < endBushTotal; i++) {
+        const bx = (cellHash(i, 331) - 0.5) * 68;
+        const bz = -152 - cellHash(i, 337) * 62;
+        if (parcelCenters.some((pc) => Math.hypot(pc.x - bx, pc.z - bz) < pc.r * 0.72)) continue;
+        endBushes.push({ x: bx, z: bz, targetHeight: 1.0 + cellHash(i, 347) * 0.7, yaw: cellHash(i, 349) * 6.28, sink: 0.08 });
+      }
+      for (let i = 0; i < (isCoarsePointer ? 10 : 18); i++) {
+        const rx = (cellHash(i, 353) - 0.5) * 76;
+        const rz = -154 - cellHash(i, 359) * 66;
+        if (parcelCenters.some((pc) => Math.hypot(pc.x - rx, pc.z - rz) < pc.r * 0.85)) continue;
+        endRocks.push({ x: rx, z: rz, targetHeight: 1.1 + cellHash(i, 367) * 1.8, yaw: cellHash(i, 373) * 6.28, sink: 0.18 });
+      }
+      placeGlbGroup('/models/PineTree_1.glb', endPines);
+      placeGlbGroup('/models/BirchTree_1.glb', endBirches);
+      placeGlbGroup('/models/Bush_1.glb', endBushes);
+      placeGlbGroup('/models/Rock_3.glb', endRocks);
+
+      // Subtle distant valley lanterns right below the moon for deep night horizon atmosphere
+      const distantGlows: [number, number][] = [
+        [-34, -210],
+        [-10, -218],
+        [4, -220],
+        [26, -214],
+        [38, -206],
+      ];
+      distantGlows.forEach(([dx, dz], idx) => {
+        addNightLantern(dx, terrainHeight(dx, dz) + 2.0, dz, 5.2, 50 + idx * 1.9);
+      });
+    }
     // ---------------------------------------------------------------
     // Clouds
     // ---------------------------------------------------------------
-    const clouds: THREE.Sprite[] = [];
+    const clouds: { sprite: THREE.Sprite; mat: THREE.SpriteMaterial; baseOp: number }[] = [];
     for (let i = 0; i < 12; i++) {
+      const baseOp = 0.72 + cellHash(i, 53) * 0.28;
       const mat = new THREE.SpriteMaterial({
         map: cloudTex,
+        color: 0xfff8ea,
         transparent: true,
-        opacity: 0.45 + cellHash(i, 53) * 0.25,
+        opacity: 0.56 * baseOp,
         depthWrite: false,
       });
       disposables.push(mat);
@@ -888,7 +1136,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       );
       const w = 36 + cellHash(i, 71) * 44;
       sprite.scale.set(w, w * 0.42, 1);
-      clouds.push(sprite);
+      clouds.push({ sprite, mat, baseOp });
       scene.add(sprite);
     }
 
@@ -954,6 +1202,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // Skipped entirely on phones — they were the most fragment-heavy filler
     // and are barely visible on a small screen.
     let motesObj: THREE.Points | undefined;
+    let moteMatRef: THREE.PointsMaterial | undefined;
+    const pollenColor = new THREE.Color(0xffe9bb);
+    const fireflyColor = new THREE.Color(0x9fffa8);
     if (!isCoarsePointer) {
       const positions = new Float32Array(MOTES * 3);
       for (let i = 0; i < MOTES; i++) {
@@ -981,6 +1232,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         sizeAttenuation: true,
       });
       disposables.push(moteGeo, moteMat);
+      moteMatRef = moteMat;
       motesObj = new THREE.Points(moteGeo, moteMat);
       scene.add(motesObj);
     }
@@ -1074,9 +1326,15 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const runnerRight = new THREE.Vector3();
     const worldUp = new THREE.Vector3(0, 1, 0);
 
+    const fogExp = scene.fog as THREE.FogExp2;
+    const tmpColorA = new THREE.Color();
+    const tmpColorB = new THREE.Color();
+    const sunsetHaloColor = new THREE.Color(0xff9c4a);
+    let lastSkyTod = -1;
     let frame = 0;
     let lastTime = performance.now();
     let wasAmbient = ambientRef.current;
+
 
     const animate = (time: number) => {
       frame = requestAnimationFrame(animate);
@@ -1118,37 +1376,113 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       camera.lookAt(lookPos.x, Math.max(lookPos.y - 1.4, terrainHeight(lookPos.x, lookPos.z) + 1.2), lookPos.z);
       camera.rotation.z += -tangent.x * 0.11 * motion;
 
-      for (const parcel of parcels) {
-        const d = p - parcel.segment;
-        const glow = Math.exp(-(d * d) / (2 * 0.055 * 0.055));
-        const camDist = Math.hypot(camera.position.x - parcel.px, camera.position.z - parcel.pz);
-        const nearFade = THREE.MathUtils.smoothstep(camDist, 6, 18);
+      // Continuous scroll-driven time-of-day: Day → Golden Hour → Dusk → Starry Night
+      // Ambient pages drift gently around warm golden hour ↔ early dusk for cohesive readability.
+      const tod = isAmbient
+        ? 0.26 + (Math.sin(t * 0.06) * 0.5 + 0.5) * 0.28
+        : THREE.MathUtils.clamp(currentScroll, 0, 1);
 
-        parcel.fill.opacity = (0.14 + glow * 0.42) * nearFade;
-        parcel.edge.opacity = (0.3 + glow * 0.55) * nearFade;
-        if (parcel.beam) parcel.beam.opacity = glow * 0.24 * nearFade;
-        if (parcel.pin) {
-          parcel.pin.position.y = parcel.pinBaseY + Math.sin(t * 1.8 + parcel.pinPhase) * 0.16 * motion;
-          const s = Math.min(1 + glow * 0.22 + Math.sin(t * 2 + parcel.pinPhase) * 0.03 * motion, 1.25);
-          parcel.pin.scale.setScalar(s);
+      let kA = todPre[0];
+      let kB = todPre[todPre.length - 1];
+      let kU = 0;
+      for (let i = 0; i < todPre.length - 1; i++) {
+        if (tod >= todPre[i].t && tod <= todPre[i + 1].t) {
+          kA = todPre[i];
+          kB = todPre[i + 1];
+          kU = (tod - kA.t) / Math.max(kB.t - kA.t, 0.0001);
+          break;
         }
+      }
+
+      if (Math.abs(tod - lastSkyTod) > 0.004) {
+        lastSkyTod = tod;
+        paintSkyGradient(kA, kB, kU);
+      }
+
+      const nightFactor = THREE.MathUtils.smoothstep(tod, 0.52, 0.94);
+      const sunVis = 1 - THREE.MathUtils.smoothstep(tod, 0.54, 0.82);
+      const moonVis = THREE.MathUtils.smoothstep(tod, 0.56, 0.9);
+      const sunPulse = Math.sin(t * 0.55) * motion;
+
+      // Sky fog & global lights
+      fogExp.color.copy(kA.fogC).lerp(kB.fogC, kU);
+      fogExp.density = THREE.MathUtils.lerp(kA.fogDensity, kB.fogDensity, kU);
+
+      hemi.color.copy(kA.hemiSkyC).lerp(kB.hemiSkyC, kU);
+      hemi.groundColor.copy(kA.hemiGroundC).lerp(kB.hemiGroundC, kU);
+      hemi.intensity = THREE.MathUtils.lerp(kA.hemiInt, kB.hemiInt, kU);
+
+      ambientLight.color.copy(kA.ambC).lerp(kB.ambC, kU);
+      ambientLight.intensity = THREE.MathUtils.lerp(kA.ambInt, kB.ambInt, kU);
+
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(kA.exposure, kB.exposure, kU);
+
+      // Sun arc descending toward the horizon as you scroll
+      const sunY = THREE.MathUtils.lerp(48, -6, THREE.MathUtils.clamp(tod / 0.78, 0, 1));
+      const sunX = THREE.MathUtils.lerp(-28, -8, THREE.MathUtils.clamp(tod / 0.78, 0, 1));
+      sun.color.copy(kA.sunC).lerp(kB.sunC, kU);
+      sun.intensity = Math.max(0, THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, kU) + sunPulse * 0.22 * sunVis);
+      sun.position.set(sunX * 1.3, Math.max(sunY * 0.75, 4), 12);
+
+      sunSprite.position.set(sunX, sunY, -225);
+      sunCore.position.set(sunX, sunY, -225);
+      sunSpriteMat.opacity = (0.8 + sunPulse * 0.14) * sunVis;
+      sunCoreMat.opacity = 0.96 * sunVis;
+      sunSprite.scale.setScalar(142 + sunPulse * 14);
+      sunCore.scale.setScalar(40 + sunPulse * 5);
+      // Warm amber tint on sun halo during sunset
+      tmpColorA.setHex(0xffffff).lerp(sunsetHaloColor, THREE.MathUtils.smoothstep(tod, 0.2, 0.62));
+      sunSpriteMat.color.copy(tmpColorA);
+
+      // Moon arc rising opposite the sun + silver directional rim light
+      const moonArc = THREE.MathUtils.smoothstep(tod, 0.48, 1.0);
+      const moonX = THREE.MathUtils.lerp(42, 26, moonArc);
+      const moonY = THREE.MathUtils.lerp(4, 46, moonArc);
+      moonSprite.position.set(moonX, moonY, -222);
+      moonCore.position.set(moonX, moonY, -222);
+      moonSpriteMat.opacity = (0.72 + Math.sin(t * 0.4) * 0.08 * motion) * moonVis;
+      moonCoreMat.opacity = 0.95 * moonVis;
+
+      bounce.color.copy(kA.moonC).lerp(kB.moonC, kU);
+      bounce.intensity = THREE.MathUtils.lerp(kA.moonInt, kB.moonInt, kU);
+
+      // Twinkling stars appear cleanly at dusk & night
+      starMat.opacity = nightFactor * (0.82 + Math.sin(t * 1.35) * 0.12 * motion);
+
+      // Bright, warm hamlet & gazebo lanterns softly ignite from golden hour → starry night
+      const lanternFactor = THREE.MathUtils.smoothstep(tod, 0.36, 0.78);
+      for (const l of nightLanterns) {
+        const flicker = 0.9 + Math.sin(t * 2.2 + l.phase) * 0.1 * motion;
+        l.haloMat.opacity = lanternFactor * 0.88 * flicker;
+        l.coreMat.opacity = lanternFactor * 0.98 * flicker;
+        l.halo.scale.setScalar(l.baseScale * 1.9 * (0.94 + flicker * 0.14));
+        l.core.scale.setScalar(l.baseScale * 0.58 * (0.96 + flicker * 0.08));
+      }
+      for (const vl of villageLights) {
+        const flicker = 0.92 + Math.sin(t * 1.9 + vl.phase) * 0.08 * motion;
+        vl.light.intensity = lanternFactor * vl.maxInt * flicker;
       }
 
       riverTex.offset.x = (riverTex.offset.x - delta * 0.048 * motion) % 1;
       riverShimmerTex.offset.x = (riverShimmerTex.offset.x - delta * 0.082 * motion) % 1;
       riverShimmerTex.offset.y = Math.sin(t * 0.65) * 0.06 * motion;
-      riverShimmerMat.opacity = 0.16 + Math.sin(t * 1.15) * 0.06 * motion;
+      riverMat.emissive.copy(kA.riverEmissiveC).lerp(kB.riverEmissiveC, kU);
+      riverShimmerMat.color.copy(kA.shimmerC).lerp(kB.shimmerC, kU);
+      riverShimmerMat.opacity = 0.15 + Math.sin(t * 1.15) * 0.055 * motion + nightFactor * 0.05;
 
-      // Visible peaceful sunlit breathing + gentle halo drift
-      const sunPulse = Math.sin(t * 0.55) * motion;
-      sun.intensity = 2.65 + sunPulse * 0.35;
-      sunSpriteMat.opacity = 0.78 + sunPulse * 0.16;
-      sunSprite.scale.setScalar(142 + sunPulse * 14);
-      sunCore.scale.setScalar(40 + sunPulse * 5);
-
+      tmpColorB.copy(kA.cloudC).lerp(kB.cloudC, kU);
+      const baseCloudOp = THREE.MathUtils.lerp(kA.cloudOp, kB.cloudOp, kU);
       for (const cloud of clouds) {
-        cloud.position.x += delta * 0.55 * motion;
-        if (cloud.position.x > 120) cloud.position.x = -120;
+        cloud.mat.color.copy(tmpColorB);
+        cloud.mat.opacity = baseCloudOp * cloud.baseOp;
+        cloud.sprite.position.x += delta * 0.55 * motion;
+        if (cloud.sprite.position.x > 120) cloud.sprite.position.x = -120;
+      }
+
+      if (moteMatRef) {
+        moteMatRef.color.copy(pollenColor).lerp(fireflyColor, nightFactor);
+        moteMatRef.opacity = THREE.MathUtils.lerp(0.42, 0.72, nightFactor);
+        moteMatRef.size = THREE.MathUtils.lerp(0.13, 0.2, nightFactor);
       }
 
       // Real GLB birds: circle their centres, face travel direction,
@@ -1168,29 +1502,6 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           bird.model.rotation.y = Math.atan2(nx - prevX, nz - prevZ);
         }
         bird.mixer?.update(delta * motion);
-      }
-
-      // Single horse gallops smoothly along the full road with natural pace and turns
-      for (const runner of runners) {
-        runner.t += runner.dir * runner.speed * delta * motion;
-        if (runner.t > runner.maxT) {
-          runner.t = runner.maxT;
-          runner.dir = -1;
-        } else if (runner.t < runner.minT) {
-          runner.t = runner.minT;
-          runner.dir = 1;
-        }
-        curve.getPointAt(runner.t, runnerPt);
-        curve.getTangentAt(runner.t, runnerTan);
-        runnerRight.crossVectors(runnerTan, worldUp).normalize();
-        const hx = runnerPt.x + runnerRight.x * ROAD_OFFSET;
-        const hz = runnerPt.z + runnerRight.z * ROAD_OFFSET;
-        runner.model.position.set(hx, terrainHeight(hx, hz) + 0.22, hz);
-        const targetYaw = Math.atan2(runnerTan.x * runner.dir, runnerTan.z * runner.dir);
-        const diff = Math.atan2(Math.sin(targetYaw - runner.yaw), Math.cos(targetYaw - runner.yaw));
-        runner.yaw += diff * Math.min(1, delta * 5.0);
-        runner.model.rotation.y = runner.yaw;
-        runner.mixer?.update(delta * motion * 2.2);
       }
 
       if (motesObj && !isCoarsePointer) {

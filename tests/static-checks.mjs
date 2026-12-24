@@ -106,7 +106,14 @@ check('landing has no hard opacity clamps (no scroll pops)', !landing.includes('
 const landWorld = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
 check('camera progress is anchored to landing sections', landWorld.includes("querySelectorAll<HTMLElement>('[data-world-section]')"));
 check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
-check('horses ride the road offset constant (no asymmetric hard-code)', landWorld.includes('runnerRight.x * ROAD_OFFSET') && landWorld.includes('runnerRight.z * ROAD_OFFSET'));
+check(
+  'LandWorld uses cohesive GLB-only environment (houses, trees, bushes, rocks)',
+  landWorld.includes('/models/House_1.glb') &&
+    landWorld.includes('/models/CommonTree_1.glb') &&
+    landWorld.includes('/models/PineTree_1.glb') &&
+    landWorld.includes('/models/Rock_1.glb') &&
+    landWorld.includes('/models/Bush_1.glb')
+);
 check('portrait FOV widening present', landWorld.includes('computeBaseFov'));
 
 // 10. Session resolution lazily imports Prisma (logged-out requests / 401s

@@ -12,11 +12,13 @@ type PublicStats = {
   totalHectares: number;
 };
 
+const TIME_LABELS = ['DAY', 'MORNING', 'GOLDEN HOUR', 'SUNSET', 'DUSK', 'NIGHT'] as const;
+
 const STEPS = [
   {
     kicker: 'Nepal land marketplace',
     title: 'Land whose papers\nwere checked first.',
-    body: 'Every parcel here passed an admin document check before it could be listed. Fly over the terrain — each glowing plot is a verified listing.',
+    body: 'Every parcel here passed an admin document check before it could be listed. Scroll through the Nepal valley — from morning light to moonlit ridge.',
   },
   {
     kicker: 'Verification',
@@ -24,8 +26,18 @@ const STEPS = [
     body: '',
   },
   {
+    kicker: 'Spatial check',
+    title: 'Boundary meets\nthe record.',
+    body: 'Owners trace their plot on satellite imagery beside declared ward and kitta details — reviewers inspect it directly against the uploaded Naksha map.',
+  },
+  {
     kicker: 'Trust structure',
     title: 'Provable,\nnot promised.',
+    body: '',
+  },
+  {
+    kicker: 'From field to deed',
+    title: 'One record.\nEvery party aligned.',
     body: '',
   },
   {
@@ -33,6 +45,18 @@ const STEPS = [
     title: 'Deal inside\nthe parcel record.',
     body: 'Inquiries open only on live verified parcels — messages and photos stay attached to that parcel’s evidence trail. Final transfer happens at Malpot.',
   },
+] as const;
+
+const SPATIAL_ROWS = [
+  ['Live district match', 'Coordinates checked automatically against the declared district before submission.'],
+  ['Overlap & duplicate guard', 'Blocks overlapping plot polygons and reused Lalpurja file hashes.'],
+  ['Nepal units built in', 'Ropani–Aana–Paisa–Daam and Bigha–Kattha–Dhur alongside hectares.'],
+] as const;
+
+const FLOW_ROWS = [
+  ['01', 'Owner files', 'Uploads Lalpurja, citizenship, Naksha & tax receipt with traced plot boundary.'],
+  ['02', 'Admin verifies', 'Inspects streamed documents side-by-side with satellite polygon; signs or rejects with reason.'],
+  ['03', 'Buyer deals', 'Filters live verified parcels and negotiates inside a locked evidence trail before Malpot.'],
 ] as const;
 
 const DOC_ROWS = [
@@ -84,8 +108,8 @@ export default function HomePage() {
       const max = Math.max(document.documentElement.scrollHeight - vh, 1);
       const progress = Math.min(Math.max(scrollY / max, 0), 1);
 
-      // Align step indicator to actual 4-section centers (0, 0.33, 0.66, 1)
-      const step = Math.min(4, Math.max(1, Math.round(progress * 3) + 1));
+      // Align step indicator to 6-section centers (0, 0.2, 0.4, 0.6, 0.8, 1)
+      const step = Math.min(6, Math.max(1, Math.round(progress * 5) + 1));
       setActiveStep(step);
 
       sectionRefs.current.forEach((sec, idx) => {
@@ -133,12 +157,12 @@ export default function HomePage() {
     <main className="relative min-h-[100svh] bg-transparent text-white font-sans selection:bg-emerald-500/30 overflow-x-clip">
       {/* Persistent 3D world is mounted once in RootLayout (zero flash across routes) */}
 
-      {/* Seamless edge vignette */}
+      {/* Single continuous seamless vignette (zero section seams) */}
       <div
         className="fixed inset-0 z-[1] pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 78% 68% at 50% 50%, rgba(4,10,8,0.08) 0%, rgba(4,10,8,0.38) 68%, rgba(4,10,8,0.78) 100%)',
+            'radial-gradient(ellipse 84% 74% at 50% 48%, rgba(4,10,8,0.12) 0%, rgba(4,10,8,0.38) 65%, rgba(4,10,8,0.74) 100%)',
         }}
         aria-hidden="true"
       />
@@ -147,7 +171,7 @@ export default function HomePage() {
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 bottom-0 h-32 z-[1] bg-gradient-to-t from-black/60 to-transparent pointer-events-none"
+        className="fixed inset-x-0 bottom-0 h-36 z-[1] bg-gradient-to-t from-black/62 to-transparent pointer-events-none"
         aria-hidden="true"
       />
 
@@ -162,7 +186,7 @@ export default function HomePage() {
           <div className="flex items-center gap-5">
             <AmbientAudio />
             <span className="hidden md:inline-block font-mono text-xs text-neutral-200 uppercase tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
-              [ 0{activeStep} / 04 ]
+              [ 0{activeStep} / 06 · {TIME_LABELS[activeStep - 1]} ]
             </span>
             <Link
               href="/login"
@@ -186,7 +210,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[0] = el;
             }}
-            className="w-full max-w-2xl will-change-[transform,opacity]"
+            className="w-full max-w-2xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[0].kicker}</p>
             <h1 className="text-[clamp(1.65rem,7.4vw,2.4rem)] sm:text-5xl md:text-7xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
@@ -236,7 +260,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[1] = el;
             }}
-            className="w-full max-w-xl md:mr-[6vw] will-change-[transform,opacity]"
+            className="w-full max-w-xl md:mr-[6vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[1].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[1].title}</h2>
@@ -258,7 +282,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Step 3 — Trust */}
+        {/* Step 3 — Spatial Check (Golden Hour over mid-valley hamlet) */}
         <section
           data-world-section
           ref={(el) => {
@@ -270,10 +294,42 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[2] = el;
             }}
-            className="w-full max-w-xl md:ml-[4vw] will-change-[transform,opacity]"
+            className="w-full max-w-xl md:ml-[2vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
             <p className={KICKER_CLASS}>{STEPS[2].kicker}</p>
             <h2 className={H2_CLASS}>{STEPS[2].title}</h2>
+            <p className="mt-3 md:mt-5 text-xs sm:text-sm md:text-base text-neutral-100 leading-relaxed [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
+              {STEPS[2].body}
+            </p>
+            <div className="mt-5 md:mt-10 space-y-3.5 md:space-y-6">
+              {SPATIAL_ROWS.map(([title, text]) => (
+                <div key={title} className="space-y-0.5 md:space-y-1 border-l-2 border-amber-300/60 pl-4 md:pl-5">
+                  <div className="font-bold text-sm sm:text-base md:text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
+                  <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+                    {text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Step 4 — Trust (Sunset over terraced hillside) */}
+        <section
+          data-world-section
+          ref={(el) => {
+            sectionRefs.current[3] = el;
+          }}
+          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+        >
+          <div
+            ref={(el) => {
+              contentRefs.current[3] = el;
+            }}
+            className="w-full max-w-xl md:mr-[5vw] will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+          >
+            <p className={KICKER_CLASS}>{STEPS[3].kicker}</p>
+            <h2 className={H2_CLASS}>{STEPS[3].title}</h2>
             <div className="mt-5 md:mt-12 space-y-3.5 md:space-y-8">
               {TRUST_ROWS.map(([title, text]) => (
                 <div key={title} className="space-y-0.5 md:space-y-1.5 border-l-2 border-emerald-400/50 pl-4 md:pl-5">
@@ -290,26 +346,58 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Step 4 — Closing: text floating over the scene (no card/panel) */}
+        {/* Step 5 — Record Flow (Indigo Dusk — rising moon & glowing lanterns) */}
         <section
           data-world-section
           ref={(el) => {
-            sectionRefs.current[3] = el;
+            sectionRefs.current[4] = el;
           }}
           className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
         >
           <div
             ref={(el) => {
-              contentRefs.current[3] = el;
+              contentRefs.current[4] = el;
             }}
-            className="w-full max-w-3xl will-change-[transform,opacity]"
+            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
           >
-            <p className={KICKER_CLASS}>{STEPS[3].kicker}</p>
+            <p className={KICKER_CLASS}>{STEPS[4].kicker}</p>
+            <h2 className={H2_CLASS}>{STEPS[4].title}</h2>
+            <div className="mt-6 md:mt-12 grid grid-cols-1 sm:grid-cols-3 gap-5 md:gap-8">
+              {FLOW_ROWS.map(([num, title, text]) => (
+                <div key={num} className="space-y-1.5 border-t border-white/25 pt-4">
+                  <span className="font-mono text-[10px] md:text-xs text-emerald-300 tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
+                    {num}
+                  </span>
+                  <div className="font-bold text-sm sm:text-base md:text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
+                  <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+                    {text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Step 6 — Closing (Starry Night — moonlit overlook & parcel beacons) */}
+        <section
+          data-world-section
+          ref={(el) => {
+            sectionRefs.current[5] = el;
+          }}
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+        >
+          <div
+            ref={(el) => {
+              contentRefs.current[5] = el;
+            }}
+            className="w-full max-w-3xl will-change-[transform,opacity] [text-shadow:0_2px_22px_rgba(0,0,0,0.92),0_0_42px_rgba(0,0,0,0.52)]"
+          >
+            <p className={KICKER_CLASS}>{STEPS[5].kicker}</p>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 md:gap-8">
               <div className="max-w-xl">
-                <h2 className={H2_CLASS}>{STEPS[3].title}</h2>
+                <h2 className={H2_CLASS}>{STEPS[5].title}</h2>
                 <p className="mt-3 md:mt-5 text-[13px] md:text-base text-neutral-100 leading-relaxed [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
-                  {STEPS[3].body}
+                  {STEPS[5].body}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
