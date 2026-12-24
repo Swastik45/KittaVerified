@@ -25,8 +25,9 @@ function polygonCentroid(polygon: { coordinates: number[][][] }): { lat: number;
  * Binding check: the drawn plot must actually be in the declared district.
  * Reverse-geocodes the polygon centroid (Nominatim) and compares districts.
  * Returns a mismatch message, or null when acceptable/unverifiable.
- * District names are canonicalised across English / Devanagari and common
- * spelling variants (`src/lib/district.ts`); an unknown Devanagari name skips
+ * District names are resolved through the generated OSM district reference
+ * list (`src/data/nepal-districts.json`: English, Nepali and aliases for all
+ * 77 districts) and compared by canonical id. An unknown Devanagari name skips
  * the hard check instead of falsely rejecting a legitimate plot.
  */
 async function districtMismatch(
