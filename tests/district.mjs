@@ -22,7 +22,9 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = { exports: {} };
 new Function('exports', 'module', outputText)(mod.exports, mod);
-const { canonicalDistrict, districtsMatch } = mod.exports;
+// The new dynamic district.ts exports: findNepalDistrict, districtsMatch,
+// canonicalDistrictName, and NEPAL_DISTRICTS (the fallback map).
+const { findNepalDistrict, districtsMatch, canonicalDistrictName } = mod.exports;
 
 const cases = [
   // [detected (Nominatim), declared (form), expected]
@@ -56,7 +58,7 @@ for (const [detected, declared, expected] of cases) {
   if (!ok) failed++;
   console.log(
     `${ok ? 'PASS' : 'FAIL'}  ${JSON.stringify(detected)} vs ${JSON.stringify(declared)} -> ${got} (expected ${expected})` +
-      (ok ? '' : `  [${canonicalDistrict(detected)} | ${canonicalDistrict(declared)}]`)
+      (ok ? '' : `  [${findNepalDistrict(detected)} | ${findNepalDistrict(declared)}]`)
   );
 }
 
