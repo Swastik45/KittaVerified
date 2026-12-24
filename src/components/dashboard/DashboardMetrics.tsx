@@ -9,16 +9,16 @@ export interface MetricItem {
 export default function DashboardMetrics({ items }: { items: MetricItem[] }) {
   return (
     <section
-      className="grid grid-cols-2 lg:grid-cols-4 border-y border-white/[0.12]"
+      className="grid grid-cols-2 lg:grid-cols-4 bg-[#060a08]/82 backdrop-blur-md border border-white/[0.14]"
       aria-label="Registry metrics"
     >
       {items.map((item, idx) => (
         <div
           key={item.label}
-          className={`py-6 px-0 lg:px-6 ${
-            idx === 0 ? 'lg:pl-0' : 'lg:border-l lg:border-white/[0.1]'
-          } ${idx % 2 === 1 ? 'pl-5 border-l border-white/[0.1]' : 'pr-5'} ${
-            idx >= 2 ? 'border-t border-white/[0.1] lg:border-t-0' : ''
+          className={`py-6 px-5 sm:px-6 ${
+            idx === 0 ? '' : 'lg:border-l lg:border-white/[0.12]'
+          } ${idx % 2 === 1 ? 'border-l border-white/[0.12]' : ''} ${
+            idx >= 2 ? 'border-t border-white/[0.12] lg:border-t-0' : ''
           }`}
         >
           <div className="flex items-center gap-2 mb-3">

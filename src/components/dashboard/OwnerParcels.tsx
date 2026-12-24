@@ -53,11 +53,11 @@ export default function OwnerParcels({ listings, ready }: OwnerParcelsProps) {
           </div>
         ) : null
       ) : (
-        <div className="border-t border-white/[0.12]">
+        <div className="space-y-4">
           {listings.map((plot, idx) => (
             <article
               key={plot.id}
-              className="group grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 py-6 border-b border-white/[0.1] hover:bg-white/[0.02] transition-colors"
+              className="group grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 p-6 bg-[#060a08]/84 backdrop-blur-md border border-white/[0.14] hover:border-emerald-400/45 transition-colors shadow-[0_12px_36px_rgba(0,0,0,0.4)]"
             >
               <div className="lg:col-span-5 flex gap-4 min-w-0">
                 <span className="font-mono text-xs text-emerald-300/80 pt-1 shrink-0 tabular-nums">

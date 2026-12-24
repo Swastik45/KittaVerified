@@ -38,11 +38,11 @@ export default function BuyerListings({
           </div>
         ) : null
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 border-t border-l border-white/[0.1]">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {listings.map((plot, idx) => (
             <article
               key={plot.id}
-              className="p-6 border-r border-b border-white/[0.1] bg-[#0a0e0d] hover:bg-white/[0.025] transition-colors flex flex-col justify-between gap-6"
+              className="p-6 bg-[#060a08]/86 backdrop-blur-md border border-white/[0.14] hover:border-emerald-400/50 transition-colors flex flex-col justify-between gap-6 shadow-[0_12px_36px_rgba(0,0,0,0.4)]"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">

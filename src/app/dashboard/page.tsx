@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import DashboardMetrics, { MetricItem } from '@/components/dashboard/DashboardMetrics';
+import Toast from '@/components/ui/Toast';
 import AdminQueue from '@/components/dashboard/AdminQueue';
 import OwnerParcels from '@/components/dashboard/OwnerParcels';
 import BuyerListings from '@/components/dashboard/BuyerListings';
@@ -180,27 +181,10 @@ export default function DashboardPage() {
       <div className="relative z-10 flex flex-col flex-1">
       <AppHeader user={user} subtitle="Overview" />
 
-      <main className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-12">
-        {message && (
-          <div
-            className={`border-l-2 pl-4 py-2 text-xs flex items-center justify-between gap-4 ${
-              message.type === 'success'
-                ? 'border-emerald-400 text-emerald-200 bg-emerald-500/[0.05]'
-                : 'border-red-400 text-red-200 bg-red-500/[0.05]'
-            }`}
-          >
-            <span>{message.text}</span>
-            <button
-              type="button"
-              onClick={() => setMessage(null)}
-              className="font-mono text-[11px] uppercase tracking-widest text-neutral-400 hover:text-white pr-2"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+      <main className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-10">
+        <Toast message={message} onDismiss={() => setMessage(null)} />
 
-        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 bg-[#060a08]/72 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8">
           <div className="space-y-4 max-w-2xl">
             <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
               {kicker}
