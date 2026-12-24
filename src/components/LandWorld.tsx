@@ -154,15 +154,29 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     function makeWaterTexture() {
       const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 32;
+      c.width = 256;
+      c.height = 64;
       const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#3f7d9c';
-      ctx.fillRect(0, 0, 128, 32);
-      for (let i = 0; i < 90; i++) {
-        ctx.globalAlpha = 0.12 + Math.random() * 0.25;
-        ctx.fillStyle = Math.random() > 0.5 ? '#d6eff8' : '#3a6d82';
-        ctx.fillRect(Math.random() * 128, Math.random() * 32, 6 + Math.random() * 18, 1);
+      const bg = ctx.createLinearGradient(0, 0, 0, 64);
+      bg.addColorStop(0.0, '#2f6c88');
+      bg.addColorStop(0.5, '#3e84a3');
+      bg.addColorStop(1.0, '#2b617b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 256, 64);
+      for (let i = 0; i < 160; i++) {
+        const rx = Math.random() * 256;
+        const ry = Math.random() * 64;
+        const rw = 10 + Math.random() * 34;
+        const rh = 1 + Math.random() * 1.8;
+        ctx.globalAlpha = 0.08 + Math.random() * 0.24;
+        ctx.fillStyle = Math.random() > 0.38 ? '#e6f7fc' : '#265870';
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+      // Subtle sunlit sparkle flecks along the current
+      for (let i = 0; i < 45; i++) {
+        ctx.globalAlpha = 0.16 + Math.random() * 0.32;
+        ctx.fillStyle = '#fff3d1';
+        ctx.fillRect(Math.random() * 256, Math.random() * 64, 3 + Math.random() * 9, 1);
       }
       ctx.globalAlpha = 1;
       const tex = new THREE.CanvasTexture(c);
@@ -172,6 +186,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       return tex;
     }
     const riverTex = makeWaterTexture();
+    const riverShimmerTex = riverTex.clone();
+    riverShimmerTex.needsUpdate = true;
+    riverShimmerTex.wrapS = riverShimmerTex.wrapT = THREE.RepeatWrapping;
+    disposables.push(riverShimmerTex);
 
     // ---------------------------------------------------------------
     // Lighting
@@ -400,16 +418,30 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     const riverMat = new THREE.MeshStandardMaterial({
       map: riverTex,
-      roughness: 0.28,
-      metalness: 0.12,
+      roughness: 0.18,
+      metalness: 0.22,
+      emissive: new THREE.Color(0x164156),
+      emissiveIntensity: 0.22,
       transparent: true,
       opacity: 0.94,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    disposables.push(riverMat);
+    const riverShimmerMat = new THREE.MeshBasicMaterial({
+      map: riverShimmerTex,
+      color: 0xe6f6ff,
+      transparent: true,
+      opacity: 0.2,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    disposables.push(riverMat, riverShimmerMat);
     scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH, 0.22, riverMat));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.9, 0.26, riverShimmerMat));
 
     const roadTex = makeNoiseTexture('#34363a', '#4c4f55', '#232529', 2200);
     roadTex.repeat.set(1, 1);
@@ -1089,7 +1121,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         }
       }
 
-      riverTex.offset.x = (riverTex.offset.x - delta * 0.035 * motion) % 1;
+      riverTex.offset.x = (riverTex.offset.x - delta * 0.048 * motion) % 1;
+      riverShimmerTex.offset.x = (riverShimmerTex.offset.x - delta * 0.082 * motion) % 1;
+      riverShimmerTex.offset.y = Math.sin(t * 0.65) * 0.06 * motion;
+      riverShimmerMat.opacity = 0.16 + Math.sin(t * 1.15) * 0.06 * motion;
+
+      // Peaceful sunlit breathing + subtle golden drift
+      sun.intensity = 2.75 + Math.sin(t * 0.35) * 0.22 * motion;
+      sunSpriteMat.opacity = 0.85 + Math.sin(t * 0.45) * 0.12 * motion;
 
       for (const cloud of clouds) {
         cloud.position.x += delta * 0.55 * motion;

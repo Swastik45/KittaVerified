@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, ShieldCheck, FileCheck2, Landmark } from 'lucide-react';
+import AmbientAudio from '@/components/AmbientAudio';
 
 type PublicStats = {
   totalListings: number;
@@ -159,6 +160,7 @@ export default function HomePage() {
             </span>
           </Link>
           <div className="flex items-center gap-5">
+            <AmbientAudio />
             <span className="hidden md:inline-block font-mono text-xs text-neutral-200 uppercase tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
               [ 0{activeStep} / 04 ]
             </span>
