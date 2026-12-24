@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 
+// Run beside the Supabase DB (ap-northeast-2 / Seoul) and read Nominatim per request.
+export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
+
 /**
  * Forward-geocode a place name (e.g. "Lalitpur, Nepal") via Nominatim.
  */

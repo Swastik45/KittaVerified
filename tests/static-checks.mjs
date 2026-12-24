@@ -64,7 +64,30 @@ for (const route of [
   check(`${route} is force-dynamic`, text.includes("dynamic = 'force-dynamic'"));
 }
 
-// 7. Private buckets only — landing-photo + land-verification uploads must not create public buckets
+// 7. Every API route runs beside the Seoul DB (icn1). Unpinned routes execute in
+//    Vercel's default US region and turn tiny fetches into 1s+ round-trips.
+const apiRoot = join(ROOT, 'src', 'app', 'api');
+const unpinned = [];
+const apiRoutes = [];
+(function collect(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) collect(full);
+    else if (entry.name === 'route.ts') apiRoutes.push(full);
+  }
+})(apiRoot);
+for (const file of apiRoutes) {
+  const text = readFileSync(file, 'utf8');
+  if (!text.includes("preferredRegion = 'icn1'")) unpinned.push(file.slice(ROOT.length));
+}
+check(`all ${apiRoutes.length} API routes pin preferredRegion = 'icn1'`, unpinned.length === 0, unpinned.join(', '));
+
+// 8. Landing stats endpoint is CDN-cacheable and never cached as an error
+const statsRoute = readFileSync(join(ROOT, 'src/app/api/stats/route.ts'), 'utf8');
+check('stats route sets s-maxage CDN cache', statsRoute.includes('s-maxage='));
+check('stats route error path is no-store', statsRoute.includes("'Cache-Control': 'no-store'"));
+
+// 9. Private buckets only — landing-photo + land-verification uploads must not create public buckets
 const uploadSources = [
   readFileSync(join(ROOT, 'src/app/api/uploads/land-title/route.ts'), 'utf8'),
   readFileSync(join(ROOT, 'src/app/api/uploads/listing-photo/route.ts'), 'utf8'),

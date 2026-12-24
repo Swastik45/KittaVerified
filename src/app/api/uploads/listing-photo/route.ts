@@ -9,6 +9,8 @@ import {
 } from '@/lib/landVerification';
 
 /** Upload a listing/thread photo to private storage. Returns an attachment key bound to the uploader. */
+export const preferredRegion = 'icn1';
+
 export async function POST(request: Request) {
   try {
     const user = await getUserFromRequest(request);

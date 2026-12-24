@@ -3,6 +3,8 @@ import prisma from '@/lib/dbconnect';
 import { comparePassword, sendAccountVerificationOtp } from '@/lib/auth';
 import { attachSessionCookie } from '@/lib/session';
 
+export const preferredRegion = 'icn1';
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

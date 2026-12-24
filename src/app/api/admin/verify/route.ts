@@ -5,6 +5,9 @@ import { getUserFromRequest } from '@/lib/session';
 import { ListingStatus, VerificationStatus, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
 
+// DB-backed route — run beside the Supabase DB (ap-northeast-2 / Seoul).
+export const preferredRegion = 'icn1';
+
 /**
  * Admin publish/reject for a parcel listing.
  * APPROVE requires the land verification to be fully approved first

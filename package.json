@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node tests/static-checks.mjs",
-    "test:smoke": "node tests/smoke.mjs"
+    "test:smoke": "node tests/smoke.mjs",
+    "test:latency": "node tests/latency.mjs"
   },
   "dependencies": {
     "@prisma/client": "^5.15.0",

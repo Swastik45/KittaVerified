@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 
+// Run beside the Supabase DB (ap-northeast-2 / Seoul) and read Nominatim per request.
+export const preferredRegion = 'icn1';
+export const dynamic = 'force-dynamic';
+
 /**
  * Reverse-geocode lat/lng via Nominatim (server-side to avoid browser CORS).
  * Used to show "you are near X" for live GPS — not the same as a saved plot audit.

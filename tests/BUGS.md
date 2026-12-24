@@ -39,6 +39,8 @@ Status: `FIXED` (in code), `PARTIAL`, `OPEN`.
 | B7 | L | Upload routes call `createBucket` + `getBucket` on every request | `OPEN` — memoise bucket check per instance |
 | B8 | L | Some routes return raw `error.message` to clients (geo routes) | `OPEN` — sanitise to generic messages, log detail server-side |
 | B9 | L | No request timeouts on Supabase Storage operations (hangs possible) | `OPEN` |
+| B10 | **H** | Most API routes (stats, all auth flows, admin, uploads, geo) were not region-pinned → executed in Vercel's default US region while the DB is in Seoul; `/api/stats` also sent no HTTP cache headers, so the landing page's tiny fetch hit a cold far-away function on every visit (~1.3 s for 0.3 KB) | `FIXED` — every API route pins `preferredRegion = 'icn1'` (enforced by static check); `/api/stats` sends `Cache-Control: public, s-maxage=30, stale-while-revalidate=300` (errors `no-store`); geo GET routes are `force-dynamic` |
+| B11 | M | No latency regression harness — slow small fetches (cold start, region miss, missing cache) were only visible in the browser Network tab | `FIXED` — `tests/latency.mjs` (`npm run test:latency`): cold vs warm TTFB, p50/p95/max, payload size, p95 budgets, 6-request burst wall time, `--json` output, jitter / tiny-payload / cold-start flags; nightly + manual workflow `.github/workflows/latency.yml`; probe scripts use `process.exitCode` to avoid the Node-on-Windows libuv exit crash |
 
 ## Resolved during pivot (for record)
 

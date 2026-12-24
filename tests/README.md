@@ -4,30 +4,63 @@
 tests/
   BUGS.md            # living bug audit (frontend + backend, severity-ranked)
   static-checks.mjs  # fast source assertions — runs in CI, no DB needed
-  smoke.mjs          # runtime checks against a running server
-.github/workflows/ci.yml   # pipeline: install → prisma → typecheck → static tests → build
+  smoke.mjs          # runtime checks against a running server (status/content)
+  latency.mjs        # runtime latency probe — cold vs warm, TTFB p50/p95, budgets, burst
+.github/workflows/ci.yml       # install → prisma → typecheck → static checks → build
+.github/workflows/latency.yml  # nightly / manual latency probe against a deployed URL
 ```
 
 ## Run locally
 
 ```bash
-npm test             # static checks (seconds, no server/DB needed)
-npm run test:smoke   # runtime smoke — needs `npm run dev` running (or set SMOKE_BASE_URL)
-npx tsc --noEmit     # typecheck (also part of CI)
+npm test               # static checks (seconds, no server/DB needed)
+npm run test:smoke     # runtime smoke — needs `npm run dev` running (or SMOKE_BASE_URL)
+npm run test:latency   # latency probe — needs `npm run dev` running (or LATENCY_BASE_URL)
+npx tsc --noEmit       # typecheck (also part of CI)
 ```
 
-## CI pipeline
+### Latency probe (`tests/latency.mjs`)
 
-Every push/PR to `main` (and `next`) runs `.github/workflows/ci.yml`:
+Measures, per hot endpoint: **cold** request (first hit, reported not budgeted), then N warm samples with **TTFB**, total time, payload bytes, status — reports p50 / p95 / max and enforces a **p95 budget**. Also runs a **concurrent burst** of 6 tiny requests (what a page load does) with a wall-time budget.
 
+Checks: landing page, `/login`, `/signup`, `/api/stats`, `/api/auth/me` (expects 401), `/api/listings` (expects 401). Flags tiny payloads (<1 KB) with slow p95, high jitter (p95 > 2.5× p50), and cold requests > 1 s (classic sign of cold start or wrong region).
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `LATENCY_BASE_URL` | `http://localhost:3000` | target base URL |
+| `LATENCY_SAMPLES` | `5` | warm samples per endpoint |
+| `LATENCY_BUDGET_API_MS` | `700` | p95 TTFB budget for tiny JSON APIs |
+| `LATENCY_BUDGET_PAGE_MS` | `1500` | p95 TTFB budget for HTML pages |
+| `LATENCY_BUDGET_BURST_MS` | `2000` | wall-time budget for the 6-request burst |
+| `LATENCY_BURST` | `6` | concurrent requests in the burst |
+| `LATENCY_BYPASS_CACHE` | `0` | `1` adds `Cache-Control: no-cache` to force origin (skip CDN) |
+| `LATENCY_STRICT` | `0` | `1` exits non-zero when target is unreachable (CI) |
+| `LATENCY_COLD_FLAG_MS` | `1000` | cold request above this is flagged |
+
+`node tests/latency.mjs --json > latency.json` emits machine-readable output for CI artifacts.
+
+Quick diagnosis cheat-sheet:
+- **Tiny payload (<1 KB) + p95 > 500 ms** → querying a distant DB/region, uncached function, or cold start.
+- **Cold ≫ warm** → normal scale-to-zero; if it stays high, check `preferredRegion` (all routes must be `icn1`, enforced by `static-checks.mjs`).
+- **High jitter (p95 ≫ p50)** → missing cache header, per-request external call (Nominatim), or connection churn.
+
+## CI pipelines
+
+**`.github/workflows/ci.yml`** — every push/PR to `main` (and `next`):
 1. `npm ci`
 2. `npx prisma generate` + `npx prisma validate`
 3. `npx tsc --noEmit`
 4. `node tests/static-checks.mjs`
 5. `npm run build` (dummy env — no DB required at build time; `/api/stats` is `force-dynamic`)
 
+**`.github/workflows/latency.yml`** — nightly at 02:00 UTC and manual `workflow_dispatch`:
+- runs `tests/latency.mjs` (strict, 7 samples) against `vars.LATENCY_BASE_URL` (or the `base_url` input)
+- uploads `latency.json` as a build artifact (14 days)
+- skips cleanly if no URL is configured → set repository variable `LATENCY_BASE_URL` to your production URL to activate
+
 ## Adding checks
 
 - **Invariant/regression checks** → add to `static-checks.mjs` (keep them fast and deterministic).
 - **Endpoint behaviour** → add to `smoke.mjs` (public endpoints only; authenticated flows need a seeded test user — future work).
+- **Endpoint speed** → add the endpoint to `ENDPOINTS` in `latency.mjs` with an `accept` status list and `tier` (`api` or `page`).
 - **Found a bug?** Log it in `BUGS.md` with severity + repro before fixing; flip status to `FIXED` with the commit reference.

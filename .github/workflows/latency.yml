@@ -1,0 +1,62 @@
+name: Latency
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target URL (defaults to repository variable LATENCY_BASE_URL)'
+        required: false
+        default: ''
+      bypass_cache:
+        description: 'Set to 1 to force origin (skip CDN cache)'
+        required: false
+        default: '0'
+  schedule:
+    # Nightly latency probe at 02:00 UTC
+    - cron: '0 2 * * *'
+
+jobs:
+  latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Resolve target
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.base_url }}
+          VAR_URL: ${{ vars.LATENCY_BASE_URL }}
+        run: |
+          URL="${INPUT_URL:-$VAR_URL}"
+          if [ -z "$URL" ]; then
+            echo "::notice::No target URL configured (set repository variable LATENCY_BASE_URL or pass base_url). Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "url=$URL" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Latency probe
+        if: steps.target.outputs.skip == 'false'
+        env:
+          LATENCY_BASE_URL: ${{ steps.target.outputs.url }}
+          LATENCY_STRICT: '1'
+          LATENCY_SAMPLES: '7'
+          LATENCY_BYPASS_CACHE: ${{ inputs.bypass_cache || '0' }}
+        run: |
+          node tests/latency.mjs --json > latency.json || RC=$?
+          cat latency.json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log('target:',d.target,'ok:',d.ok); for(const e of d.endpoints||[]) console.log(' ', e.id.padEnd(10), 'cold', Math.round(e.cold.ttfb||0)+'ms', 'p50', Math.round(e.warm.ttfb.p50)+'ms', 'p95', Math.round(e.warm.ttfb.p95)+'ms', e.pass?'PASS':'FAIL'); if(d.burst) console.log('  burst wall', Math.round(d.burst.wallMs)+'ms', d.burst.pass?'PASS':'FAIL'); for(const f of d.failures||[]) console.log('  FAIL:', f);"
+          exit ${RC:-0}
+
+      - name: Upload latency report
+        if: always() && steps.target.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: latency-report
+          path: latency.json
+          retention-days: 14

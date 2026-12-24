@@ -4,6 +4,8 @@ import { hashPassword, validatePasswordStrength, sendAccountVerificationOtp } fr
 import { isValidEmail } from '@/lib/email';
 import { Role } from '@prisma/client';
 
+export const preferredRegion = 'icn1';
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

@@ -14,6 +14,7 @@ const DOCUMENT_FIELD: Record<LandDocumentType, 'lalpurjaFileKey' | 'citizenshipF
   taxReceipt: 'taxReceiptFileKey',
 };
 
+export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {

@@ -12,6 +12,8 @@ import {
   LAND_VERIFICATION_BUCKET,
 } from '@/lib/landVerification';
 
+export const preferredRegion = 'icn1';
+
 export async function POST(request: Request) {
   const startedAt = performance.now();
   let outcome = 'error';

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { resetPasswordWithOtp } from '@/lib/auth';
 
+export const preferredRegion = 'icn1';
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
