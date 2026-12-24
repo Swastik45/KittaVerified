@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { noStoreJson } from '@/lib/http';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { LAND_VERIFICATION_BUCKET, LandDocumentType } from '@/lib/landVerification';
 
@@ -20,18 +20,18 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
     if (!(params.type in DOCUMENT_FIELD)) {
-      return NextResponse.json({ error: 'Document type not found.' }, { status: 404 });
+      return noStoreJson({ error: 'Document type not found.' }, { status: 404 });
     }
 
     const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
       select: { id: true, ownerId: true },
     });
-    if (!listing) return NextResponse.json({ error: 'Listing not found.' }, { status: 404 });
+    if (!listing) return noStoreJson({ error: 'Listing not found.' }, { status: 404 });
     if (user.role !== Role.ADMIN && listing.ownerId !== user.id) {
-      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
     const verification = await prisma.landVerification.findUnique({
@@ -39,7 +39,7 @@ export async function GET(request: Request, { params }: RouteContext) {
       select: { [DOCUMENT_FIELD[params.type as LandDocumentType]]: true },
     });
     const fileKey = verification?.[DOCUMENT_FIELD[params.type as LandDocumentType]];
-    if (!fileKey) return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
+    if (!fileKey) return noStoreJson({ error: 'Document not found.' }, { status: 404 });
 
     const { data, error } = await getSupabaseAdmin()
       .storage.from(LAND_VERIFICATION_BUCKET)
@@ -48,12 +48,11 @@ export async function GET(request: Request, { params }: RouteContext) {
       throw new Error('Private document link could not be created.');
     }
 
-    return NextResponse.json(
-      { url: data.signedUrl, expiresInSeconds: 60 },
-      { headers: { 'Cache-Control': 'no-store' } }
+    return noStoreJson(
+      { url: data.signedUrl, expiresInSeconds: 60 }
     );
   } catch (error) {
     console.error('Failed to authorize land document read:', error);
-    return NextResponse.json({ error: 'Failed to retrieve document.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to retrieve document.' }, { status: 500 });
   }
 }

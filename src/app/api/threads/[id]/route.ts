@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { noStoreJson } from '@/lib/http';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { LISTING_PHOTOS_BUCKET } from '@/lib/landVerification';
 
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
 
     const thread = await prisma.inquiryThread.findUnique({
       where: { id: params.id },
@@ -30,11 +30,11 @@ export async function GET(request: Request, { params }: RouteContext) {
         },
       },
     });
-    if (!thread) return NextResponse.json({ error: 'Thread not found.' }, { status: 404 });
+    if (!thread) return noStoreJson({ error: 'Thread not found.' }, { status: 404 });
 
     const isParticipant = thread.buyerId === user.id || thread.ownerId === user.id;
     if (!isParticipant && user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
     const supabase = getSupabaseAdmin();
@@ -52,25 +52,25 @@ export async function GET(request: Request, { params }: RouteContext) {
     );
 
     const { messages: _raw, ...rest } = thread;
-    return NextResponse.json({ thread: { ...rest, messages } }, { headers: { 'Cache-Control': 'no-store' } });
+    return noStoreJson({ thread: { ...rest, messages } });
   } catch (error) {
     console.error('Failed to load thread:', error);
-    return NextResponse.json({ error: 'Failed to load inquiry.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to load inquiry.' }, { status: 500 });
   }
 }
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
 
     const thread = await prisma.inquiryThread.findUnique({
       where: { id: params.id },
       select: { id: true, buyerId: true, ownerId: true },
     });
-    if (!thread) return NextResponse.json({ error: 'Thread not found.' }, { status: 404 });
+    if (!thread) return noStoreJson({ error: 'Thread not found.' }, { status: 404 });
     if (thread.buyerId !== user.id && thread.ownerId !== user.id) {
-      return NextResponse.json({ error: 'Only thread participants can send messages.' }, { status: 403 });
+      return noStoreJson({ error: 'Only thread participants can send messages.' }, { status: 403 });
     }
 
     const body = await request.json().catch(() => null);
@@ -78,10 +78,10 @@ export async function POST(request: Request, { params }: RouteContext) {
     const attachmentKey = typeof body?.attachmentKey === 'string' ? body.attachmentKey : null;
 
     if (!text && !attachmentKey) {
-      return NextResponse.json({ error: 'Message needs text or a photo.' }, { status: 400 });
+      return noStoreJson({ error: 'Message needs text or a photo.' }, { status: 400 });
     }
     if (attachmentKey && !new RegExp(`^${user.id}/[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(attachmentKey)) {
-      return NextResponse.json({ error: 'Invalid photo attachment.' }, { status: 400 });
+      return noStoreJson({ error: 'Invalid photo attachment.' }, { status: 400 });
     }
 
     const message = await prisma.$transaction(async (tx) => {
@@ -93,9 +93,9 @@ export async function POST(request: Request, { params }: RouteContext) {
       return created;
     });
 
-    return NextResponse.json({ message }, { headers: { 'Cache-Control': 'no-store' } });
+    return noStoreJson({ message });
   } catch (error) {
     console.error('Failed to send message:', error);
-    return NextResponse.json({ error: 'Failed to send message.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to send message.' }, { status: 500 });
   }
 }

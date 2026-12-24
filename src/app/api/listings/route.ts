@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { metric } from '@vercel/functions';
-import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { noStoreJson } from '@/lib/http';
 import { ListingStatus, VerificationStatus, Prisma, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
 import { validateBoundary, isInsideNepal } from '@/lib/geoArea';
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+      return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -87,10 +87,10 @@ export async function GET(request: Request) {
     const isOwner = user.role === Role.OWNER || user.role === Role.USER;
 
     if (!isAdmin && !isBuyer && !isOwner) {
-      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
     if (!isAdmin && ownerIdParam && ownerIdParam !== user.id) {
-      return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
+      return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
     const whereClause: Prisma.ParcelListingWhereInput = {};
@@ -150,10 +150,10 @@ export async function GET(request: Request) {
           }
         : null,
     }));
-    return NextResponse.json({ listings: safeListings }, { headers: { 'Cache-Control': 'no-store' } });
+    return noStoreJson({ listings: safeListings });
   } catch (error) {
     console.error('Failed to fetch listings:', error);
-    return NextResponse.json({ error: 'Failed to fetch listings.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to fetch listings.' }, { status: 500 });
   }
 }
 
@@ -164,10 +164,10 @@ export async function POST(request: Request) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) {
-      return NextResponse.json({ error: 'Unauthorized. Please sign in or register an account first.' }, { status: 401 });
+      return noStoreJson({ error: 'Unauthorized. Please sign in or register an account first.' }, { status: 401 });
     }
     if (user.role !== Role.OWNER && user.role !== Role.USER) {
-      return NextResponse.json({ error: 'Only landowners can register a listing.' }, { status: 403 });
+      return noStoreJson({ error: 'Only landowners can register a listing.' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -175,16 +175,16 @@ export async function POST(request: Request) {
     const landDetails = parseLandVerificationInput(body.landVerification, user.id);
 
     if (!title || !locationName || latitude === undefined || longitude === undefined || !areaHectares) {
-      return NextResponse.json({ error: 'Missing required listing details (title, location, coordinates, area).' }, { status: 400 });
+      return noStoreJson({ error: 'Missing required listing details (title, location, coordinates, area).' }, { status: 400 });
     }
     if (!landDetails) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'Complete the required land registry, citizenship, and document fields.' },
         { status: 422 }
       );
     }
     if (!boundaryGeoJson) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'Plot boundary required: draw the listing polygon on the map before submitting.' },
         { status: 422 }
       );
@@ -194,17 +194,17 @@ export async function POST(request: Request) {
     const lngNum = Number(longitude);
     const claimedArea = Number(areaHectares);
     if (!Number.isFinite(latNum) || !Number.isFinite(lngNum) || !Number.isFinite(claimedArea) || claimedArea <= 0) {
-      return NextResponse.json({ error: 'Provide valid coordinates and a positive plot area.' }, { status: 400 });
+      return noStoreJson({ error: 'Provide valid coordinates and a positive plot area.' }, { status: 400 });
     }
     const cleanLandParcelId = `${landDetails.district}/${landDetails.municipality}/W${landDetails.wardNo}/${landDetails.kittaNo}`;
 
     if (!isInsideNepal(latNum, lngNum)) {
-      return NextResponse.json({ error: 'GPS point must be inside Nepal. This platform is Nepal-first.' }, { status: 422 });
+      return noStoreJson({ error: 'GPS point must be inside Nepal. This platform is Nepal-first.' }, { status: 422 });
     }
 
     const boundary = validateBoundary(boundaryGeoJson, claimedArea);
     if (!boundary.ok || !boundary.polygon || boundary.measuredAreaHectares == null) {
-      return NextResponse.json({ error: boundary.error || 'Invalid plot boundary.' }, { status: 422 });
+      return noStoreJson({ error: boundary.error || 'Invalid plot boundary.' }, { status: 422 });
     }
 
     // The drawn plot must actually be in the declared district.
@@ -213,7 +213,7 @@ export async function POST(request: Request) {
       landDetails.district
     );
     if (mismatch) {
-      return NextResponse.json({ error: mismatch }, { status: 422 });
+      return noStoreJson({ error: mismatch }, { status: 422 });
     }
 
     const existingClaim = await prisma.parcelListing.findFirst({ where: { landParcelId: cleanLandParcelId } });
@@ -227,7 +227,7 @@ export async function POST(request: Request) {
       select: { id: true },
     });
     if (existingClaim || existingParcel) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'This registered land parcel has already been submitted and cannot be claimed twice.' },
         { status: 409 }
       );
@@ -237,7 +237,7 @@ export async function POST(request: Request) {
     try {
       lalpurjaSha256 = await validateLandDocumentKeys(user.id, landDetails.keys);
     } catch (error) {
-      return NextResponse.json(
+      return noStoreJson(
         { error: error instanceof Error ? error.message : 'Uploaded verification documents could not be validated.' },
         { status: 422 }
       );
@@ -246,7 +246,7 @@ export async function POST(request: Request) {
     const measuredArea = boundary.measuredAreaHectares;
     const priceNum = price != null && price !== '' ? Number(price) : null;
     if (priceNum != null && (!Number.isFinite(priceNum) || priceNum < 0)) {
-      return NextResponse.json({ error: 'Price must be a non-negative number.' }, { status: 400 });
+      return noStoreJson({ error: 'Price must be a non-negative number.' }, { status: 400 });
     }
 
     const listing = await prisma.$transaction(async (tx) => {
@@ -306,22 +306,21 @@ export async function POST(request: Request) {
     });
 
     outcome = 'success';
-    return NextResponse.json(
+    return noStoreJson(
       {
         message: `Listing plot registered. Boundary ${measuredArea} ha measured. Land documents are pending admin review.`,
         listing: refreshed,
-      },
-      { headers: { 'Cache-Control': 'no-store' } }
+      }
     );
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return NextResponse.json(
+      return noStoreJson(
         { error: 'This registered land parcel has already been submitted and cannot be claimed twice.' },
         { status: 409 }
       );
     }
     console.error('Failed to register listing plot:', error);
-    return NextResponse.json({ error: 'Failed to register listing plot.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to register listing plot.' }, { status: 500 });
   } finally {
     metric('land_verification.submissions', 1, { outcome });
     metric('land_verification.submission_duration_ms', performance.now() - startedAt);

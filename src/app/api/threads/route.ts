@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { noStoreJson } from '@/lib/http';
 
 export const preferredRegion = 'icn1';
 // Reads session cookies — must never be statically prerendered at build.
@@ -11,9 +11,9 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+    if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
     if (user.role === Role.ADMIN) {
-      return NextResponse.json({ error: 'Admins moderate threads via report tickets.' }, { status: 403 });
+      return noStoreJson({ error: 'Admins moderate threads via report tickets.' }, { status: 403 });
     }
 
     const threads = await prisma.inquiryThread.findMany({
@@ -32,9 +32,9 @@ export async function GET(request: Request) {
       orderBy: { updatedAt: 'desc' },
     });
 
-    return NextResponse.json({ threads }, { headers: { 'Cache-Control': 'no-store' } });
+    return noStoreJson({ threads });
   } catch (error) {
     console.error('Failed to list threads:', error);
-    return NextResponse.json({ error: 'Failed to load inquiries.' }, { status: 500 });
+    return noStoreJson({ error: 'Failed to load inquiries.' }, { status: 500 });
   }
 }

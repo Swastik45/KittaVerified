@@ -120,6 +120,26 @@ const latencyProbe = readFileSync(join(ROOT, 'tests/latency.mjs'), 'utf8');
 check('latency probe retries transient spikes', latencyProbe.includes('spikeThreshold') && latencyProbe.includes('retryMs'));
 check('latency probe reports Vercel region', latencyProbe.includes('x-vercel-id') && latencyProbe.includes('EXPECT_REGION'));
 
+// 12. Session-dependent GET routes return every path (incl. 401/403/404/500)
+//     via noStoreJson -> Cache-Control: private, no-store. Next's default
+//     "public, max-age=0, must-revalidate" must never leak onto them.
+const httpLib = readFileSync(join(ROOT, 'src/lib/http.ts'), 'utf8');
+check('http helper sends private, no-store', httpLib.includes("'Cache-Control': 'private, no-store'"));
+const sessionGetRoutes = [];
+const bareJsonRoutes = [];
+for (const file of apiRoutes) {
+  const text = readFileSync(file, 'utf8');
+  if (!/export async function GET/.test(text) || !text.includes('getUserFromRequest')) continue;
+  const rel = file.slice(ROOT.length);
+  sessionGetRoutes.push(rel);
+  if (text.includes('NextResponse.json(')) bareJsonRoutes.push(rel);
+}
+check(
+  `all ${sessionGetRoutes.length} session GET routes use noStoreJson (no bare NextResponse.json)`,
+  sessionGetRoutes.length >= 6 && bareJsonRoutes.length === 0,
+  bareJsonRoutes.join(', ')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
