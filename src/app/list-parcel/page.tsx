@@ -6,6 +6,7 @@ import { ArrowUpRight, MapPin } from 'lucide-react';
 import AppHeader from '@/components/layout/AppHeader';
 import PlotBoundaryDrawer, { BoundaryChange } from '@/components/map/PlotBoundaryDrawer';
 import { isOwnerRole, useSession } from '@/hooks/useSession';
+import { formatBigha, formatRopani, polygonPerimeterMeters } from '@/lib/landUnits';
 import type { LandDocumentKey } from '@/types/parcel';
 
 type LandDocumentUpload = { fileKey: string | null; fileName: string; uploading: boolean };
@@ -26,9 +27,9 @@ const DOCUMENT_FIELDS: readonly [LandDocumentKey, string][] = [
 ];
 
 const inputClass =
-  'w-full bg-transparent border-b border-white/[0.18] py-2.5 text-sm text-white placeholder-neutral-600 focus:border-emerald-400 focus:outline-none transition-colors';
+  'w-full bg-white/[0.03] border-b border-white/[0.22] px-2 py-2.5 text-sm text-white placeholder:text-neutral-500/80 placeholder:italic focus:border-emerald-400 focus:bg-white/[0.06] focus:outline-none transition-colors';
 
-const labelClass = 'block font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-400 mb-1';
+const labelClass = 'block font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-300 mb-1.5';
 
 export default function ListParcelPage() {
   const router = useRouter();
@@ -244,6 +245,8 @@ export default function ListParcelPage() {
   };
 
   const uploadedCount = Object.values(documents).filter((d) => d.fileKey).length;
+  const activeAreaHa = measuredAreaHa ?? (Number(areaHectares) > 0 ? Number(areaHectares) : null);
+  const perimeterM = polygonPerimeterMeters(boundaryGeoJson);
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
@@ -251,16 +254,23 @@ export default function ListParcelPage() {
       <AppHeader user={user} backHref="/dashboard" backLabel="Overview" subtitle="New filing" />
 
       <main className="max-w-5xl w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-12">
-        <section className="space-y-3">
+        <section className="space-y-3 bg-[#060a08]/72 backdrop-blur-md border border-white/[0.08] p-6 sm:p-8">
           <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
             [ NEW PARCEL FILING ]
           </p>
           <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.05] tracking-tight">
             Start with your lalpurja.
           </h1>
-          <p className="text-sm text-neutral-400 max-w-xl leading-relaxed">
+          <p className="text-sm text-neutral-300 max-w-xl leading-relaxed">
             Upload the four registry documents first, then trace the boundary inside your declared district.
           </p>
+          <div className="pt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-400">
+            <span className="text-emerald-300">Uploaded</span>
+            <span>→</span>
+            <span>Under review</span>
+            <span>→</span>
+            <span>Verified / Rejected with reason</span>
+          </div>
         </section>
 
         {message && (
@@ -284,7 +294,7 @@ export default function ListParcelPage() {
 
         <form onSubmit={handleSubmitPlot} className="space-y-14">
           {/* Step 01 */}
-          <section className="border-t border-white/[0.14] pt-8 space-y-8">
+          <section className="bg-[#060a08]/82 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8 space-y-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">01</span>
@@ -292,7 +302,7 @@ export default function ListParcelPage() {
                   Parcel record &amp; documents
                 </h2>
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-500">
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-300">
                 {uploadedCount} / 4 files uploaded
               </span>
             </div>
@@ -305,7 +315,7 @@ export default function ListParcelPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Lower terrace, riverside field"
+                  placeholder="e.g. Lower terrace, riverside field"
                   className={inputClass}
                 />
               </div>
@@ -317,7 +327,7 @@ export default function ListParcelPage() {
                   maxLength={100}
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="Rupandehi"
+                  placeholder="e.g. Rupandehi"
                   className={inputClass}
                 />
               </div>
@@ -328,7 +338,7 @@ export default function ListParcelPage() {
                   maxLength={100}
                   value={municipality}
                   onChange={(e) => setMunicipality(e.target.value)}
-                  placeholder="Siyari"
+                  placeholder="e.g. Siyari"
                   className={inputClass}
                 />
               </div>
@@ -341,7 +351,7 @@ export default function ListParcelPage() {
                   maxLength={3}
                   value={wardNo}
                   onChange={(e) => setWardNo(e.target.value)}
-                  placeholder="6"
+                  placeholder="e.g. 6"
                   className={`${inputClass} font-mono`}
                 />
               </div>
@@ -352,7 +362,7 @@ export default function ListParcelPage() {
                   maxLength={64}
                   value={kittaNo}
                   onChange={(e) => setKittaNo(e.target.value)}
-                  placeholder="142"
+                  placeholder="e.g. 142 (or 142/ka)"
                   className={`${inputClass} font-mono`}
                 />
               </div>
@@ -427,9 +437,12 @@ export default function ListParcelPage() {
               </div>
 
               <div className="sm:col-span-2 pt-4">
-                <div className={`${labelClass} mb-3`}>
+                <div className={`${labelClass} mb-2`}>
                   Required documents · private vault · max 8 MB each
                 </div>
+                <p className="text-[11px] text-neutral-400 leading-relaxed mb-3">
+                  Stored privately in an encrypted bucket — only you and assigned admins can open them via 60-second signed links. You may add a subtle <strong className="text-neutral-200">&ldquo;For KittaVerified verification only&rdquo;</strong> watermark and redact unrelated family IDs before uploading.
+                </p>
                 <div className="border-t border-white/[0.1]">
                   {DOCUMENT_FIELDS.map(([docType, label], idx) => (
                     <div
@@ -497,12 +510,19 @@ export default function ListParcelPage() {
           </section>
 
           {/* Step 02 */}
-          <section className="border-t border-white/[0.14] pt-8 space-y-6">
-            <div>
-              <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">02</span>
-              <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
-                Trace parcel boundary
-              </h2>
+          <section className="bg-[#060a08]/82 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div>
+                <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">02</span>
+                <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
+                  Trace parcel boundary
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-300">
+                {district.trim()
+                  ? `Declared district: ${district.trim()}`
+                  : 'Enter district in Step 01 first'}
+              </span>
             </div>
 
             <div className="border border-white/[0.12] bg-[#0a0e0d] p-2">
@@ -514,26 +534,36 @@ export default function ListParcelPage() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-6 font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
-              <span>
-                Lat <strong className="text-white">{latitude || '—'}</strong>
-              </span>
-              <span>
-                Lng <strong className="text-white">{longitude || '—'}</strong>
-              </span>
-              <span>
-                Area{' '}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/[0.1] pt-4 font-mono text-[11px]">
+              <div>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Centroid</span>
+                <strong className="text-white">
+                  {latitude && longitude ? `${Number(latitude).toFixed(4)}°, ${Number(longitude).toFixed(4)}°` : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Area / Perimeter</span>
                 <strong className="text-emerald-300">
-                  {measuredAreaHa != null ? `${measuredAreaHa} ha` : 'draw first'}
+                  {activeAreaHa != null ? `${activeAreaHa} ha` : 'draw first'}
+                  {perimeterM != null ? ` · ${perimeterM.toLocaleString()} m` : ''}
                 </strong>
-              </span>
-              <span>
-                Boundary{' '}
-                <strong className={boundaryGeoJson ? 'text-emerald-300' : 'text-amber-300'}>
-                  {boundaryGeoJson ? 'ready' : 'required'}
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Hill (approx.)</span>
+                <strong className="text-neutral-200">
+                  {activeAreaHa != null ? formatRopani(activeAreaHa) : '—'}
                 </strong>
-              </span>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Terai (approx.)</span>
+                <strong className="text-neutral-200">
+                  {activeAreaHa != null ? formatBigha(activeAreaHa) : '—'}
+                </strong>
+              </div>
             </div>
+            <p className="text-[11px] text-neutral-400">
+              Boundary check runs on submit against your declared district. Converted Ropani/Bigha units are estimates — legal area is per your Malpot/Napi record.
+            </p>
           </section>
 
           <div className="border-t border-white/[0.14] pt-8 flex flex-wrap items-center gap-6">

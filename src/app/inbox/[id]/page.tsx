@@ -100,6 +100,8 @@ export default function ThreadPage() {
 
   const otherParty =
     thread && user ? (thread.buyerId === user.id ? thread.owner.name : thread.buyer.name) : '';
+  const otherPartyRole =
+    thread && user ? (thread.buyerId === user.id ? 'Owner' : 'Buyer') : '';
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
@@ -120,8 +122,17 @@ export default function ThreadPage() {
             <h1 className="text-2xl font-extrabold tracking-tight text-white">
               {thread?.listing.title || 'Parcel inquiry'}
             </h1>
-            <p className="text-xs text-neutral-400">
-              {otherParty ? `with ${otherParty}` : ''}{' '}
+            <p className="text-xs text-neutral-300">
+              {otherParty ? (
+                <>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300 mr-1.5">
+                    [{otherPartyRole}]
+                  </span>
+                  {otherParty}
+                </>
+              ) : (
+                ''
+              )}{' '}
               {thread?.listing.price != null
                 ? `· Rs ${thread.listing.price.toLocaleString()} NPR`
                 : thread
@@ -143,20 +154,25 @@ export default function ThreadPage() {
         <div className="space-y-4 flex-1">
           {thread?.messages.map((message) => {
             const mine = message.senderId === user?.id;
+            const senderRole = thread.buyerId === message.senderId ? 'Buyer' : 'Owner';
             return (
               <div
                 key={message.id}
-                className={`border-l-2 pl-4 py-2 ${
+                className={`border-l-2 pl-4 py-2.5 backdrop-blur-sm ${
                   mine
-                    ? 'border-emerald-400 bg-emerald-500/[0.04]'
-                    : 'border-white/[0.2] bg-white/[0.015]'
+                    ? 'border-emerald-400 bg-[#060a08]/72'
+                    : 'border-white/[0.25] bg-[#060a08]/64'
                 }`}
               >
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400 mb-1.5">
-                  <span className={mine ? 'text-emerald-300' : 'text-neutral-200'}>
-                    {message.sender.name}
-                  </span>{' '}
-                  · {new Date(message.createdAt).toLocaleString()}
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className={mine ? 'text-emerald-300' : 'text-neutral-200'}>
+                      {message.sender.name}
+                    </span>{' '}
+                    <span className="text-neutral-500">[{senderRole}]</span> ·{' '}
+                    {new Date(message.createdAt).toLocaleString()}
+                  </span>
+                  <span className="text-[9px] text-emerald-300/75">Recorded</span>
                 </div>
                 {message.body && (
                   <p className="text-sm text-neutral-100 leading-relaxed whitespace-pre-wrap">

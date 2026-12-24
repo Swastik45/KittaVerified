@@ -262,9 +262,9 @@ export default function PlotBoundaryDrawer({
     const radius = Math.max(accuracy || 30, 5);
     L.circle([lat, lng], {
       radius,
-      color: '#3b69fc',
+      color: '#34d399',
       weight: 2,
-      fillColor: '#3b69fc',
+      fillColor: '#34d399',
       fillOpacity: 0.15,
     }).addTo(gpsLayer);
 
@@ -272,7 +272,7 @@ export default function PlotBoundaryDrawer({
       radius: 8,
       color: '#ffffff',
       weight: 2,
-      fillColor: '#3b69fc',
+      fillColor: '#34d399',
       fillOpacity: 1,
     })
       .bindTooltip('Your GPS position — draw the plot around this pin', { permanent: false })
@@ -462,7 +462,7 @@ export default function PlotBoundaryDrawer({
     new (L as any).Draw.Polygon(map, {
       allowIntersection: false,
       showArea: true,
-      shapeOptions: { color: '#3b69fc', weight: 3, fillOpacity: 0.25 },
+      shapeOptions: { color: '#34d399', weight: 3, fillOpacity: 0.25 },
     }).enable();
   };
 
@@ -500,7 +500,7 @@ export default function PlotBoundaryDrawer({
           disabled={searching || !ready}
           className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-300 dark:border-gray-700 text-sm font-bold disabled:opacity-50"
         >
-          <Search className="w-4 h-4 text-[#3b69fc]" />
+          <Search className="w-4 h-4 text-[#34d399]" />
           {searching ? 'Searching…' : 'Search'}
         </button>
       </div>
@@ -515,8 +515,8 @@ export default function PlotBoundaryDrawer({
               disabled={!ready}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 ${
                 mapTileType === 'SATELLITE'
-                  ? 'bg-[#3b69fc] text-white'
-                  : 'text-black dark:text-white hover:text-[#3b69fc]'
+                  ? 'bg-emerald-400 text-black'
+                  : 'text-black dark:text-white hover:text-[#34d399]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -528,8 +528,8 @@ export default function PlotBoundaryDrawer({
               disabled={!ready}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 ${
                 mapTileType === 'STREET'
-                  ? 'bg-[#3b69fc] text-white'
-                  : 'text-black dark:text-white hover:text-[#3b69fc]'
+                  ? 'bg-emerald-400 text-black'
+                  : 'text-black dark:text-white hover:text-[#34d399]'
               }`}
             >
               Street
@@ -540,9 +540,9 @@ export default function PlotBoundaryDrawer({
             type="button"
             onClick={useMyLocation}
             disabled={gpsLocking}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-300 dark:border-gray-700 text-sm font-bold text-black dark:text-white hover:border-[#3b69fc] transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0a0e0d] border border-white/[0.15] text-sm font-semibold text-white hover:border-emerald-400 transition-colors disabled:opacity-50"
           >
-            <Crosshair className="w-4 h-4 text-[#3b69fc]" />
+            <Crosshair className="w-4 h-4 text-[#34d399]" />
             {gpsLocking ? 'Locking GPS…' : 'Use my GPS'}
           </button>
           {gpsLocking && (
@@ -558,16 +558,16 @@ export default function PlotBoundaryDrawer({
             type="button"
             onClick={zoomCloser}
             disabled={!ready}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-300 dark:border-gray-700 text-sm font-bold text-black dark:text-white hover:border-[#3b69fc] transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0a0e0d] border border-white/[0.15] text-sm font-semibold text-white hover:border-emerald-400 transition-colors disabled:opacity-50"
           >
-            <ZoomIn className="w-4 h-4 text-[#3b69fc]" />
+            <ZoomIn className="w-4 h-4 text-[#34d399]" />
             Zoom in
           </button>
           <button
             type="button"
             onClick={startDrawPolygon}
             disabled={!ready}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-[#3b69fc] text-white hover:brightness-110 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-[#34d399] text-white hover:brightness-110 transition-colors disabled:opacity-50"
           >
             <Pentagon className="w-4 h-4" />
             {drawing ? 'Tap field corners…' : 'Draw plot boundary'}
@@ -593,7 +593,7 @@ export default function PlotBoundaryDrawer({
 
       {mapError && <p className="text-sm font-semibold text-red-600">{mapError}</p>}
       {gpsStatus && (
-        <p className="text-sm font-semibold text-[#3b69fc] leading-relaxed whitespace-pre-wrap">{gpsStatus}</p>
+        <p className="text-sm font-semibold text-[#34d399] leading-relaxed whitespace-pre-wrap">{gpsStatus}</p>
       )}
 
       <div className="relative">

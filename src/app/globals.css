@@ -184,6 +184,15 @@ svg {
   box-shadow: 0 2px 0 #34d399;
 }
 
+.auth-form-stage input:-webkit-autofill,
+.auth-form-stage input:-webkit-autofill:hover,
+.auth-form-stage input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px rgba(8, 16, 12, 0.92) inset;
+  -webkit-text-fill-color: #ffffff;
+  caret-color: #ffffff;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
 .auth-form-stage .gradient-btn,
 .auth-modal-stage .gradient-btn {
   border-radius: 0;

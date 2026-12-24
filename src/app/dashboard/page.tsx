@@ -150,12 +150,15 @@ export default function DashboardPage() {
             value: userListings.filter((p) => p.listingStatus === 'LIVE').length,
           },
           {
-            label: 'In review',
-            value: userListings.filter((p) => p.status === 'PENDING').length,
+            label: 'Pending / other',
+            value: userListings.filter((p) => p.listingStatus !== 'LIVE').length,
           },
           {
-            label: 'Area listed',
-            value: userListings.reduce((s, p) => s + (p.areaHectares || 0), 0).toFixed(1),
+            label: 'Live area',
+            value: userListings
+              .filter((p) => p.listingStatus === 'LIVE')
+              .reduce((s, p) => s + (p.measuredAreaHectares ?? p.areaHectares ?? 0), 0)
+              .toFixed(1),
             unit: 'ha',
           },
         ];

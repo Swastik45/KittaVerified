@@ -167,20 +167,20 @@ export default function LoginPage() {
   return (
     <div className="auth-world-root min-h-screen text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
 
-      {/* Top Header Navigation bar for returning Home */}
-      <header className="max-w-7xl w-full mx-auto flex items-center justify-between z-20 pb-4">
+      {/* Top Header Navigation aligned with landing page */}
+      <header className="w-full flex items-center justify-between px-1 sm:px-8 py-2 z-20 pb-4">
         <Link
           href="/"
           className="auth-back-link"
         >
-          <ArrowLeft className="w-4 h-4 text-emerald-400" />
-          <span>Back to Main Home</span>
+          <ArrowLeft className="w-4 h-4 text-emerald-300" />
+          <span>Back to home</span>
         </Link>
 
-        <Link href="/" className="flex items-center gap-2">
-          <div className="auth-brand-mark" />
-          <span className="auth-brand-name">
-            Kitta<span>Verified</span>
+        <Link href="/" className="flex items-center gap-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(52,211,153,1)]" />
+          <span className="text-sm font-semibold tracking-wider uppercase text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+            KittaVerified
           </span>
         </Link>
       </header>
@@ -189,8 +189,8 @@ export default function LoginPage() {
       <div className="auth-form-stage max-w-md w-full mx-auto p-8 z-10 relative">
         {/* Header */}
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-extrabold text-white mt-1">Sign In to Account</h2>
-          <p className="text-xs text-carbon-300 mt-1">Nepal MRV portal · GPS plots · Sentinel-2 NDVI</p>
+          <h2 className="text-2xl font-extrabold text-white mt-1">Sign in</h2>
+          <p className="text-xs text-neutral-300 mt-1">Verified land parcel listings for Nepal</p>
         </div>
 
         {/* Global Notifications */}
