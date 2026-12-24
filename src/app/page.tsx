@@ -17,31 +17,23 @@ const STEPS = [
     kicker: 'Nepal land marketplace',
     title: 'Land whose papers\nwere checked first.',
     body: 'Every parcel here passed an admin document check before it could be listed. Fly over the terrain — each glowing plot is a verified listing.',
-    cta: { label: 'Browse verified parcels', href: '/signup' },
-    secondary: { label: 'List your land', href: '/signup' },
   },
   {
     kicker: 'Verification',
     title: 'Four documents.\nOne accountable checklist.',
     body: '',
-    cta: null,
-    secondary: null,
   },
   {
     kicker: 'Trust structure',
     title: 'Provable,\nnot promised.',
     body: '',
-    cta: null,
-    secondary: null,
   },
   {
     kicker: 'Negotiate',
     title: 'Deal inside\nthe parcel record.',
     body: 'Inquiries open only on live verified parcels — messages and photos stay attached to that parcel’s evidence trail. Final transfer happens at Malpot.',
-    cta: { label: 'Get started', href: '/signup' },
-    secondary: null,
   },
-];
+] as const;
 
 const DOC_ROWS = [
   ['01', 'Lalpurja', 'Title chain vs district · municipality · ward · kitta · sheet'],
@@ -61,6 +53,12 @@ const FINAL_PILLARS = [
   { icon: ShieldCheck, label: 'Signed checklist', detail: 'Admin name & timestamp recorded' },
   { icon: Landmark, label: 'Malpot handoff', detail: 'Clearance before legal transfer' },
 ] as const;
+
+const KICKER_CLASS =
+  'font-mono text-[10px] md:text-xs tracking-[0.28em] uppercase text-emerald-300 mb-3 md:mb-6 [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]';
+
+const H2_CLASS =
+  'text-[clamp(1.45rem,6vw,2rem)] sm:text-3xl md:text-5xl font-extrabold leading-[1.08] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]';
 
 export default function HomePage() {
   const [stats, setStats] = useState<PublicStats | null>(null);
@@ -82,11 +80,13 @@ export default function HomePage() {
 
     const update = () => {
       const vh = window.innerHeight || 1;
-      const max = Math.max(document.documentElement.scrollHeight - vh, 1);
       const scrollY = window.scrollY;
+      const max = Math.max(document.documentElement.scrollHeight - vh, 1);
       const progress = Math.min(Math.max(scrollY / max, 0), 1);
 
-      setActiveStep(progress < 0.25 ? 1 : progress < 0.5 ? 2 : progress < 0.75 ? 3 : 4);
+      // Align step indicator to actual 4-section centers (0, 0.33, 0.66, 1)
+      const step = Math.min(4, Math.max(1, Math.round(progress * 3) + 1));
+      setActiveStep(step);
 
       sectionRefs.current.forEach((sec, idx) => {
         const el = contentRefs.current[idx];
@@ -95,12 +95,14 @@ export default function HomePage() {
         const center = rect.top + rect.height * 0.5;
         const dist = Math.abs(center - vh * 0.5) / vh;
 
-        const isLast = idx === sectionRefs.current.length - 1;
-        const nearBottom = isLast && progress > 0.78;
-        const opacity = nearBottom
-          ? Math.min(1, 0.45 + (progress - 0.78) * 3.2)
-          : Math.max(0, Math.min(1, 1 - Math.pow(dist * 1.35, 1.8)));
-        const translateY = nearBottom ? 0 : (center - vh * 0.5) * 0.06;
+        // Smooth bell curve only — no hard clamps (those caused visible
+        // opacity pops while the first/last section crossed the threshold).
+        // First and last sections are naturally fully opaque when centered.
+        const opacity = Math.max(0, Math.min(1, 1 - Math.pow(dist * 1.25, 1.8)));
+
+        // Gentle vertical parallax clamped so it never drifts into the header
+        const rawY = (center - vh * 0.5) * 0.04;
+        const translateY = Math.max(-24, Math.min(24, rawY));
 
         el.style.opacity = opacity.toFixed(3);
         el.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0)`;
@@ -115,41 +117,45 @@ export default function HomePage() {
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    // Recompute when fonts/stats change section heights without a resize event
+    const observer = new ResizeObserver(onScroll);
+    observer.observe(document.body);
 
     return () => {
       cancelAnimationFrame(raf);
+      observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
   }, []);
 
   return (
-    <main className="relative min-h-[100dvh] bg-[#0b100e] text-white font-sans selection:bg-emerald-500/30 overflow-x-hidden">
+    <main className="relative min-h-[100svh] bg-[#0b100e] text-white font-sans selection:bg-emerald-500/30 overflow-x-clip">
       {/* Fixed 3D flight canvas */}
       <div className="fixed inset-0 z-0">
         <LandWorld />
       </div>
 
-      {/* Single seamless edge vignette */}
+      {/* Seamless edge vignette */}
       <div
         className="fixed inset-0 z-[1] pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 78% 68% at 50% 50%, rgba(4,10,8,0.06) 0%, rgba(4,10,8,0.34) 68%, rgba(4,10,8,0.74) 100%)',
+            'radial-gradient(ellipse 78% 68% at 50% 50%, rgba(4,10,8,0.08) 0%, rgba(4,10,8,0.38) 68%, rgba(4,10,8,0.78) 100%)',
         }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 top-0 h-28 z-[1] bg-gradient-to-b from-black/50 to-transparent pointer-events-none"
+        className="fixed inset-x-0 top-0 h-24 z-[1] bg-gradient-to-b from-black/55 to-transparent pointer-events-none"
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 bottom-0 h-36 z-[1] bg-gradient-to-t from-black/65 to-transparent pointer-events-none"
+        className="fixed inset-x-0 bottom-0 h-32 z-[1] bg-gradient-to-t from-black/60 to-transparent pointer-events-none"
         aria-hidden="true"
       />
 
       <div className="relative z-10">
-        <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-6 md:px-12 py-6">
+        <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-14 py-4 md:py-6">
           <Link href="/" className="flex items-center gap-3">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(52,211,153,1)]" />
             <span className="text-sm font-semibold tracking-wider uppercase [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
@@ -170,47 +176,47 @@ export default function HomePage() {
           </div>
         </header>
 
-        {/* Step 1 — hero */}
+        {/* Step 1 — Hero: bottom-anchored on phones so the landscape owns the top of the screen */}
         <section
+          data-world-section
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="relative min-h-[100dvh] flex items-end px-6 md:px-12 pb-24 md:pb-28"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
         >
           <div
             ref={(el) => {
               contentRefs.current[0] = el;
             }}
-            className="max-w-2xl will-change-transform transition-opacity duration-150"
+            className="w-full max-w-2xl will-change-[transform,opacity]"
           >
-            <p className="font-mono text-[11px] md:text-xs tracking-[0.3em] uppercase text-emerald-300 mb-5 [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
-              {STEPS[0].kicker}
-            </p>
-            <h1 className="text-5xl md:text-7xl font-extrabold leading-[1.02] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
+            <p className={KICKER_CLASS}>{STEPS[0].kicker}</p>
+            <h1 className="text-[clamp(1.65rem,7.4vw,2.4rem)] sm:text-5xl md:text-7xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
               {STEPS[0].title}
             </h1>
-            <p className="mt-6 text-base md:text-lg text-neutral-100 leading-relaxed max-w-xl [text-shadow:0_2px_20px_rgba(0,0,0,0.95)]">
+            <p className="mt-4 md:mt-7 max-w-md md:max-w-xl text-sm md:text-lg text-neutral-100 leading-relaxed [text-shadow:0_2px_20px_rgba(0,0,0,0.95)]">
               {STEPS[0].body}
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-3">
+            <div className="mt-5 md:mt-9 flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-6 py-3.5 text-sm hover:bg-emerald-300 transition-colors shadow-[0_10px_36px_rgba(16,185,129,0.4)]"
+                className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-5 md:px-6 py-3 md:py-3.5 text-sm hover:bg-emerald-300 transition-colors shadow-[0_10px_36px_rgba(16,185,129,0.4)]"
               >
                 Browse verified parcels <ArrowRight size={16} />
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex items-center gap-2 px-2 py-3.5 text-sm font-bold text-white hover:text-emerald-300 transition-colors [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]"
+                className="inline-flex items-center gap-1.5 px-1 py-3 text-sm font-bold text-white hover:text-emerald-300 transition-colors [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]"
               >
                 List your land <ArrowUpRight size={16} />
               </Link>
             </div>
-            {stats && (
-              <p className="mt-10 font-mono text-[11px] md:text-xs tracking-widest uppercase text-neutral-200 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
-                {stats.liveListings} live parcels&nbsp;&nbsp;·&nbsp;&nbsp;{stats.verifiedDocuments} documents verified&nbsp;&nbsp;·&nbsp;&nbsp;{stats.totalHectares} ha listed
-              </p>
-            )}
+            {/* Reserved min-h prevents layout shift when stats load */}
+            <p className="mt-5 md:mt-11 min-h-[1.1rem] font-mono text-[10px] md:text-xs leading-relaxed tracking-[0.16em] md:tracking-widest uppercase text-neutral-200 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
+              {stats
+                ? `${stats.liveListings} live parcels · ${stats.verifiedDocuments} docs verified · ${stats.totalHectares} ha listed`
+                : '\u00A0'}
+            </p>
           </div>
           <div className="ml-auto hidden md:flex flex-col items-center gap-2 text-neutral-300" aria-hidden="true">
             <span className="font-mono text-[10px] tracking-[0.3em] uppercase [writing-mode:vertical-rl] [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
@@ -220,34 +226,33 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Step 2 — verification */}
+        {/* Step 2 — Verification */}
         <section
+          data-world-section
           ref={(el) => {
             sectionRefs.current[1] = el;
           }}
-          className="relative min-h-[100dvh] flex items-center justify-end px-6 md:px-12"
+          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
         >
           <div
             ref={(el) => {
               contentRefs.current[1] = el;
             }}
-            className="max-w-xl w-full md:mr-[8vw] will-change-transform transition-opacity duration-150"
+            className="w-full max-w-xl md:mr-[6vw] will-change-[transform,opacity]"
           >
-            <p className="font-mono text-[11px] md:text-xs tracking-[0.3em] uppercase text-emerald-300 mb-5 [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
-              {STEPS[1].kicker}
-            </p>
-            <h2 className="text-4xl md:text-6xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
-              {STEPS[1].title}
-            </h2>
-            <div className="mt-10 space-y-0">
+            <p className={KICKER_CLASS}>{STEPS[1].kicker}</p>
+            <h2 className={H2_CLASS}>{STEPS[1].title}</h2>
+            <div className="mt-5 md:mt-12">
               {DOC_ROWS.map(([num, title, text]) => (
-                <div key={num} className="flex gap-5 py-4 border-t border-white/25 last:border-b">
-                  <span className="font-mono text-xs text-emerald-300 pt-1 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
+                <div key={num} className="flex gap-4 md:gap-6 py-3 md:py-5 border-t border-white/25 last:border-b">
+                  <span className="font-mono text-[10px] md:text-xs text-emerald-300 pt-0.5 md:pt-1 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
                     {num}
                   </span>
-                  <div>
-                    <div className="font-bold text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
-                    <div className="text-sm text-neutral-200 [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">{text}</div>
+                  <div className="space-y-0.5 md:space-y-1">
+                    <div className="font-bold text-sm sm:text-base md:text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
+                    <div className="text-xs sm:text-sm text-neutral-200 leading-relaxed [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+                      {text}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -255,95 +260,89 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Step 3 — trust */}
+        {/* Step 3 — Trust */}
         <section
+          data-world-section
           ref={(el) => {
             sectionRefs.current[2] = el;
           }}
-          className="relative min-h-[100dvh] flex items-center px-6 md:px-12"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
         >
           <div
             ref={(el) => {
               contentRefs.current[2] = el;
             }}
-            className="max-w-xl md:ml-[6vw] will-change-transform transition-opacity duration-150"
+            className="w-full max-w-xl md:ml-[4vw] will-change-[transform,opacity]"
           >
-            <p className="font-mono text-[11px] md:text-xs tracking-[0.3em] uppercase text-emerald-300 mb-5 [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
-              {STEPS[2].kicker}
-            </p>
-            <h2 className="text-4xl md:text-6xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line [text-shadow:0_4px_34px_rgba(0,0,0,0.9)]">
-              {STEPS[2].title}
-            </h2>
-            <div className="mt-10 space-y-6">
+            <p className={KICKER_CLASS}>{STEPS[2].kicker}</p>
+            <h2 className={H2_CLASS}>{STEPS[2].title}</h2>
+            <div className="mt-5 md:mt-12 space-y-3.5 md:space-y-8">
               {TRUST_ROWS.map(([title, text]) => (
-                <div key={title}>
-                  <div className="font-bold text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
-                  <p className="text-sm md:text-base text-neutral-200 leading-relaxed [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+                <div key={title} className="space-y-0.5 md:space-y-1.5 border-l-2 border-emerald-400/50 pl-4 md:pl-5">
+                  <div className="font-bold text-sm sm:text-base md:text-lg [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">{title}</div>
+                  <p className="text-xs sm:text-sm md:text-base text-neutral-200 leading-relaxed [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
                     {text}
                   </p>
                 </div>
               ))}
             </div>
-            <p className="mt-10 text-xs text-neutral-300 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
+            <p className="mt-5 md:mt-12 text-[11px] md:text-xs text-neutral-300 leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
               Boundaries are labelled “owner-declared”, documents “admin-checked”. Verification is not a legal title guarantee — transfer happens at Malpot.
             </p>
           </div>
         </section>
 
-        {/* Step 4 — grounded closing dock over the flight */}
+        {/* Step 4 — Closing: text floating over the scene (no card/panel) */}
         <section
+          data-world-section
           ref={(el) => {
             sectionRefs.current[3] = el;
           }}
-          className="relative min-h-[100dvh] flex items-end justify-center px-6 md:px-12 pb-16 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
         >
           <div
             ref={(el) => {
               contentRefs.current[3] = el;
             }}
-            className="w-full max-w-3xl rounded-2xl border border-white/15 bg-[#07110d]/78 backdrop-blur-md px-6 py-8 md:px-10 md:py-10 shadow-[0_24px_80px_rgba(0,0,0,0.65)] will-change-transform transition-opacity duration-150"
+            className="w-full max-w-3xl will-change-[transform,opacity]"
           >
-            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+            <p className={KICKER_CLASS}>{STEPS[3].kicker}</p>
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 md:gap-8">
               <div className="max-w-xl">
-                <p className="font-mono text-[11px] md:text-xs tracking-[0.3em] uppercase text-emerald-300 mb-3">
-                  {STEPS[3].kicker}
-                </p>
-                <h2 className="text-3xl md:text-5xl font-extrabold leading-[1.05] tracking-tight whitespace-pre-line">
-                  {STEPS[3].title}
-                </h2>
-                <p className="mt-4 text-sm md:text-base text-neutral-200 leading-relaxed">
+                <h2 className={H2_CLASS}>{STEPS[3].title}</h2>
+                <p className="mt-3 md:mt-5 text-[13px] md:text-base text-neutral-100 leading-relaxed [text-shadow:0_2px_18px_rgba(0,0,0,0.95)]">
                   {STEPS[3].body}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-6 py-3.5 text-sm hover:bg-emerald-300 transition-colors shadow-[0_10px_36px_rgba(16,185,129,0.35)]"
+                  className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-5 md:px-6 py-3 md:py-3.5 text-sm hover:bg-emerald-300 transition-colors shadow-[0_10px_36px_rgba(16,185,129,0.35)]"
                 >
                   Get started <ArrowRight size={16} />
                 </Link>
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-1.5 border border-white/20 px-4 py-3.5 text-sm font-semibold text-neutral-100 hover:border-emerald-300/60 hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2 py-3 text-sm font-semibold text-white hover:text-emerald-300 transition-colors [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]"
                 >
                   Sign In <ArrowUpRight size={15} />
                 </Link>
               </div>
             </div>
 
-            <div className="mt-7 pt-6 border-t border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="mt-5 md:mt-10 pt-5 md:pt-7 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-3.5 md:gap-6">
               {FINAL_PILLARS.map(({ icon: Icon, label, detail }) => (
                 <div key={label} className="flex items-start gap-3">
-                  <Icon size={18} className="text-emerald-300 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="text-sm font-semibold text-white">{label}</div>
-                    <div className="text-xs text-neutral-300">{detail}</div>
+                  <Icon size={17} className="text-emerald-300 shrink-0 mt-0.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]" />
+                  <div className="space-y-0.5">
+                    <div className="text-xs sm:text-sm font-semibold text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">{label}</div>
+                    <div className="text-[11px] sm:text-xs text-neutral-200 leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">{detail}</div>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[10px] font-mono tracking-widest uppercase text-neutral-400">
+            <div className="mt-4 md:mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 md:gap-2 text-[10px] font-mono tracking-widest uppercase text-neutral-300 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
               <span>KittaVerified — verified parcel listings for Nepal</span>
               <span>Final deed transfer at Malpot</span>
             </div>

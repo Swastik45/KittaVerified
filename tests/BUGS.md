@@ -17,6 +17,14 @@ Status: `FIXED` (in code), `PARTIAL`, `OPEN`.
 | F8 | L | Thread photo `<img>` without `loading="lazy"`/alt optimisation | `OPEN` |
 | F9 | L | Inbox thread view has no polling — new messages invisible until reload | `OPEN` — add interval refetch (10–15 s) or focus refresh |
 | F10 | L | Landing canvas keeps animating at page bottom (last section) — minor battery cost | `PARTIAL` — tab-hidden pause exists; off-screen pause N/A for fixed canvas |
+| F11 | **H** | Mobile hero content taller than the viewport (`items-center` + oversized type) overflowed under the header and grew the first section taller than one screen → "first screen needs extra scroll before it moves on", text swallowed the scene | `FIXED` — viewport-scaled clamp typography, bottom-anchored compact hero, tighter rhythm; all four sections sized to fit one screen |
+| F12 | **H** | `100dvh` sections reflow when the mobile URL bar collapses mid-scroll (first scroll expands the hero → phantom scroll + layout jank) | `FIXED` — all landing sections use stable `100svh` |
+| F13 | M | Scroll fade logic had hard `opacity = 1` clamps for first/last sections → visible opacity pop at threshold crossing | `FIXED` — removed clamps; bell curve is naturally 1 when centered |
+| F14 | **H** | Horses used hard-coded asymmetric offsets (`right.x*11`, `right.z*8.5`) against a road at offset 11 → drifted off the road; scale ~2× too large for the scene | `FIXED` — both axes use `ROAD_OFFSET`, scale cut ~45%, hooves lifted to road surface |
+| F15 | **H** | Camera FOV fixed at 55° on portrait (aspect 0.46) → horizontal FOV ~27°, near objects loomed huge; FOV breathing also recomputed the projection matrix every frame | `FIXED` — portrait FOV widened to 70°, recomputed only on resize, breathing removed |
+| F16 | M | Scroll mapping used stale `body.scrollHeight` sampled once at mount, while page used `documentElement`; damping was frame-rate dependent (slow on 30 fps mobile) | `FIXED` — anchors at each `data-world-section` center, ResizeObserver refresh, `THREE.MathUtils.damp` (λ 5.5) |
+| F17 | M | Closing step rendered as a dark glass card panel, contradicting the "no cards / text floats over the scene" landing rule | `FIXED` — text-only closing block with text-shadows, matching steps 1–3 |
+| F18 | M | Mobile GPU cost left on the table: max anisotropy on ground texture, desktop terrain tessellation/400 trees/340 dust motes, per-frame Vector3 allocations | `FIXED` — anisotropy 2 on touch, 84×104 terrain + 300 trees on touch, motes skipped entirely on touch, reusable vectors, rAF-throttled resize, `forceContextLoss` on unmount |
 
 ## Backend
 

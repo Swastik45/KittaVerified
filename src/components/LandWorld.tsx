@@ -26,14 +26,21 @@ export default function LandWorld() {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x738e6c, 0.0044);
 
-    const baseFov = 55;
+    // Portrait phones have a narrow horizontal FOV at 55° vertical, which makes
+    // near objects (horses, trees, riverbank) loom huge over the text. Widen the
+    // vertical FOV on portrait aspect ratios so the landscape keeps breathing room.
+    const computeBaseFov = () => {
+      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      return aspect < 0.8 ? 70 : 55;
+    };
+    let baseFov = computeBaseFov();
     const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.15, 480);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isCoarsePointer,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.25 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.15 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -96,7 +103,7 @@ export default function LandWorld() {
     grassPhoto.colorSpace = THREE.SRGBColorSpace;
     grassPhoto.wrapS = grassPhoto.wrapT = THREE.RepeatWrapping;
     grassPhoto.repeat.set(42, 42);
-    grassPhoto.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    grassPhoto.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 2 : 8);
     disposables.push(grassPhoto);
     const canopyTex = grassPhoto.clone();
     canopyTex.repeat.set(3, 3);
@@ -148,7 +155,7 @@ export default function LandWorld() {
       c.width = 128;
       c.height = 32;
       const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#5a94ab';
+      ctx.fillStyle = '#3f7d9c';
       ctx.fillRect(0, 0, 128, 32);
       for (let i = 0; i < 90; i++) {
         ctx.globalAlpha = 0.12 + Math.random() * 0.25;
@@ -234,7 +241,14 @@ export default function LandWorld() {
       return s - Math.floor(s);
     }
 
-    const groundGeo = new THREE.PlaneGeometry(320, 420, 112, 140);
+    // Lower tessellation on phones — cuts terrain vertex/fragment cost while
+    // keeping the terraced silhouette (terrain is flat-shaded anyway).
+    const groundGeo = new THREE.PlaneGeometry(
+      320,
+      420,
+      isCoarsePointer ? 84 : 112,
+      isCoarsePointer ? 104 : 140
+    );
     const groundPos = groundGeo.attributes.position;
     const colors = new Float32Array(groundPos.count * 3);
     const tmpColor = new THREE.Color();
@@ -308,9 +322,9 @@ export default function LandWorld() {
     const upVec = new THREE.Vector3(0, 1, 0);
 
     // Sample river & road centerlines for collision/exclusion checks
-    const RIVER_OFFSET = -7.5;
-    const RIVER_WIDTH = 4.2;
-    const ROAD_OFFSET = 8.5;
+    const RIVER_OFFSET = -8.5;
+    const RIVER_WIDTH = 3.2;
+    const ROAD_OFFSET = 11;
     const ROAD_WIDTH = 1.7;
 
     const riverPts: { x: number; z: number }[] = [];
@@ -534,7 +548,7 @@ export default function LandWorld() {
     // Trees — rounded low-poly canopies, shorter trunks, corridor-safe
     // ---------------------------------------------------------------
     {
-      const COUNT = 400;
+      const COUNT = isCoarsePointer ? 300 : 400;
       const trunkGeo = new THREE.CylinderGeometry(0.07, 0.13, 1.15, 6);
       const canopyGeo = new THREE.IcosahedronGeometry(0.85, 1);
       disposables.push(trunkGeo, canopyGeo);
@@ -565,7 +579,7 @@ export default function LandWorld() {
         const tangent = curve.getTangentAt(t);
         const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
         const side = Math.random() > 0.5 ? 1 : -1;
-        const spread = 5 + Math.pow(Math.random(), 1.35) * 34;
+        const spread = 8 + Math.pow(Math.random(), 1.35) * 38;
         const x = pt.x + right.x * spread * side + (Math.random() - 0.5) * 6;
         const z = pt.z + right.z * spread * side + (Math.random() - 0.5) * 6;
         const h = terrainHeight(x, z);
@@ -699,8 +713,8 @@ export default function LandWorld() {
     {
       const loader = new GLTFLoader();
       const spots = [
-        { t: 0.2, scale: 0.021, speed: 0.011 },
-        { t: 0.55, scale: 0.017, speed: 0.009 },
+        { t: 0.2, scale: 0.0095, speed: 0.011 },
+        { t: 0.55, scale: 0.0078, speed: 0.009 },
       ];
       for (const spot of spots) {
         loader.load(
@@ -818,8 +832,10 @@ export default function LandWorld() {
     const MOTES = 340;
     const moteBase = new Float32Array(MOTES * 3);
     const motePhase = new Float32Array(MOTES);
+    // Skipped entirely on phones — they were the most fragment-heavy filler
+    // and are barely visible on a small screen.
     let motesObj: THREE.Points | undefined;
-    {
+    if (!isCoarsePointer) {
       const positions = new Float32Array(MOTES * 3);
       for (let i = 0; i < MOTES; i++) {
         const pt = curve.getPointAt(Math.random() * 0.92);
@@ -855,24 +871,74 @@ export default function LandWorld() {
     // ---------------------------------------------------------------
     let mouseX = 0;
     let mouseY = 0;
-    let currentScroll = 0;
-    let maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
-    let lastFov = baseFov;
+
+    // Progress follows the four landing sections directly (anchors at each
+    // section's centered scroll position) so camera steps stay aligned even if
+    // a section grows taller on small viewports.
+    const worldSections = Array.from(document.querySelectorAll<HTMLElement>('[data-world-section]'));
+    let maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+    let anchors: number[] = [];
+
+    const refreshScrollMetrics = () => {
+      maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+      anchors = worldSections.map((el) => {
+        const rect = el.getBoundingClientRect();
+        const centeredY = rect.top + window.scrollY + rect.height / 2 - window.innerHeight / 2;
+        return Math.min(Math.max(centeredY, 0), maxScroll);
+      });
+    };
+    refreshScrollMetrics();
+
+    const progressAt = (y: number) => {
+      if (anchors.length >= 2) {
+        const last = anchors.length - 1;
+        if (y <= anchors[0]) return 0;
+        if (y >= anchors[last]) return 1;
+        for (let i = 0; i < last; i++) {
+          if (y <= anchors[i + 1]) {
+            const span = Math.max(anchors[i + 1] - anchors[i], 1);
+            return (i + (y - anchors[i]) / span) / last;
+          }
+        }
+      }
+      return Math.min(Math.max(y / maxScroll, 0), 1);
+    };
+
+    let currentScroll = progressAt(window.scrollY);
 
     const onMouseMove = (e: MouseEvent) => {
       mouseX = (e.clientX / window.innerWidth) * 2 - 1;
       mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
     };
 
+    let resizeRaf = 0;
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
     const onResize = () => {
-      maxScroll = Math.max(document.body.scrollHeight - window.innerHeight, 1);
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        refreshScrollMetrics();
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (w === lastW && h === lastH) return;
+        lastW = w;
+        lastH = h;
+        camera.aspect = w / h;
+        baseFov = computeBaseFov();
+        camera.fov = baseFov;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
     };
 
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
     window.addEventListener('mousemove', onMouseMove);
+
+    // Content height can change without a window resize (fonts, stats, mobile
+    // browser chrome) — keep the scroll mapping in sync.
+    const bodyObserver = new ResizeObserver(() => refreshScrollMetrics());
+    bodyObserver.observe(document.body);
 
     // Pause rendering entirely while the tab is hidden (battery + mobile thermals)
     let pageHidden = document.hidden;
@@ -880,6 +946,15 @@ export default function LandWorld() {
       pageHidden = document.hidden;
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Reusable vectors — avoid per-frame allocations (GC churn on mobile)
+    const camPos = new THREE.Vector3();
+    const lookPos = new THREE.Vector3();
+    const tangent = new THREE.Vector3();
+    const runnerPt = new THREE.Vector3();
+    const runnerTan = new THREE.Vector3();
+    const runnerRight = new THREE.Vector3();
+    const worldUp = new THREE.Vector3(0, 1, 0);
 
     let frame = 0;
     let lastTime = performance.now();
@@ -895,13 +970,14 @@ export default function LandWorld() {
       const t = time * 0.001;
       const motion = reducedMotion ? 0 : 1;
 
-      const target = Math.min(Math.max(window.scrollY / maxScroll, 0), 1);
-      currentScroll += (target - currentScroll) * 0.055;
+      const target = progressAt(window.scrollY);
+      // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
+      currentScroll = THREE.MathUtils.damp(currentScroll, target, 5.5, delta);
       const p = Math.min(currentScroll, 0.94);
 
-      const camPos = curve.getPointAt(p);
-      const lookPos = curve.getPointAt(Math.min(p + 0.045, 1));
-      const tangent = curve.getTangentAt(p);
+      curve.getPointAt(p, camPos);
+      curve.getPointAt(Math.min(p + 0.045, 1), lookPos);
+      curve.getTangentAt(p, tangent);
       const bob = Math.sin(t * 0.55) * 0.25 * motion;
 
       const floorY = terrainHeight(camPos.x, camPos.z) + 5.2;
@@ -910,13 +986,6 @@ export default function LandWorld() {
       camera.position.set(camPos.x + mouseX * 0.9 * motion, desiredY, camPos.z);
       camera.lookAt(lookPos.x, Math.max(lookPos.y - 1.4, terrainHeight(lookPos.x, lookPos.z) + 1.2), lookPos.z);
       camera.rotation.z += -tangent.x * 0.11 * motion;
-
-      const nextFov = baseFov + Math.sin(t * 0.18) * 0.65 * motion;
-      if (Math.abs(nextFov - lastFov) > 0.02) {
-        camera.fov = nextFov;
-        lastFov = nextFov;
-        camera.updateProjectionMatrix();
-      }
 
       for (const parcel of parcels) {
         const d = p - parcel.segment;
@@ -970,13 +1039,14 @@ export default function LandWorld() {
           runner.t = runner.minT;
           runner.dir = 1;
         }
-        const pt = curve.getPointAt(runner.t);
-        const tangent = curve.getTangentAt(runner.t);
-        const right = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
-        const hx = pt.x + right.x * 8.5;
-        const hz = pt.z + right.z * 8.5;
-        runner.model.position.set(hx, terrainHeight(hx, hz), hz);
-        runner.model.rotation.y = Math.atan2(tangent.x * runner.dir, tangent.z * runner.dir);
+        curve.getPointAt(runner.t, runnerPt);
+        curve.getTangentAt(runner.t, runnerTan);
+        runnerRight.crossVectors(runnerTan, worldUp).normalize();
+        // Same offset constant as the road ribbon (was hard-coded asymmetric 11 / 8.5)
+        const hx = runnerPt.x + runnerRight.x * ROAD_OFFSET;
+        const hz = runnerPt.z + runnerRight.z * ROAD_OFFSET;
+        runner.model.position.set(hx, terrainHeight(hx, hz) + 0.22, hz);
+        runner.model.rotation.y = Math.atan2(runnerTan.x * runner.dir, runnerTan.z * runner.dir);
         runner.mixer?.update(delta * motion * 1.6);
       }
 
@@ -999,7 +1069,10 @@ export default function LandWorld() {
 
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(resizeRaf);
+      bodyObserver.disconnect();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       scene.traverse((obj) => {
@@ -1016,6 +1089,7 @@ export default function LandWorld() {
       });
       disposables.forEach((d) => d.dispose());
       renderer.dispose();
+      renderer.forceContextLoss();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
   }, []);

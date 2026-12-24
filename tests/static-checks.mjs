@@ -72,6 +72,20 @@ const uploadSources = [
 check('upload buckets are private', uploadSources.every((s) => s.includes('public: false')));
 check('no getPublicUrl usage in uploads', uploadSources.every((s) => !s.includes('getPublicUrl')));
 
+// 8. Landing scroll stability: sections use stable svh units (dvh grows/shrinks
+//    with the mobile URL bar → phantom extra scroll + reflow while scrolling)
+const landing = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8');
+check('landing sections use stable 100svh (not 100dvh/100vh)', landing.includes('100svh') && !landing.includes('[100dvh]'));
+check('landing sections are tagged for camera anchors', landing.includes('data-world-section'));
+check('landing has no hard opacity clamps (no scroll pops)', !landing.includes('opacity = 1;'));
+
+// 9. LandWorld scene regressions
+const landWorld = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
+check('camera progress is anchored to landing sections', landWorld.includes("querySelectorAll<HTMLElement>('[data-world-section]')"));
+check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
+check('horses ride the road offset constant (no asymmetric hard-code)', landWorld.includes('runnerRight.x * ROAD_OFFSET') && landWorld.includes('runnerRight.z * ROAD_OFFSET'));
+check('portrait FOV widening present', landWorld.includes('computeBaseFov'));
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
