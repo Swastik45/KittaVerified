@@ -48,9 +48,13 @@ const BUDGET = {
 
 const ENDPOINTS = [
   { id: 'landing', label: 'landing page (/)', path: '/', accept: [200], tier: 'page' },
+  { id: 'parcels-page', label: 'marketplace (/parcels)', path: '/parcels', accept: [200], tier: 'page' },
+  { id: 'converter-page', label: 'unit converter (/converter)', path: '/converter', accept: [200], tier: 'page' },
   { id: 'login-page', label: 'login page (/login)', path: '/login', accept: [200], tier: 'page' },
   { id: 'signup-page', label: 'signup page (/signup)', path: '/signup', accept: [200], tier: 'page' },
   { id: 'stats', label: '/api/stats — tiny JSON (landing fetch)', path: '/api/stats', accept: [200], tier: 'api' },
+  { id: 'parcels-api', label: '/api/parcels — public verified JSON', path: '/api/parcels', accept: [200], tier: 'api' },
+  { id: 'geo-search', label: '/api/geo/search?q=kathmandu — cached geo', path: '/api/geo/search?q=kathmandu', accept: [200], tier: 'api' },
   { id: 'me', label: '/api/auth/me — tiny 401 JSON', path: '/api/auth/me', accept: [401], tier: 'api' },
   { id: 'listings', label: '/api/listings — 401 JSON', path: '/api/listings', accept: [401], tier: 'api' },
 ];
