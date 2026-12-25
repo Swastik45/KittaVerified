@@ -380,10 +380,11 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
       const rolling = Math.sin(x * 0.09 + 0.3) * 0.8 + Math.cos(z * 0.075) * 0.7;
       const ridge = Math.pow(north, 2.3) * (13.5 + Math.sin(x * 0.11) * 3.4 + Math.cos(z * 0.085) * 1.8);
       let h = rolling * 0.6 + valley + ridge - 1.0;
+      // Smooth continuous rolling terraces (no discontinuous Math.round triangle snapping)
       const terraceBlend =
         THREE.MathUtils.smoothstep(-z, 26, 62) * (1 - THREE.MathUtils.smoothstep(-z, 92, 118));
-      const stepped = Math.round(h / 0.8) * 0.8;
-      h = h * (1 - terraceBlend * 0.65) + stepped * (terraceBlend * 0.65);
+      const gentleStep = h + Math.sin(h * 3.4) * 0.16;
+      h = h * (1 - terraceBlend * 0.5) + gentleStep * (terraceBlend * 0.5);
       return h;
     };
 
@@ -424,8 +425,8 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
     gGeo.computeVertexNormals();
     const gMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      flatShading: true,
-      roughness: 0.95,
+      flatShading: false,
+      roughness: 0.96,
     });
     disposables.push(gGeo, gMat);
     const ground = new THREE.Mesh(gGeo, gMat);
@@ -444,7 +445,7 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
       const rIdx: number[] = [];
       for (let i = 0; i <= segs; i++) {
         const f = i / segs;
-        const z = 18 - f * 140;
+        const z = 18 - f * 116;
         const cx = riverCenterX(z);
         const cy = terrainHeight(cx, z);
         const ly = Math.max(terrainHeight(cx - halfWidth, z), cy) + yLift;
