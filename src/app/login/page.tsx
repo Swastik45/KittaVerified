@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import KittaLogo from '@/components/ui/KittaLogo';
 import { useRouter } from 'next/navigation';
 import { Lock, Mail, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 
@@ -177,11 +178,11 @@ export default function LoginPage() {
           <span>Back to home</span>
         </Link>
 
-        <Link href="/" className="flex items-center gap-3">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(52,211,153,1)]" />
-          <span className="text-sm font-semibold tracking-wider uppercase text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
-            KittaVerified
-          </span>
+        <Link href="/" className="flex items-center shrink-0">
+          <KittaLogo
+            size={22}
+            textClassName="text-sm font-semibold tracking-wider uppercase text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]"
+          />
         </Link>
       </header>
 

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, LogOut, Menu, X } from 'lucide-react';
+import KittaLogo from '@/components/ui/KittaLogo';
 import type { UserProfile } from '@/types/parcel';
 import {
   clearSessionCache,
@@ -72,11 +73,8 @@ export default function AppHeader({ user, backHref, backLabel, subtitle }: AppHe
               <span className="hidden sm:inline">{backLabel || 'Back'}</span>
             </Link>
           )}
-          <Link href="/dashboard" className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.95)]" />
-            <span className="text-[11px] sm:text-[13px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-white whitespace-nowrap">
-              KittaVerified
-            </span>
+          <Link href="/dashboard" className="flex items-center shrink-0">
+            <KittaLogo size={20} />
           </Link>
           {subtitle && (
             <span className="hidden lg:inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500 truncate">

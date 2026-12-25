@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, ShieldCheck, FileCheck2, Landmark } from 'lucide-react';
 import AmbientAudio from '@/components/AmbientAudio';
+import KittaLogo from '@/components/ui/KittaLogo';
 
 type PublicStats = {
   totalListings: number;
@@ -191,11 +192,11 @@ export default function HomePage() {
 
       <div className="relative z-10">
         <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-4 sm:px-6 md:px-14 h-16 md:h-20 bg-[#060c0a]/72 backdrop-blur-md border-b border-white/[0.08]">
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(52,211,153,1)]" />
-            <span className="text-xs sm:text-sm font-semibold tracking-wider uppercase whitespace-nowrap">
-              KittaVerified
-            </span>
+          <Link href="/" className="flex items-center shrink-0">
+            <KittaLogo
+              size={22}
+              textClassName="text-xs sm:text-sm font-semibold tracking-wider uppercase whitespace-nowrap"
+            />
           </Link>
           <div className="flex items-center gap-2.5 sm:gap-5">
             <AmbientAudio />

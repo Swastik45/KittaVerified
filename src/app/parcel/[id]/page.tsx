@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import PublicHeader from '@/components/layout/PublicHeader';
+import { KittaLogoMark } from '@/components/ui/KittaLogo';
 import ParcelPreviewMap from '@/components/map/ParcelPreviewMap';
 import Toast from '@/components/ui/Toast';
 import {
@@ -203,7 +204,7 @@ export default function PublicParcelCertificatePage() {
               <div className="p-6 sm:p-8 border-b border-white/[0.12] flex flex-col md:flex-row md:items-start justify-between gap-6">
                 <div className="space-y-3">
                   <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-300">
-                    <ShieldCheck className="w-4 h-4" />
+                    <KittaLogoMark size={18} className="text-white shrink-0" />
                     <span>KittaVerified · Public Verification Certificate</span>
                   </div>
                   <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">

@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUpRight, LogOut, Menu, X } from 'lucide-react';
+import KittaLogo from '@/components/ui/KittaLogo';
 import type { UserProfile } from '@/types/parcel';
 import {
   clearSessionCache,
@@ -88,11 +89,8 @@ export default function PublicHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.1] bg-[#080b0a]/92 backdrop-blur-md">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 h-14 flex items-center justify-between gap-3">
-        <Link href={user ? '/dashboard' : '/'} className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.95)]" />
-          <span className="text-[11px] sm:text-[13px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-white whitespace-nowrap">
-            KittaVerified
-          </span>
+        <Link href={user ? '/dashboard' : '/'} className="flex items-center shrink-0">
+          <KittaLogo size={20} />
         </Link>
 
         <nav className="hidden md:flex items-center gap-2">
