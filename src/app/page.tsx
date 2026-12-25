@@ -117,7 +117,7 @@ export default function HomePage() {
       // Extra soft glare protection during bright DAY / MORNING scenes; fades out smoothly by SUNSET/NIGHT
       if (dayScrimRef.current) {
         const glare = Math.max(0, 1 - progress / 0.55);
-        dayScrimRef.current.style.opacity = (glare * 0.04).toFixed(3);
+        dayScrimRef.current.style.opacity = (glare * 0.14).toFixed(3);
       }
 
       sectionRefs.current.forEach((sec, idx) => {
@@ -174,11 +174,20 @@ export default function HomePage() {
         }}
         aria-hidden="true"
       />
+      {/* Soft left-to-right gradient shadow behind white hero copy — keeps sky, sun & valley bright */}
+      <div
+        className="fixed inset-y-0 left-0 w-full md:w-[62vw] z-[1] pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(4,10,14,0.52) 0%, rgba(4,10,14,0.34) 48%, rgba(4,10,14,0.08) 78%, rgba(4,10,14,0) 100%)',
+        }}
+        aria-hidden="true"
+      />
       {/* Dynamic glare shield: strengthens subtly during bright DAY/MORNING, fades out toward DUSK/NIGHT */}
       <div
         ref={dayScrimRef}
         className="fixed inset-0 z-[1] bg-[#060c0a] pointer-events-none transition-opacity duration-150"
-        style={{ opacity: 0.04 }}
+        style={{ opacity: 0.14 }}
         aria-hidden="true"
       />
       <div
