@@ -38,3 +38,6 @@ next-env.d.ts
 coverage/
 .turbo/
 .vercel/
+
+# lighthouse local output
+tests/.lighthouse-report.json

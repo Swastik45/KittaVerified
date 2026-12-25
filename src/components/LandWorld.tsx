@@ -57,8 +57,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // Procedural textures (dynamic sky gradient for scroll day → night)
     // ---------------------------------------------------------------
     const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 2;
-    skyCanvas.height = 128;
+    skyCanvas.width = 1;
+    skyCanvas.height = 48;
     const skyCtx = skyCanvas.getContext('2d')!;
     const skyTex = new THREE.CanvasTexture(skyCanvas);
     skyTex.colorSpace = THREE.SRGBColorSpace;
@@ -205,14 +205,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     const tmpSkyStop = new THREE.Color();
     const paintSkyGradient = (a: (typeof todPre)[number], b: (typeof todPre)[number], u: number) => {
-      const g = skyCtx.createLinearGradient(0, 0, 0, 128);
+      const g = skyCtx.createLinearGradient(0, 0, 0, 48);
       const offsets = [0.0, 0.28, 0.56, 0.8, 1.0];
       for (let i = 0; i < 5; i++) {
         tmpSkyStop.copy(a.stopsC[i]).lerp(b.stopsC[i], u);
         g.addColorStop(offsets[i], '#' + tmpSkyStop.getHexString());
       }
       skyCtx.fillStyle = g;
-      skyCtx.fillRect(0, 0, 2, 128);
+      skyCtx.fillRect(0, 0, 1, 48);
       skyTex.needsUpdate = true;
     };
     paintSkyGradient(todPre[0], todPre[0], 0);
@@ -710,6 +710,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const envLoader = new GLTFLoader();
       const placedHouses: { x: number; z: number }[] = [];
       const placedTrees: { x: number; z: number }[] = [];
+      var glbLoadTimers: ReturnType<typeof setTimeout>[] = [];
+      let glbQueueDelay = 0;
 
       // Bright warm-amber lantern glow (crisp core + soft wide halo) & real ground-spill point lights
       const lanternCoreTex = makeGlowTexture('rgba(255,250,225,1)', 'rgba(255,205,112,0.82)');
@@ -762,7 +764,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       };
 
       const placeGlbGroup = (url: string, positions: GlbPlacement[]) => {
-        envLoader.load(
+        const delay = glbQueueDelay;
+        glbQueueDelay += 55;
+        glbLoadTimers.push(
+          setTimeout(() => {
+            envLoader.load(
           url,
           (gltf) => {
             const template = gltf.scene;
@@ -794,8 +800,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               scene.add(instance);
             }
           },
-          undefined,
-          () => undefined
+              undefined,
+              () => undefined
+            );
+          }, delay)
         );
       };
 
@@ -1396,7 +1404,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         }
       }
 
-      if (Math.abs(tod - lastSkyTod) > 0.004) {
+      if (Math.abs(tod - lastSkyTod) > 0.025) {
         lastSkyTod = tod;
         paintSkyGradient(kA, kB, kU);
       }
@@ -1529,6 +1537,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     return () => {
       cancelAnimationFrame(frame);
+      glbLoadTimers.forEach((id) => clearTimeout(id));
       cancelAnimationFrame(resizeRaf);
       bodyObserver.disconnect();
       window.removeEventListener('resize', onResize);

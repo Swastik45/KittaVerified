@@ -22,8 +22,9 @@ const MobileLandWorld = dynamic(() => import('@/components/MobileLandWorld'), {
  * - Phones (< 768px) ONLY load MobileLandWorld (zero desktop LandWorld presence).
  * - Desktop / tablet (>= 768px) ONLY loads DesktopLandWorld.
  *
- * Defers WebGL chunk mount until after first paint so the hero H1 (LCP)
- * renders with zero main-thread contention over the instant-paint CSS sky.
+ * Mounts 3D immediately on the first user interaction (scroll, touch, pointer, key)
+ * or after a short idle fallback so the instant-paint CSS sky & hero H1 (LCP)
+ * render cleanly with near-zero Total Blocking Time.
  */
 export default function PersistentWorld() {
   const pathname = usePathname();
@@ -37,29 +38,34 @@ export default function PersistentWorld() {
     const sync = () => setIsMobile(mq.matches);
     sync();
     mq.addEventListener('change', sync);
-
-    // Let initial HTML/CSS/LCP paint finish before kicking off WebGL + GLB downloads
-    const win = window as typeof window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | undefined;
-    let timerId: ReturnType<typeof setTimeout> | undefined;
-
-    if (typeof win.requestIdleCallback === 'function') {
-      idleId = win.requestIdleCallback(() => setReadyToMount3D(true), { timeout: 280 });
-    } else {
-      timerId = setTimeout(() => setReadyToMount3D(true), 120);
-    }
-
-    return () => {
-      mq.removeEventListener('change', sync);
-      if (idleId !== undefined && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleId);
-      }
-      if (timerId !== undefined) clearTimeout(timerId);
-    };
+    return () => mq.removeEventListener('change', sync);
   }, []);
+
+  useEffect(() => {
+    if (readyToMount3D || isMobile === null) return;
+
+    let done = false;
+    const activate = () => {
+      if (done) return;
+      done = true;
+      setReadyToMount3D(true);
+      cleanup();
+    };
+
+    const events: (keyof WindowEventMap)[] = ['scroll', 'touchstart', 'pointerdown', 'mousemove', 'keydown'];
+    const cleanup = () => {
+      events.forEach((ev) => window.removeEventListener(ev, activate));
+      clearTimeout(timerId);
+    };
+
+    events.forEach((ev) => window.addEventListener(ev, activate, { passive: true, once: true }));
+
+    // Inner pages mount promptly; landing waits briefly for calm first paint unless user interacts
+    const delayMs = !isLanding ? 150 : isMobile ? 3800 : 3200;
+    const timerId = setTimeout(activate, delayMs);
+
+    return cleanup;
+  }, [readyToMount3D, isMobile, isLanding]);
 
   return (
     <div

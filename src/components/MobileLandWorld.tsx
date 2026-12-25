@@ -559,10 +559,16 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
       { x: 14.0, z: -116, h: 3.5, yaw: -0.3, sink: 0.2 },
       { x: 0.5, z: -120, h: 3.6, yaw: 0.08, sink: 0.2 },
     ];
+    // Stagger GLB parses across frames so mobile main thread never blocks
+    const glbTimers: ReturnType<typeof setTimeout>[] = [];
+    const scheduleGlbs = (delay: number, url: string, items: Placement[]) => {
+      glbTimers.push(setTimeout(() => placeGlbs(url, items), delay));
+    };
+
     housePlacements.forEach((h, i) => {
       addLantern(h.x, terrainHeight(h.x, h.z) + 2.1, h.z, 3.3, i * 1.4);
     });
-    placeGlbs('/models/House_1.glb', housePlacements);
+    scheduleGlbs(0, '/models/House_1.glb', housePlacements);
 
     // Real stylized pines & leafy trees flanking the valley and framing the horizon
     const pines: Placement[] = [];
@@ -585,9 +591,9 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
       const x = riverCenterX(z) + side * (2.6 + hash(i, 23) * 1.4);
       rocks.push({ x, z, h: 0.65 + hash(i, 29) * 0.85, yaw: hash(i, 31) * 6.28, sink: 0.16 });
     }
-    placeGlbs('/models/PineTree_1.glb', pines);
-    placeGlbs('/models/CommonTree_1.glb', commons);
-    placeGlbs('/models/Rock_1.glb', rocks);
+    scheduleGlbs(90, '/models/PineTree_1.glb', pines);
+    scheduleGlbs(180, '/models/CommonTree_1.glb', commons);
+    scheduleGlbs(270, '/models/Rock_1.glb', rocks);
 
     // Subtle pollen → firefly motes (zero per-frame GPU buffer uploads)
     const MOTE_COUNT = 38;
@@ -790,6 +796,7 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
 
     return () => {
       cancelAnimationFrame(raf);
+      glbTimers.forEach((id) => clearTimeout(id));
       bodyObserver.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
