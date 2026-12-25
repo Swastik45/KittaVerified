@@ -616,18 +616,18 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     ];
     const curve = new THREE.CatmullRomCurve3(
       rawPts.map(([x, z], idx) => {
-        const clearance = idx === rawPts.length - 1 ? 10.5 : 7.8;
+        const clearance = idx === rawPts.length - 1 ? 3.8 : 2.9;
         return new THREE.Vector3(x, terrainHeight(x, z) + clearance, z);
       })
     );
 
     const upVec = new THREE.Vector3(0, 1, 0);
 
-    // Sample river & road centerlines for collision/exclusion checks
-    const RIVER_OFFSET = -13.5;
+    // Sample road (walking centerline) & adjacent river centerlines + collision registry
+    const ROAD_OFFSET = 0;
+    const ROAD_WIDTH = 5.4;
+    const RIVER_OFFSET = -9.8;
     const RIVER_WIDTH = 5.6;
-    const ROAD_OFFSET = 14.5;
-    const ROAD_WIDTH = 4.2;
 
     const riverPts: { x: number; z: number }[] = [];
     const roadPts: { x: number; z: number }[] = [];
@@ -639,6 +639,13 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       riverPts.push({ x: pt.x + right.x * RIVER_OFFSET, z: pt.z + right.z * RIVER_OFFSET });
       roadPts.push({ x: pt.x + right.x * ROAD_OFFSET, z: pt.z + right.z * ROAD_OFFSET });
     }
+
+    const worldObstacles: { x: number; z: number; r: number }[] = [];
+    const registerObstacle = (x: number, z: number, r: number) => {
+      worldObstacles.push({ x, z, r });
+    };
+    const hitsObstacle = (x: number, z: number, r = 0.8) =>
+      worldObstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
 
     const isNearCorridor = (x: number, z: number, pts: { x: number; z: number }[], minDist: number) =>
       pts.some((p) => Math.hypot(p.x - x, p.z - z) < minDist);
@@ -996,8 +1003,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           }
 
           if (!opts.nearRiver) {
-            if (isNearCorridor(x, z, riverPts, RIVER_WIDTH * 1.12)) continue;
-            if (isNearCorridor(x, z, roadPts, ROAD_WIDTH * 1.9)) continue;
+            if (isNearCorridor(x, z, riverPts, RIVER_WIDTH * 0.98)) continue;
+            if (isNearCorridor(x, z, roadPts, ROAD_WIDTH * 1.15)) continue;
+            if (hitsObstacle(x, z, opts.minSpacing ? 1.8 : 0.9)) continue;
           }
           if (opts.avoidParcels && parcelCenters.some((pc) => Math.hypot(pc.x - x, pc.z - z) < pc.r * 0.96)) {
             continue;
@@ -1040,11 +1048,15 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         const pt = curve.getPointAt(bt);
         const tan = curve.getTangentAt(bt);
         const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-        const bx = pt.x + right.x * (RIVER_OFFSET + RIVER_WIDTH * 0.9 + 2.1);
-        const bz = pt.z + right.z * (RIVER_OFFSET + RIVER_WIDTH * 0.9 + 2.1);
+        const benchOff = RIVER_OFFSET + RIVER_WIDTH * 0.5 + 1.55;
+        const bx = pt.x + right.x * benchOff;
+        const bz = pt.z + right.z * benchOff;
+        // Keep bench cleanly off the road edge
+        if (isNearCorridor(bx, bz, roadPts, ROAD_WIDTH * 0.65)) continue;
         // Face toward the river
         const yaw = Math.atan2(-right.x, -right.z);
         riverBenches.push({ x: bx, z: bz, targetHeight: 1.0, yaw, sink: 0.06 });
+        registerObstacle(bx, bz, 1.5);
       }
       // Kathmandu Valley shared architectural materials & Himalayan range
       var ktmMats = createKathmanduMaterials();
@@ -1132,10 +1144,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // Zone 2: Three cohesive Nepali hamlets (houses + fences + carts + hay + crops)
       // -----------------------------------------------------------
       const hamlets = [
-        { t: 0.14, side: 1, houseOffset: 24 },   // Lower Terai hamlet (Morning)
-        { t: 0.36, side: -1, houseOffset: 28 },  // Mid-valley river hamlet (Golden Hour)
-        { t: 0.58, side: 1, houseOffset: 26 },   // Terraced hillside hamlet (Sunset)
-        { t: 0.82, side: -1, houseOffset: 27 },  // Upper foothill hamlet (Dusk / Night glow)
+        { t: 0.14, side: 1, houseOffset: 18 },   // Lower valley hamlet right of road (Morning)
+        { t: 0.36, side: -1, houseOffset: 25 },  // Mid-valley river hamlet left across river (Golden Hour)
+        { t: 0.58, side: 1, houseOffset: 19 },   // Terraced hillside hamlet right of road (Sunset)
+        { t: 0.80, side: -1, houseOffset: 25 },  // Upper foothill hamlet left across river (Dusk)
       ];
       const h1: GlbPlacement[] = [];
       const h2: GlbPlacement[] = [];
@@ -1165,11 +1177,13 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         for (const o of offsets) {
           const hx = cx + o.dx;
           const hz = cz + o.dz;
-          if (isNearCorridor(hx, hz, riverPts, RIVER_WIDTH * 1.15)) continue;
-          if (isNearCorridor(hx, hz, roadPts, ROAD_WIDTH * 1.85)) continue;
+          if (isNearCorridor(hx, hz, riverPts, RIVER_WIDTH * 1.05)) continue;
+          if (isNearCorridor(hx, hz, roadPts, ROAD_WIDTH * 1.35)) continue;
           if (parcelCenters.some((pc) => Math.hypot(pc.x - hx, pc.z - hz) < pc.r * 0.95)) continue;
+          if (hitsObstacle(hx, hz, 4.2)) continue;
 
           placedHouses.push({ x: hx, z: hz });
+          registerObstacle(hx, hz, 4.4);
           const placement: GlbPlacement = {
             x: hx,
             z: hz,
@@ -1201,8 +1215,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           for (let c = 0; c < 2; c++) {
             const fx = cx - right.x * (7.5 + c * 3.2) * hamlet.side + (r - (farmRows - 1) / 2) * 3.0;
             const fz = cz + (r - (farmRows - 1) / 2) * 2.2 - 5.5;
-            if (isNearCorridor(fx, fz, riverPts, RIVER_WIDTH * 1.05)) continue;
-            if (isNearCorridor(fx, fz, roadPts, ROAD_WIDTH * 1.7)) continue;
+            if (isNearCorridor(fx, fz, riverPts, RIVER_WIDTH * 1.0)) continue;
+            if (isNearCorridor(fx, fz, roadPts, ROAD_WIDTH * 1.25)) continue;
+            if (hitsObstacle(fx, fz, 1.5)) continue;
             if ((r + hIdx) % 2 === 0) {
               wheats.push({ x: fx, z: fz, targetHeight: 1.25, yaw: baseYaw, sink: 0.06 });
             } else {
@@ -1233,6 +1248,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         const py = terrainHeight(tx, tz);
         const pYaw = Math.atan2(tan.x, tan.z);
         pagoda.position.set(tx, py - 0.18, tz);
+        registerObstacle(tx, tz, 5.4);
         pagoda.rotation.y = pYaw;
         scene.add(pagoda);
         tripoPagodaFallbacks.push(pagoda);
@@ -1249,10 +1265,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const treePerType = isCoarsePointer ? 20 : 30;
       const bushCount = isCoarsePointer ? 28 : 40;
 
-      placeGlbGroup('/models/CommonTree_1.glb', sampleAlongValley(treePerType, 20, 52, 4.5, 6.6, 223, { avoidParcels: true, minSpacing: 6.0, maxHeight: 11.5 }));
+      placeGlbGroup('/models/CommonTree_1.glb', sampleAlongValley(treePerType, 10, 48, 4.5, 6.6, 223, { avoidParcels: true, minSpacing: 6.0, maxHeight: 11.5 }));
       placeGlbGroup('/models/BirchTree_1.glb', sampleAlongValley(treePerType, 22, 48, 4.3, 6.2, 229, { avoidParcels: true, minSpacing: 6.0, maxHeight: 12.0 }));
       placeGlbGroup('/models/PineTree_1.glb', sampleAlongValley(treePerType, 24, 60, 5.4, 8.2, 233, { avoidParcels: true, minSpacing: 6.0, maxHeight: 26.0 }));
-      placeGlbGroup('/models/Bush_1.glb', sampleAlongValley(bushCount, 12, 40, 0.9, 1.5, 241, { maxHeight: 22.0 }));
+      placeGlbGroup('/models/Bush_1.glb', sampleAlongValley(bushCount, 7, 36, 0.9, 1.5, 241, { maxHeight: 22.0 }));
       placeGlbGroup('/models/Rock_3.glb', sampleAlongValley(isCoarsePointer ? 8 : 16, 24, 54, 1.0, 2.3, 271, { avoidParcels: true, maxHeight: 26.0 }));
 
       // -----------------------------------------------------------
@@ -1295,6 +1311,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       stupa.position.set(0, stupaY, stupaZ);
       stupa.rotation.y = 0; // Buddha eyes face directly toward the approaching camera
       scene.add(stupa);
+      registerObstacle(0, stupaZ, 8.2);
       addNightLantern(0, stupaY + 13.6, stupaZ, 3.8, 42);
 
       // Flanking Newari pagoda shrine at the overlook
@@ -1303,6 +1320,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       endPagoda.position.set(14.5, endPY - 0.18, -170);
       endPagoda.rotation.y = -0.32;
       scene.add(endPagoda);
+      registerObstacle(14.5, -170, 5.2);
       tripoPagodaFallbacks.push(endPagoda);
       tripoPagodaPlacements.push({ x: 14.5, y: endPY, z: -170, targetHeight: 7.0, yaw: -0.32, sink: 0.22 });
 
@@ -1379,38 +1397,63 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const culturalMats = createCulturalPropMats(ktmMats);
       disposables.push(...culturalMats.disposables);
 
+      // Dharahara rising cleanly on the left ridge across the river
+      const dhPt = curve.getPointAt(0.84);
+      const dhTan = curve.getTangentAt(0.84);
+      const dhRight = new THREE.Vector3().crossVectors(dhTan, upVec).normalize();
+      const dhX = dhPt.x - dhRight.x * 23;
+      const dhZ = dhPt.z - dhRight.z * 23;
       const dharahara = buildDharaharaTower(culturalMats, 17.5);
-      dharahara.position.set(-24, terrainHeight(-24, -142) - 0.15, -142);
+      dharahara.position.set(dhX, terrainHeight(dhX, dhZ) - 0.15, dhZ);
       scene.add(dharahara);
-      addNightLantern(-24, terrainHeight(-24, -142) + 17.2, -142, 3.2, 14.5);
+      addNightLantern(dhX, terrainHeight(dhX, dhZ) + 17.2, dhZ, 3.2, 14.5);
+      registerObstacle(dhX, dhZ, 4.2);
 
-      for (const patiCfg of [
-        { x: 20, z: -48, yaw: -0.45 },
-        { x: -20, z: -108, yaw: 0.42 },
+      // Newari Pati resting pavilions right beside the road on the right meadow
+      for (const patiSpec of [
+        { t: 0.31, side: 1, off: 9.0 },
+        { t: 0.65, side: 1, off: 9.2 },
       ]) {
+        const pt = curve.getPointAt(patiSpec.t);
+        const tan = curve.getTangentAt(patiSpec.t);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const px = pt.x + right.x * patiSpec.off * patiSpec.side;
+        const pz = pt.z + right.z * patiSpec.off * patiSpec.side;
+        if (isNearCorridor(px, pz, riverPts, RIVER_WIDTH * 0.9)) continue;
         const pati = buildNewariPati(culturalMats, 1.15);
-        pati.position.set(patiCfg.x, terrainHeight(patiCfg.x, patiCfg.z) - 0.12, patiCfg.z);
-        pati.rotation.y = patiCfg.yaw;
+        pati.position.set(px, terrainHeight(px, pz) - 0.12, pz);
+        pati.rotation.y = Math.atan2(-right.x * patiSpec.side, -right.z * patiSpec.side);
         scene.add(pati);
+        registerObstacle(px, pz, 3.6);
       }
 
+      // Darchog prayer flag poles flanking the Stupa approach road
       for (const [fx, fz] of [
-        [-9.5, -171],
-        [9.5, -171],
-        [-11.5, -181],
-        [11.5, -181],
+        [-8.0, -171],
+        [8.0, -171],
+        [-10.5, -181],
+        [10.5, -181],
       ]) {
         const pole = buildPrayerFlagPole(culturalMats, 7.6);
         pole.position.set(fx, terrainHeight(fx, fz) - 0.1, fz);
         pole.rotation.y = fx < 0 ? 0.3 : -0.3;
         scene.add(pole);
+        registerObstacle(fx, fz, 1.1);
       }
 
-      for (const cz of [-152, -160, -168]) {
-        for (const cx of [-6.8, 6.8]) {
-          const ch = buildMiniChaitya(culturalMats, 1.05);
+      // Symmetrical mini Chaityas lining the final sacred road approach to the Stupa
+      for (const ct of [0.85, 0.89, 0.93]) {
+        const pt = curve.getPointAt(ct);
+        const tan = curve.getTangentAt(ct);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        for (const side of [-1, 1]) {
+          const cx = pt.x + right.x * 4.8 * side;
+          const cz = pt.z + right.z * 4.8 * side;
+          if (isNearCorridor(cx, cz, riverPts, RIVER_WIDTH * 0.8)) continue;
+          const ch = buildMiniChaitya(culturalMats, 1.0);
           ch.position.set(cx, terrainHeight(cx, cz) - 0.08, cz);
           scene.add(ch);
+          registerObstacle(cx, cz, 1.25);
         }
       }
 
@@ -1421,30 +1464,43 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const bundMat = new THREE.MeshStandardMaterial({ color: 0x6e5d44, roughness: 0.96 });
       disposables.push(peepalMat, mustardMat, paddyMat, bundMat);
 
-      for (const [cx, cz, yaw] of [
-        [20, -24, 0.15],
-        [-19, -78, -0.2],
-        [21, -124, 0.28],
+      for (const chSpec of [
+        { t: 0.19, side: 1, off: 9.8 },
+        { t: 0.50, side: -1, off: 20.0 },
+        { t: 0.75, side: 1, off: 10.2 },
       ]) {
+        const pt = curve.getPointAt(chSpec.t);
+        const tan = curve.getTangentAt(chSpec.t);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const cx = pt.x + right.x * chSpec.off * chSpec.side;
+        const cz = pt.z + right.z * chSpec.off * chSpec.side;
         const chautara = buildChautara(culturalMats, peepalMat);
         chautara.position.set(cx, terrainHeight(cx, cz) - 0.12, cz);
-        chautara.rotation.y = yaw;
+        chautara.rotation.y = Math.atan2(tan.x, tan.z);
         scene.add(chautara);
+        registerObstacle(cx, cz, 3.6);
       }
 
-      // Lush terraced mustard (Tori) & rice paddy plots filling open valley spaces beside the trail
-      const plotDefs = [
-        { x: 26, z: -38, w: 9.5, d: 7.5, yaw: 0.14, golden: true },
-        { x: 35, z: -46, w: 8.5, d: 6.5, yaw: 0.14, golden: false },
-        { x: -27, z: -56, w: 10.0, d: 7.0, yaw: -0.18, golden: true },
-        { x: 27, z: -86, w: 11.0, d: 8.0, yaw: 0.1, golden: true },
-        { x: 36, z: -96, w: 9.0, d: 6.8, yaw: 0.1, golden: false },
-        { x: -28, z: -122, w: 10.5, d: 7.2, yaw: -0.12, golden: false },
+      // Lush terraced mustard (Tori) & rice paddy plots alongside the road & across the river
+      const plotSpecs = [
+        { t: 0.24, side: 1, off: 15.5, w: 9.5, d: 7.2, golden: true },
+        { t: 0.28, side: 1, off: 23.0, w: 8.5, d: 6.4, golden: false },
+        { t: 0.42, side: -1, off: 23.5, w: 10.0, d: 7.0, golden: true },
+        { t: 0.53, side: 1, off: 15.5, w: 10.5, d: 7.6, golden: true },
+        { t: 0.61, side: 1, off: 24.0, w: 9.0, d: 6.6, golden: false },
+        { t: 0.72, side: -1, off: 23.5, w: 10.0, d: 7.0, golden: false },
       ];
-      for (const pd of plotDefs) {
+      for (const pd of plotSpecs) {
+        const pt = curve.getPointAt(pd.t);
+        const tan = curve.getTangentAt(pd.t);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const px = pt.x + right.x * pd.off * pd.side;
+        const pz = pt.z + right.z * pd.off * pd.side;
+        if (isNearCorridor(px, pz, riverPts, RIVER_WIDTH * 1.15)) continue;
+        if (isNearCorridor(px, pz, roadPts, ROAD_WIDTH * 1.35)) continue;
         const plot = buildNepalFieldPlot(pd.w, pd.d, pd.golden ? mustardMat : paddyMat, bundMat);
-        plot.position.set(pd.x, terrainHeight(pd.x, pd.z) + 0.04, pd.z);
-        plot.rotation.y = pd.yaw;
+        plot.position.set(px, terrainHeight(px, pz) + 0.04, pz);
+        plot.rotation.y = Math.atan2(tan.x, tan.z);
         scene.add(plot);
       }
 
@@ -1455,21 +1511,22 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // camT matches page.tsx section centers (0, 0.2, 0.4, 0.6, 0.8, 0.94) so clicking any
       // bottom-dock link glides the camera straight to that readable poster!
       const boardStops = [
-        { camT: 0.0, boardT: 0.088, side: 0, off: 0.0 },   // 01 Welcome (breathing room above dock)
-        { camT: 0.2, boardT: 0.275, side: -1, off: 2.0 },  // 02 Verification (Morning)
-        { camT: 0.4, boardT: 0.475, side: 1, off: 2.0 },   // 03 Spatial Check (Golden Hour)
-        { camT: 0.6, boardT: 0.675, side: -1, off: 2.0 },  // 04 Trust Structure (Sunset)
-        { camT: 0.8, boardT: 0.875, side: 1, off: 2.0 },   // 05 Field to Deed (Dusk)
-        { camT: 0.91, boardT: 0.975, side: -1, off: 3.4 }, // 06 Deal & Malpot (Night, clear of Stupa!)
+        { camT: 0.0, boardT: 0.068, side: 1, off: 4.5 },   // 01 Scope (right roadside, road & river open!)
+        { camT: 0.2, boardT: 0.270, side: -1, off: 4.1 },  // 02 Privacy (left riverside shoulder)
+        { camT: 0.4, boardT: 0.470, side: 1, off: 4.5 },   // 03 Rules (right roadside)
+        { camT: 0.6, boardT: 0.670, side: -1, off: 4.1 },  // 04 Review (left riverside shoulder)
+        { camT: 0.8, boardT: 0.865, side: 1, off: 4.5 },   // 05 Guide (right roadside)
+        { camT: 0.91, boardT: 0.962, side: -1, off: 4.6 }, // 06 Malpot (left roadside, clear of Stupa!)
       ];
-      const boardScale = isCoarsePointer ? 0.56 : 0.68;
+      const boardScale = isCoarsePointer ? 0.56 : 0.66;
       boardStops.forEach((bs, idx) => {
         const def = VALLEY_SIGNBOARDS[idx];
         if (!def) return;
         const pt = curve.getPointAt(bs.boardT);
         const tan = curve.getTangentAt(bs.boardT);
         const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-        const offDist = isCoarsePointer ? bs.off * 0.45 : bs.off;
+        // Keep signboards strictly off the paved road even on narrow mobile viewports
+        const offDist = isCoarsePointer ? Math.max(bs.off * 0.84, ROAD_WIDTH * 0.5 + 0.85) : bs.off;
         const sx = pt.x + right.x * offDist * bs.side;
         const sz = pt.z + right.z * offDist * bs.side;
         const sy = terrainHeight(sx, sz);
@@ -1479,15 +1536,16 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           roofMat: ktmMats.roofTileMat,
           stoneMat: ktmMats.stoneMat,
         }, bScale, idx);
-        // Every signboard firmly planted into terrain (zero floating!)
+        // Planted firmly beside the road shoulder (zero floating, never blocks road)
         sb.group.position.set(sx, sy - 0.22, sz);
+        // Angle slightly toward the oncoming walker on the road so face reads front-on while standing sideways
         const camStop = curve.getPointAt(bs.camT);
-        sb.group.lookAt(camStop.x, sy + 2.2, camStop.z);
+        sb.group.lookAt(camStop.x + right.x * 0.55 * bs.side, sy + 2.35, camStop.z + right.z * 0.55 * bs.side);
         scene.add(sb.group);
+        registerObstacle(sx, sz, 2.0);
         signboardMats.push(sb.faceMat);
         signboardHitMeshes.push(...sb.hitMeshes);
         disposables.push(sb.faceMat, sb.texture);
-        // Lantern crowns well above roof ridge so no orb ever blocks text
         addNightLantern(sx, sy + bScale * 8.4, sz, 1.15, 22 + idx * 3);
       });
 
@@ -1871,6 +1929,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const runnerTan = new THREE.Vector3();
     const runnerRight = new THREE.Vector3();
     const worldUp = new THREE.Vector3(0, 1, 0);
+    const camRight = new THREE.Vector3();
+    const curveLen = curve.getLength();
+    let walkAmt = 0;
 
     // Fog removed per user request for crystal-clear valley & Himalayan visibility
     const tmpColorA = new THREE.Color();
@@ -1908,23 +1969,55 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         ? (Math.sin(t * 0.025) * 0.5 + 0.5) * 0.58 + 0.06
         : progressAt(window.scrollY);
       // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
-      currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 1.4 : 5.5, delta);
+      const nextScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 0.85 : 1.55, delta);
+      // Cap forward pace so fast wheel flicks feel like a calm walk, never a sprint
+      const maxStep = delta * (isAmbient ? 0.04 : 0.13);
+      currentScroll += THREE.MathUtils.clamp(nextScroll - currentScroll, -maxStep, maxStep);
       const p = Math.min(currentScroll, 0.915);
 
       curve.getPointAt(p, camPos);
-      curve.getPointAt(Math.min(p + 0.045, 1), lookPos);
+      curve.getPointAt(Math.min(p + 0.055, 1), lookPos);
       curve.getTangentAt(p, tangent);
-      const bob = Math.sin(t * 0.55) * 0.25 * motion;
 
-      const mobileDrop = isCoarsePointer ? -1.1 : 0;
-      const floorY = terrainHeight(camPos.x, camPos.z) + (isCoarsePointer ? 4.4 : 5.2);
-      const desiredY = Math.max(camPos.y + mobileDrop + mouseY * 0.55 * motion + bob, floorY);
+      // Grounded first-person walk: scroll-coupled footstep bob & shoulder sway that settle when paused
+      // Real arc-length walking kinematics: every scroll step advances exact meters along the road
+      const walkSpeed = Math.abs(target - currentScroll);
+      const targetWalkAmt = THREE.MathUtils.clamp(walkSpeed * 26, 0, 1) * motion;
+      walkAmt = THREE.MathUtils.damp(walkAmt, targetWalkAmt, 7.5, delta);
 
-      camera.position.set(camPos.x + mouseX * 0.9 * motion, desiredY, camPos.z);
+      const distWalked = p * curveLen;
+      // Gimbal-smooth walk feel: gentle, slow rise with zero sharp cusps, sway, or horizon shake
+      const stridePhase = distWalked * (Math.PI / 4.2);
+      const idleBreath = Math.sin(t * 0.9) * 0.012 * motion * (1 - walkAmt);
+      const stepBob = Math.sin(stridePhase) * 0.022 * walkAmt + idleBreath;
+
+      // Keep walker boots rock-steady on the road centerline
+      camRight.crossVectors(tangent, worldUp).normalize();
+      let wx = camPos.x;
+      let wz = camPos.z;
+      for (let oi = 0; oi < worldObstacles.length; oi++) {
+        const obs = worldObstacles[oi];
+        const dx = wx - obs.x;
+        const dz = wz - obs.z;
+        const d = Math.hypot(dx, dz);
+        const minClear = obs.r + 0.9;
+        if (d > 0.0001 && d < minClear) {
+          const push = minClear - d;
+          wx += (dx / d) * push;
+          wz += (dz / d) * push;
+        }
+      }
+
+      const eyeHeight = isCoarsePointer ? 2.45 : 2.75;
       const endBlend = THREE.MathUtils.smoothstep(p, 0.84, 0.94);
-      const lookY = Math.max(lookPos.y - 1.4 - endBlend * 2.2, terrainHeight(lookPos.x, lookPos.z) + 1.8 - endBlend * 1.4);
-      camera.lookAt(lookPos.x - endBlend * 1.2, lookY, lookPos.z);
-      camera.rotation.z += -tangent.x * 0.11 * motion;
+      const desiredY = terrainHeight(wx, wz) + eyeHeight + endBlend * 1.15 + stepBob;
+      camera.position.set(wx, desiredY, wz);
+
+      // First-person look-ahead along road + gentle mouse head-turn (level horizon)
+      const lookX = lookPos.x + camRight.x * (mouseX * 1.35 * motion) - endBlend * 0.9;
+      const lookZ = lookPos.z + camRight.z * (mouseX * 1.35 * motion);
+      const lookY = terrainHeight(lookPos.x, lookPos.z) + 2.45 + endBlend * 0.85 + mouseY * 0.45 * motion;
+      camera.lookAt(lookX, lookY, lookZ);
 
       // Continuous scroll-driven time-of-day: Day → Golden Hour → Dusk → Starry Night
       // Ambient pages drift gently around warm golden hour ↔ early dusk for cohesive readability.

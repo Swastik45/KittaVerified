@@ -15,7 +15,6 @@ import KittaLogo from '@/components/ui/KittaLogo';
 import { VALLEY_SIGNBOARDS } from '@/components/world/kathmanduSignboard';
 
 const TIME_LABELS = ['DAY', 'MORNING', 'GOLDEN HOUR', 'SUNSET', 'DUSK', 'NIGHT'] as const;
-const NAV_LABELS = ['Scope', 'Privacy', 'Rules', 'Review', 'Guide', 'Malpot'] as const;
 
 const WOOD_BAR =
   'bg-gradient-to-b from-[#17462d]/95 via-[#113522]/95 to-[#0b2316]/95 border border-[#c49f59]/55 shadow-[0_10px_28px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,238,196,0.22)]';
@@ -99,13 +98,6 @@ export default function HomePage() {
     };
   }, []);
 
-  const jumpToStep = (idx: number) => {
-    const vh = window.innerHeight || 1;
-    const max = Math.max(document.documentElement.scrollHeight - vh, 1);
-    const targetY = (idx / 5) * max;
-    window.scrollTo({ top: targetY, behavior: 'smooth' });
-  };
-
   const activeBoard = openBoardIdx !== null ? VALLEY_SIGNBOARDS[openBoardIdx] : null;
 
   return (
@@ -147,37 +139,13 @@ export default function HomePage() {
         </div>
       </header>
 
-      <nav
-        aria-label="Valley trail waypoints"
-        className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-lg p-1.5 max-w-[96vw] overflow-x-auto ${WOOD_BAR}`}
-      >
-        {NAV_LABELS.map((label, i) => {
-          const isCurrent = activeStep === i + 1;
-          return (
-            <button
-              key={label}
-              type="button"
-              onClick={() => jumpToStep(i)}
-              className={`px-2.5 sm:px-3.5 py-1.5 rounded font-mono text-[10px] sm:text-[11px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer ${
-                isCurrent
-                  ? 'bg-gradient-to-b from-[#f3cb68] to-[#c9952a] text-[#122419] font-extrabold border border-[#ffe7a6]/80 shadow-[0_0_16px_rgba(240,199,94,0.45)]'
-                  : 'text-[#e8e3d4]/85 border border-transparent hover:text-[#ffe7a6] hover:border-[#c49f59]/45 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span className="hidden sm:inline mr-1 opacity-75">0{i + 1}</span>
-              {label}
-            </button>
-          );
-        })}
-      </nav>
-
       <div className="relative z-10">
         <section
           data-world-section
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="relative min-h-[100svh] flex items-end justify-end px-4 sm:px-6 md:px-12 pb-[max(5.5rem,env(safe-area-inset-bottom))] pt-20 pointer-events-none"
+          className="relative min-h-[100svh] flex items-end justify-end px-4 sm:px-6 md:px-12 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-20 pointer-events-none"
         >
           <div
             ref={(el) => {
@@ -187,7 +155,7 @@ export default function HomePage() {
             aria-hidden="true"
           >
             <span className="font-mono text-[10px] tracking-[0.28em] uppercase [writing-mode:vertical-rl] [text-shadow:0_2px_10px_rgba(0,0,0,0.9)]">
-              Scroll to explore
+              Scroll to walk
             </span>
             <span className="block w-px h-9 bg-gradient-to-b from-[#f0c75e]/85 to-transparent" />
           </div>
