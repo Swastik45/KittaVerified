@@ -107,8 +107,11 @@ const landWorld = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8
 check('camera progress is anchored to landing sections', landWorld.includes("querySelectorAll<HTMLElement>('[data-world-section]')"));
 check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
 check(
-  'LandWorld uses cohesive GLB-only environment (houses, trees, bushes, rocks)',
-  landWorld.includes('/models/House_1.glb') &&
+  'LandWorld uses Kathmandu Valley landmarks and nature GLBs',
+  landWorld.includes('buildStupa(') &&
+    landWorld.includes('buildPagodaTemple(') &&
+    landWorld.includes('buildHimalayanRange(') &&
+    landWorld.includes('buildSuspensionBridge(') &&
     landWorld.includes('/models/CommonTree_1.glb') &&
     landWorld.includes('/models/PineTree_1.glb') &&
     landWorld.includes('/models/Rock_1.glb') &&

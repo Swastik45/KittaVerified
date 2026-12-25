@@ -3,6 +3,17 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  buildHimalayanRange,
+  buildKathmanduHouse,
+  buildPagodaTemple,
+  buildStupa,
+  buildSuspensionBridge,
+  createKathmanduMaterials,
+  makeKathmanduGroundTexture,
+} from '@/components/world/kathmanduAssets';
+import { loadAndSwapTripoGlb, type TripoGlbPlacement } from '@/components/world/kathmanduGlbLoader';
+import { buildDharaharaTower, buildMiniChaitya, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
 
 /**
  * LandWorld — scroll-driven aerial flight over a stylised Nepal landscape.
@@ -36,7 +47,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       return aspect < 0.8 ? 59 : 55;
     };
     let baseFov = computeBaseFov();
-    const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.15, 480);
+    const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.2, 540);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -88,50 +99,50 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     const TOD_KEYS: SkyStopKey[] = [
       {
-        t: 0.0, // Crisp bright Nepal morning day
-        stops: ['#1a4f78', '#3c7ba6', '#7ba494', '#d8bc84', '#f2e0b4'],
-        fog: '#8fa88c',
-        fogDensity: 0.0041,
-        hemiSky: '#f4f7de',
-        hemiGround: '#436337',
-        hemiInt: 1.85,
-        amb: '#dcebc6',
-        ambInt: 0.44,
-        sunCol: '#ffebc2',
-        sunInt: 2.95,
+        t: 0.0, // Crisp bright sunlit Nepal day
+        stops: ['#10549a', '#2e82c6', '#76b9df', '#c6e2f2', '#fff3d4'],
+        fog: '#a7c6df',
+        fogDensity: 0.0025,
+        hemiSky: '#f7fbff',
+        hemiGround: '#4a6b39',
+        hemiInt: 2.05,
+        amb: '#e6f0da',
+        ambInt: 0.48,
+        sunCol: '#fff0c8',
+        sunInt: 3.35,
         moonCol: '#9ec4d0',
-        moonInt: 0.72,
-        cloud: '#fff8ea',
-        cloudOp: 0.56,
-        riverEmissive: '#174f68',
-        shimmer: '#eef9ff',
-        exposure: 1.2,
+        moonInt: 0.65,
+        cloud: '#ffffff',
+        cloudOp: 0.6,
+        riverEmissive: '#1b5f7d',
+        shimmer: '#f4fbff',
+        exposure: 1.24,
       },
       {
         t: 0.28, // Late morning / bright golden sun
-        stops: ['#1c426b', '#41698f', '#899a86', '#dfb87c', '#f7dfb0'],
-        fog: '#a3a782',
-        fogDensity: 0.0042,
-        hemiSky: '#fff0cc',
-        hemiGround: '#4a5d34',
-        hemiInt: 1.65,
-        amb: '#e6deb8',
-        ambInt: 0.4,
-        sunCol: '#ffd899',
-        sunInt: 2.75,
+        stops: ['#194b82', '#3f76a8', '#8aa8b0', '#e3c088', '#fae2b4'],
+        fog: '#cbbba0',
+        fogDensity: 0.0028,
+        hemiSky: '#fff2cf',
+        hemiGround: '#4a5e35',
+        hemiInt: 1.72,
+        amb: '#e8e0bc',
+        ambInt: 0.42,
+        sunCol: '#ffda98',
+        sunInt: 2.9,
         moonCol: '#8aaec4',
         moonInt: 0.65,
-        cloud: '#ffeed2',
-        cloudOp: 0.55,
-        riverEmissive: '#234a5d',
-        shimmer: '#fff0c8',
-        exposure: 1.16,
+        cloud: '#fff0d6',
+        cloudOp: 0.56,
+        riverEmissive: '#234f66',
+        shimmer: '#fff2cc',
+        exposure: 1.18,
       },
       {
         t: 0.52, // Deep amber sunset
         stops: ['#1b2847', '#4f4668', '#b5674e', '#ec8f52', '#ffc578'],
         fog: '#aa7355',
-        fogDensity: 0.0045,
+        fogDensity: 0.0032,
         hemiSky: '#ffc48a',
         hemiGround: '#453b2b',
         hemiInt: 1.2,
@@ -148,44 +159,64 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         exposure: 1.11,
       },
       {
-        t: 0.76, // Indigo dusk / twilight
-        stops: ['#0d1630', '#233156', '#564166', '#9e625e', '#d68968'],
-        fog: '#3d3b5c',
-        fogDensity: 0.0046,
-        hemiSky: '#8a98c8',
-        hemiGround: '#293040',
-        hemiInt: 0.98,
-        amb: '#848db8',
+        t: 0.72, // Indigo dusk / twilight
+        stops: ['#0b142d', '#1d2d52', '#4c3c64', '#8e5a5c', '#c88062'],
+        fog: '#353454',
+        fogDensity: 0.0033,
+        hemiSky: '#8698c9',
+        hemiGround: '#262d3e',
+        hemiInt: 0.94,
+        amb: '#7a88b5',
         ambInt: 0.38,
         sunCol: '#f28252',
-        sunInt: 0.72,
-        moonCol: '#9fc0f0',
-        moonInt: 1.05,
-        cloud: '#a890a8',
-        cloudOp: 0.36,
-        riverEmissive: '#1d3454',
+        sunInt: 0.62,
+        moonCol: '#a6c7f5',
+        moonInt: 1.12,
+        cloud: '#9c8aa6',
+        cloudOp: 0.34,
+        riverEmissive: '#1b3150',
         shimmer: '#d2c8e8',
-        exposure: 1.1,
+        exposure: 1.09,
       },
       {
-        t: 1.0, // Deep starry moonlit night with cohesive silver-blue fill
-        stops: ['#060c1b', '#0d1b34', '#182f4e', '#244261', '#315370'],
-        fog: '#192c46',
-        fogDensity: 0.0048,
-        hemiSky: '#7ea6db',
-        hemiGround: '#223142',
-        hemiInt: 0.96,
-        amb: '#5f82b3',
-        ambInt: 0.46,
+        t: 0.88, // Starry moonlit night
+        stops: ['#050b1d', '#0c1a36', '#162c4d', '#223e5e', '#2d4d6b'],
+        fog: '#142640',
+        fogDensity: 0.0034,
+        hemiSky: '#7ca3d9',
+        hemiGround: '#1e2c3d',
+        hemiInt: 0.86,
+        amb: '#587cab',
+        ambInt: 0.42,
         sunCol: '#455b7f',
         sunInt: 0.0,
-        moonCol: '#c6dcff',
+        moonCol: '#cbe0ff',
         moonInt: 1.55,
-        cloud: '#4a6382',
-        cloudOp: 0.26,
-        riverEmissive: '#11304f',
+        cloud: '#3e5675',
+        cloudOp: 0.24,
+        riverEmissive: '#0f2b48',
         shimmer: '#cbe2ff',
-        exposure: 1.1,
+        exposure: 1.08,
+      },
+      {
+        t: 1.0, // Deep velvet starry midnight
+        stops: ['#020510', '#060f24', '#0c1c38', '#142a4c', '#1e3a5e'],
+        fog: '#0d1a2e',
+        fogDensity: 0.0034,
+        hemiSky: '#6e96cf',
+        hemiGround: '#162230',
+        hemiInt: 0.78,
+        amb: '#486a99',
+        ambInt: 0.38,
+        sunCol: '#384c6c',
+        sunInt: 0.0,
+        moonCol: '#d6e6ff',
+        moonInt: 1.72,
+        cloud: '#2e435e',
+        cloudOp: 0.18,
+        riverEmissive: '#0a2038',
+        shimmer: '#d8eaff',
+        exposure: 1.06,
       },
     ];
 
@@ -242,18 +273,18 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const groundGrain = makeNoiseTexture('#ffffff', '#8a8a7a', '#cfcfc0', 2400);
     groundGrain.repeat.set(48, 48);
 
-    // Real grass photo texture (bundled asset) — multiplied over vertex
-    // colours, so fields keep their tint but gain photographic grain.
-    const grassPhoto = new THREE.TextureLoader().load('/textures/grasslight-big.jpg');
+    // Real CC0 ambientCG Grass004 photographic color + normal map (optimized 512px JPGs)
+    const grassLoader = new THREE.TextureLoader();
+    const grassPhoto = grassLoader.load('/textures/grass-color.jpg');
+    const grassNormal = grassLoader.load('/textures/grass-normal.jpg');
     grassPhoto.colorSpace = THREE.SRGBColorSpace;
-    grassPhoto.wrapS = grassPhoto.wrapT = THREE.RepeatWrapping;
-    grassPhoto.repeat.set(42, 42);
-    grassPhoto.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
-    disposables.push(grassPhoto);
-    const canopyTex = grassPhoto.clone();
-    canopyTex.repeat.set(3, 3);
-    canopyTex.needsUpdate = true;
-    disposables.push(canopyTex);
+    for (const tex of [grassPhoto, grassNormal]) {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(34, 34);
+      tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
+    }
+    disposables.push(grassPhoto, grassNormal);
+    const canopyTex = grassPhoto;
 
     function makeGlowTexture(inner: string, outer: string) {
       const c = document.createElement('canvas');
@@ -390,11 +421,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(sunSpriteMat, sunCoreMat);
     const sunSprite = new THREE.Sprite(sunSpriteMat);
-    sunSprite.position.set(-28, 48, -225);
-    sunSprite.scale.set(145, 145, 1);
+    sunSprite.position.set(64, 118, -298);
+    sunSprite.scale.set(148, 148, 1);
     const sunCore = new THREE.Sprite(sunCoreMat);
-    sunCore.position.set(-28, 48, -225);
-    sunCore.scale.set(42, 42, 1);
+    sunCore.position.set(64, 118, -298);
+    sunCore.scale.set(36, 36, 1);
     scene.add(sunSprite, sunCore);
 
     // Moon halo & core (rises smoothly as scroll enters dusk → night)
@@ -417,26 +448,26 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(moonSpriteMat, moonCoreMat);
     const moonSprite = new THREE.Sprite(moonSpriteMat);
-    moonSprite.position.set(30, 8, -222);
-    moonSprite.scale.set(92, 92, 1);
+    moonSprite.position.set(38, 16, -294);
+    moonSprite.scale.set(104, 104, 1);
     const moonCore = new THREE.Sprite(moonCoreMat);
-    moonCore.position.set(30, 8, -222);
+    moonCore.position.set(38, 16, -294);
     moonCore.scale.set(18, 18, 1);
     scene.add(moonSprite, moonCore);
 
     // Star field fading in smoothly through dusk → night
-    const STAR_COUNT = isCoarsePointer ? 280 : 420;
+    const STAR_COUNT = isCoarsePointer ? 360 : 680;
     const starPositions = new Float32Array(STAR_COUNT * 3);
     for (let i = 0; i < STAR_COUNT; i++) {
-      starPositions[i * 3] = (Math.random() - 0.5) * 380;
-      starPositions[i * 3 + 1] = 20 + Math.random() * 92;
-      starPositions[i * 3 + 2] = -245 - Math.random() * 55;
+      starPositions[i * 3] = (Math.random() - 0.5) * 520;
+      starPositions[i * 3 + 1] = 26 + Math.random() * 132;
+      starPositions[i * 3 + 2] = -312 - Math.random() * 58;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     const starMat = new THREE.PointsMaterial({
-      color: 0xe6efff,
-      size: isCoarsePointer ? 1.8 : 2.1,
+      color: 0xf2f7ff,
+      size: isCoarsePointer ? 2.1 : 2.5,
       transparent: true,
       opacity: 0,
       fog: false,
@@ -448,44 +479,43 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     scene.add(starField);
 
     // ---------------------------------------------------------------
-    // Terrain: Terai -> terraced hills -> snow ridge
-    // ---------------------------------------------------------------
+    // Terrain: Smooth Kathmandu Valley bowl + gentle flat-topped Swayambhu hill plateau
+    // Zero jagged Math.round cliffs so buildings, temples, and stupa sit flat & grounded.
     const terrainHeight = (x: number, z: number) => {
-      const north = THREE.MathUtils.smoothstep(-z, 25, 175);
-      const rolling = Math.sin(x * 0.05) * 1.0 + Math.cos(z * 0.045 + x * 0.02) * 0.8;
-      const hills = north * (Math.sin(x * 0.03 + 1.7) * 3.0 + Math.cos(z * 0.025) * 2.4 + 4.8);
-      const ridge = Math.pow(north, 2.8) * (10.5 + Math.sin(x * 0.075) * 2.8 + Math.cos(z * 0.055) * 2.2);
-      let h = rolling * 0.65 + hills + ridge - 0.5;
-      const terraceBlend =
-        THREE.MathUtils.smoothstep(-z, 35, 75) * (1 - THREE.MathUtils.smoothstep(-z, 105, 140));
-      const stepped = Math.round(h / 0.85) * 0.85;
-      h = h * (1 - terraceBlend * 0.72) + stepped * (terraceBlend * 0.72);
+      const north = THREE.MathUtils.smoothstep(-z, 30, 175);
+      // Gentle rolling valley floor (low slope across villages & roads)
+      const rolling = Math.sin(x * 0.032) * 0.65 + Math.cos(z * 0.03 + x * 0.015) * 0.55;
+      // Soft valley bowl rising smoothly on distant left/right edges
+      const sideBowl = THREE.MathUtils.smoothstep(Math.abs(x), 34, 130) * 6.5;
+      // Smooth gradual ascent to the northern overlook hill (no steep cliff)
+      const hills = north * (Math.sin(x * 0.022 + 1.4) * 1.4 + 4.2);
+      const ridge = Math.pow(north, 1.9) * (6.2 + Math.cos(x * 0.035) * 1.2);
+      let h = rolling * 0.72 + hills + ridge + sideBowl - 0.35;
+
+      // Gently flatten the Swayambhunath hilltop sanctuary plateau around (0, -176)
+      const stupaDist = Math.hypot(x * 0.78, z + 176);
+      const plateauBlend = 1 - THREE.MathUtils.smoothstep(stupaDist, 14, 38);
+      h = h * (1 - plateauBlend) + 10.6 * plateauBlend;
       return h;
     };
 
-    const FIELD_PALETTE = [
-      new THREE.Color(0x88c96c),
-      new THREE.Color(0xa9d97f),
-      new THREE.Color(0xdbc884),
-      new THREE.Color(0x76b85e),
-      new THREE.Color(0xc2bb74),
-      new THREE.Color(0x97cf78),
-    ];
-    const ROCK = new THREE.Color(0x8d8172);
-    const SNOW = new THREE.Color(0xede8dc);
+    const MEADOW_DEEP = new THREE.Color(0x4b944a);
+    const MEADOW_MID = new THREE.Color(0x5da853);
+    const MEADOW_LIGHT = new THREE.Color(0x78be5f);
+    const MUSTARD_GOLD = new THREE.Color(0xd6b84c);
+    const HILL_EARTH = new THREE.Color(0x888169);
 
     function cellHash(cx: number, cz: number): number {
-      const s = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453;
-      return s - Math.floor(s);
+      const v = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453;
+      return v - Math.floor(v);
     }
 
-    // Lower tessellation on phones — cuts terrain vertex/fragment cost while
-    // keeping the terraced silhouette (terrain is flat-shaded anyway).
+    // Smooth, higher-res valley mesh (fewer jagged triangles beneath buildings)
     const groundGeo = new THREE.PlaneGeometry(
       320,
       420,
-      isCoarsePointer ? 84 : 112,
-      isCoarsePointer ? 104 : 140
+      isCoarsePointer ? 84 : 128,
+      isCoarsePointer ? 104 : 160
     );
     const groundPos = groundGeo.attributes.position;
     const colors = new Float32Array(groundPos.count * 3);
@@ -501,21 +531,26 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const h = terrainHeight(x, worldZ);
       groundPos.setZ(i, h);
 
-      const cx = Math.floor((x + 200) / 9);
-      const cz = Math.floor((worldZ + 220) / 9);
-      const field = FIELD_PALETTE[Math.floor(cellHash(cx, cz) * FIELD_PALETTE.length)];
-      tmpColor.copy(field);
+      // Continuous organic green meadow blend (no blocky 9x9 checkerboard or premature rock/snow)
+      const n1 = 0.5 + 0.5 * Math.sin(x * 0.045 + worldZ * 0.032);
+      const n2 = 0.5 + 0.5 * Math.cos(x * 0.08 - worldZ * 0.065);
+      tmpColor.copy(MEADOW_DEEP).lerp(MEADOW_MID, n1).lerp(MEADOW_LIGHT, n2 * 0.48);
 
-      const terraceBand = Math.floor(h / 0.85);
-      if (h > 2 && h < 11) {
-        tmpColor.offsetHSL(0, 0, terraceBand % 2 === 0 ? 0.04 : -0.04);
+      // Subtle warm golden Tori mustard patches only on flat open valley sides
+      const fieldNoise = Math.sin(x * 0.09 + 1.1) * Math.cos(worldZ * 0.07 - 0.6);
+      const mustardMask =
+        THREE.MathUtils.smoothstep(fieldNoise, 0.58, 0.88) *
+        THREE.MathUtils.smoothstep(Math.abs(x), 18, 34) *
+        (1 - THREE.MathUtils.smoothstep(h, 4.5, 9.0));
+      if (mustardMask > 0.001) {
+        tmpColor.lerp(MUSTARD_GOLD, mustardMask * 0.45);
       }
 
-      if (h >= 2.2 && h < 6) tmpColor.lerp(ROCK, (h - 2.2) / 3.8);
-      else if (h >= 6 && h < 13) tmpColor.copy(ROCK).lerp(SNOW, Math.max(0, (h - 9) / 4));
-      else if (h >= 13) tmpColor.copy(SNOW);
+      // Very gentle earthy tone on outer upper slopes (snow belongs strictly on himalayas.glb)
+      const upperBlend = THREE.MathUtils.smoothstep(h, 11.5, 19.0);
+      tmpColor.lerp(HILL_EARTH, upperBlend * 0.32);
 
-      const jitter = 0.94 + cellHash(i, 7) * 0.16;
+      const jitter = 0.96 + cellHash(i, 7) * 0.08;
       colors[i * 3] = tmpColor.r * jitter;
       colors[i * 3 + 1] = tmpColor.g * jitter;
       colors[i * 3 + 2] = tmpColor.b * jitter;
@@ -528,8 +563,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const groundMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: grassPhoto,
-      flatShading: true,
+      normalMap: grassNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      flatShading: false,
       roughness: 0.95,
+      metalness: 0.0,
     });
     disposables.push(groundMat);
 
@@ -893,17 +931,63 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         const yaw = Math.atan2(-right.x, -right.z);
         riverBenches.push({ x: bx, z: bz, targetHeight: 1.0, yaw, sink: 0.06 });
       }
-      for (const gt of isCoarsePointer ? [0.28, 0.74] : [0.2, 0.48, 0.78]) {
-        const pt = curve.getPointAt(gt);
-        const tan = curve.getTangentAt(gt);
+      // Kathmandu Valley shared architectural materials & Himalayan range
+      var ktmMats = createKathmanduMaterials();
+      disposables.push(...ktmMats.disposables);
+
+      const himalayas = buildHimalayanRange(ktmMats, { zBase: -248, width: 220, heightScale: 1.05 });
+      scene.add(himalayas);
+
+      // Load sculpted TripoSR Himalayan massif (swaps in seamlessly behind the valley)
+      var tripoHouseFallbacks: THREE.Object3D[] = [];
+      var tripoHousePlacements: TripoGlbPlacement[] = [];
+      var tripoPagodaFallbacks: THREE.Object3D[] = [];
+      var tripoPagodaPlacements: TripoGlbPlacement[] = [];
+      var tripoHimalayaMats: THREE.MeshStandardMaterial[] = [];
+
+      if (!isCoarsePointer) {
+        glbLoadTimers.push(
+          setTimeout(() => {
+            loadAndSwapTripoGlb(
+              envLoader,
+              scene,
+              '/models/himalayas.glb?v=6',
+              [
+                { x: 0, y: -2, z: -268, targetHeight: 54, scaleX: 2.35, scaleZ: 1.05, yaw: 0, sink: 12.0 },
+              ],
+              [himalayas],
+              {
+                normalMap: ktmMats.peakSnowMat.normalMap ?? undefined,
+                normalScale: 0.9,
+                uvScale: 3.2,
+                colorTint: 0xffffff,
+                saturation: 1.0,
+                roughness: 0.78,
+                emissive: 0x3b4e68,
+                emissiveIntensity: 0.22,
+                onMaterials: (m) => { tripoHimalayaMats = m; },
+              }
+            );
+          }, 120)
+        );
+      }
+
+      // Jholunge Pul suspension bridges with prayer flags spanning the valley river
+      for (const bt of isCoarsePointer ? [0.34] : [0.24, 0.56]) {
+        const pt = curve.getPointAt(bt);
+        const tan = curve.getTangentAt(bt);
         const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-        const gx = pt.x + right.x * (RIVER_OFFSET + RIVER_WIDTH * 0.95 + 4.4);
-        const gz = pt.z + right.z * (RIVER_OFFSET + RIVER_WIDTH * 0.95 + 4.4);
-        riverGazebos.push({ x: gx, z: gz, targetHeight: 3.9, yaw: Math.atan2(-right.x, -right.z), sink: 0.18 });
-        addNightLantern(gx, terrainHeight(gx, gz) + 2.6, gz, 4.4, gt * 11);
+        const bx = pt.x + right.x * RIVER_OFFSET;
+        const bz = pt.z + right.z * RIVER_OFFSET;
+        const bridge = buildSuspensionBridge(ktmMats, RIVER_WIDTH + 4.2, 3.6);
+        const bankL = terrainHeight(bx - right.x * (RIVER_WIDTH * 0.6), bz - right.z * (RIVER_WIDTH * 0.6));
+        const bankR = terrainHeight(bx + right.x * (RIVER_WIDTH * 0.6), bz + right.z * (RIVER_WIDTH * 0.6));
+        bridge.position.set(bx, Math.max(terrainHeight(bx, bz), bankL, bankR) + 0.15, bz);
+        bridge.rotation.y = -Math.atan2(right.z, right.x);
+        scene.add(bridge);
+        addNightLantern(bx, terrainHeight(bx, bz) + 3.4, bz, 4.0, bt * 9);
       }
       placeGlbGroup('/models/Bench_1.glb', riverBenches);
-      placeGlbGroup('/models/Gazebo.glb', riverGazebos);
 
       // -----------------------------------------------------------
       // Zone 2: Three cohesive Nepali hamlets (houses + fences + carts + hay + crops)
@@ -989,14 +1073,34 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         }
       });
 
-      placeGlbGroup('/models/House_1.glb', h1);
-      placeGlbGroup('/models/House_2.glb', h2);
-      placeGlbGroup('/models/House_3.glb', h3);
+      // Authentic Kathmandu Valley Newari brick, ochre plaster & flat-roof houses
+      [...h1.map((p) => ({ ...p, v: 0 })), ...h2.map((p) => ({ ...p, v: 1 })), ...h3.map((p) => ({ ...p, v: 2 }))].forEach((hp) => {
+        const house = buildKathmanduHouse(ktmMats, hp.v, hp.targetHeight / 3.2);
+        const hy = terrainHeight(hp.x, hp.z);
+        house.position.set(hp.x, hy - 0.16, hp.z);
+        house.rotation.y = hp.yaw;
+        scene.add(house);
+        tripoHouseFallbacks.push(house);
+        tripoHousePlacements.push({ x: hp.x, y: hy, z: hp.z, targetHeight: hp.targetHeight * 1.15, yaw: hp.yaw, sink: 0.22 });
+      });
+      // Two-tier Newari Pagoda temple anchors in the lower & mid-valley courtyards
+      hamlets.slice(0, 2).forEach((hamlet, idx) => {
+        const pt = curve.getPointAt(hamlet.t);
+        const tan = curve.getTangentAt(hamlet.t);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const tx = pt.x + right.x * (hamlet.houseOffset + 12) * hamlet.side;
+        const tz = pt.z + right.z * (hamlet.houseOffset + 12) * hamlet.side - 6;
+        const pagoda = buildPagodaTemple(ktmMats, 1.05);
+        const py = terrainHeight(tx, tz);
+        const pYaw = Math.atan2(tan.x, tan.z);
+        pagoda.position.set(tx, py - 0.18, tz);
+        pagoda.rotation.y = pYaw;
+        scene.add(pagoda);
+        tripoPagodaFallbacks.push(pagoda);
+        tripoPagodaPlacements.push({ x: tx, y: py, z: tz, targetHeight: 7.4, yaw: pYaw, sink: 0.22 });
+        addNightLantern(tx, terrainHeight(tx, tz) + 3.2, tz, 4.6, 8 + idx * 2.5);
+      });
       placeGlbGroup('/models/Fence.glb', fences);
-      placeGlbGroup('/models/Hay.glb', hays);
-      placeGlbGroup('/models/Cart.glb', carts);
-      placeGlbGroup('/models/Wheat_Crop.glb', wheats);
-      placeGlbGroup('/models/Corn_Crop.glb', corns);
 
       // -----------------------------------------------------------
       // Zone 3: Elevation-banded outer forest & ridge outcrops
@@ -1029,41 +1133,156 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       [...endHouses1, ...endHouses2, ...endHouses3].forEach((h, idx) => {
         addNightLantern(h.x, terrainHeight(h.x, h.z) + 2.25, h.z, 4.4, 30 + idx * 1.7);
       });
-      placeGlbGroup('/models/House_1.glb', endHouses1);
-      placeGlbGroup('/models/House_2.glb', endHouses2);
-      placeGlbGroup('/models/House_3.glb', endHouses3);
-
-      const endGazebos: GlbPlacement[] = [
-        { x: -11, z: -163, targetHeight: 3.9, yaw: 0.25, sink: 0.18 },
-        { x: 13, z: -172, targetHeight: 3.9, yaw: -0.35, sink: 0.18 },
-      ];
-      endGazebos.forEach((g, idx) => {
-        addNightLantern(g.x, terrainHeight(g.x, g.z) + 2.65, g.z, 4.8, 40 + idx * 2.3);
+      // Ending Ridge Sanctuary: authentic Swayambhunath-style hilltop Stupa + KTM flank homes
+      [
+        ...endHouses1.map((p) => ({ ...p, v: 0 })),
+        ...endHouses2.map((p) => ({ ...p, v: 1 })),
+        ...endHouses3.map((p) => ({ ...p, v: 2 })),
+      ].forEach((hp) => {
+        const house = buildKathmanduHouse(ktmMats, hp.v, hp.targetHeight / 3.1);
+        const hy = terrainHeight(hp.x, hp.z);
+        house.position.set(hp.x, hy - 0.18, hp.z);
+        house.rotation.y = hp.yaw;
+        scene.add(house);
+        tripoHouseFallbacks.push(house);
+        tripoHousePlacements.push({ x: hp.x, y: hy, z: hp.z, targetHeight: hp.targetHeight * 1.18, yaw: hp.yaw, sink: 0.24 });
       });
+
+      const stupa = buildStupa(ktmMats, 1.42);
+      const stupaZ = -176;
+      const stupaY = terrainHeight(0, stupaZ);
+      stupa.position.set(0, stupaY, stupaZ);
+      stupa.rotation.y = 0; // Buddha eyes face directly toward the approaching camera
+      scene.add(stupa);
+      addNightLantern(0, stupaY + 13.6, stupaZ, 3.8, 42);
+
+      // Flanking Newari pagoda shrine at the overlook
+      const endPagoda = buildPagodaTemple(ktmMats, 0.95);
+      const endPY = terrainHeight(14.5, -170);
+      endPagoda.position.set(14.5, endPY - 0.18, -170);
+      endPagoda.rotation.y = -0.32;
+      scene.add(endPagoda);
+      tripoPagodaFallbacks.push(endPagoda);
+      tripoPagodaPlacements.push({ x: 14.5, y: endPY, z: -170, targetHeight: 7.0, yaw: -0.32, sink: 0.22 });
+
+      // Swap ALL 3 freshly regenerated, permanently upright & flat-bottomed TripoSR hero GLBs
+      if (!isCoarsePointer) {
+        glbLoadTimers.push(
+          setTimeout(() => {
+            loadAndSwapTripoGlb(
+              envLoader,
+              scene,
+              '/models/stupa.glb?v=5',
+              [{ x: 0, y: stupaY, z: stupaZ, targetHeight: 13.8, yaw: 0, sink: 0.08 }],
+              [stupa],
+              {
+                bumpMap: ktmMats.stoneMat.bumpMap ?? undefined,
+                bumpScale: 0.045,
+                uvScale: 3.4,
+                roughness: 0.78,
+                metalness: 0.14,
+                foundationSkirt: true,
+                foundationColor: 0x6e6458,
+                foundationDepth: 0.28,
+                castShadow: true,
+              }
+            );
+          }, 80)
+        );
+        glbLoadTimers.push(
+          setTimeout(() => {
+            loadAndSwapTripoGlb(
+              envLoader,
+              scene,
+              '/models/newari_pagoda.glb?v=5',
+              tripoPagodaPlacements.map((pl) => ({ ...pl, sink: 0.08 })),
+              tripoPagodaFallbacks,
+              {
+                bumpMap: ktmMats.roofTileMat.bumpMap ?? undefined,
+                bumpScale: 0.06,
+                uvScale: 4.0,
+                roughness: 0.8,
+                foundationSkirt: true,
+                foundationColor: 0x5d5247,
+                foundationDepth: 0.36,
+                castShadow: true,
+              }
+            );
+          }, 130)
+        );
+        glbLoadTimers.push(
+          setTimeout(() => {
+            loadAndSwapTripoGlb(
+              envLoader,
+              scene,
+              '/models/newari_house.glb?v=5',
+              tripoHousePlacements.map((pl) => ({ ...pl, sink: 0.06 })),
+              tripoHouseFallbacks,
+              {
+                bumpMap: ktmMats.brickMat.bumpMap ?? undefined,
+                bumpScale: 0.07,
+                uvScale: 3.8,
+                roughness: 0.84,
+                foundationSkirt: true,
+                foundationColor: 0x544a40,
+                foundationDepth: 0.42,
+                castShadow: true,
+              }
+            );
+          }, 180)
+        );
+      }
+
+      // Iconic extra Nepal cultural landmarks: Dharahara tower, Newari Patis, Darchog flag poles & Chaitya path
+      const culturalMats = createCulturalPropMats(ktmMats);
+      disposables.push(...culturalMats.disposables);
+
+      const dharahara = buildDharaharaTower(culturalMats, 17.5);
+      dharahara.position.set(-24, terrainHeight(-24, -142) - 0.15, -142);
+      scene.add(dharahara);
+      addNightLantern(-24, terrainHeight(-24, -142) + 17.2, -142, 3.2, 14.5);
+
+      for (const patiCfg of [
+        { x: 20, z: -48, yaw: -0.45 },
+        { x: -20, z: -108, yaw: 0.42 },
+      ]) {
+        const pati = buildNewariPati(culturalMats, 1.15);
+        pati.position.set(patiCfg.x, terrainHeight(patiCfg.x, patiCfg.z) - 0.12, patiCfg.z);
+        pati.rotation.y = patiCfg.yaw;
+        scene.add(pati);
+      }
+
+      for (const [fx, fz] of [
+        [-9.5, -171],
+        [9.5, -171],
+        [-11.5, -181],
+        [11.5, -181],
+      ]) {
+        const pole = buildPrayerFlagPole(culturalMats, 7.6);
+        pole.position.set(fx, terrainHeight(fx, fz) - 0.1, fz);
+        pole.rotation.y = fx < 0 ? 0.3 : -0.3;
+        scene.add(pole);
+      }
+
+      for (const cz of [-152, -160, -168]) {
+        for (const cx of [-6.8, 6.8]) {
+          const ch = buildMiniChaitya(culturalMats, 1.05);
+          ch.position.set(cx, terrainHeight(cx, cz) - 0.08, cz);
+          scene.add(ch);
+        }
+      }
+
       addVillageLight(-12, terrainHeight(-12, -166) + 5.2, -166, 38, 52, 12.4);
       addVillageLight(14, terrainHeight(14, -172) + 5.2, -172, 38, 52, 15.1);
-      addVillageLight(0, terrainHeight(0, -198) + 6.0, -198, 42, 60, 18.2);
-      placeGlbGroup('/models/Gazebo.glb', endGazebos);
+      addVillageLight(0, terrainHeight(0, -172) + 8.5, -172, 48, 66, 18.2);
 
       placeGlbGroup('/models/Bench_1.glb', [
         { x: -6.5, z: -160, targetHeight: 1.0, yaw: 0.12, sink: 0.06 },
         { x: 7.5, z: -164, targetHeight: 1.0, yaw: -0.18, sink: 0.06 },
-        { x: -2.0, z: -176, targetHeight: 1.0, yaw: 0.0, sink: 0.06 },
       ]);
       placeGlbGroup('/models/Fence.glb', [
         { x: -17.5, z: -169, targetHeight: 1.25, yaw: 0.45, sink: 0.1 },
         { x: 17.5, z: -167, targetHeight: 1.25, yaw: -0.42, sink: 0.1 },
-        { x: -24, z: -190, targetHeight: 1.25, yaw: 0.5, sink: 0.1 },
-        { x: 20, z: -185, targetHeight: 1.25, yaw: -0.58, sink: 0.1 },
-      ]);
-      placeGlbGroup('/models/Hay.glb', [
-        { x: -23, z: -166, targetHeight: 1.2, yaw: 0.2, sink: 0.08 },
-        { x: 23, z: -164, targetHeight: 1.2, yaw: -0.4, sink: 0.08 },
-        { x: -12, z: -196, targetHeight: 1.15, yaw: 0.3, sink: 0.08 },
-      ]);
-      placeGlbGroup('/models/Cart.glb', [
-        { x: -15, z: -174, targetHeight: 1.75, yaw: 0.6, sink: 0.08 },
-        { x: 16, z: -180, targetHeight: 1.75, yaw: -0.5, sink: 0.08 },
       ]);
 
       // Dense ridge treeline, bushes & boulders framing both sides and the far horizon
@@ -1151,6 +1370,77 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     }
 
     // ---------------------------------------------------------------
+    // Soaring Himalayan Valley birds (articulated flapping wings, zero tropical GLBs)
+    type SoarBird = {
+      group: THREE.Group;
+      wingL: THREE.Mesh;
+      wingR: THREE.Mesh;
+      center: THREE.Vector3;
+      radiusX: number;
+      radiusZ: number;
+      speed: number;
+      phase: number;
+      flapSpeed: number;
+      baseY: number;
+    };
+    const soarBirds: SoarBird[] = [];
+    {
+      const bodyGeo = new THREE.ConeGeometry(0.12, 0.72, 5);
+      bodyGeo.rotateX(Math.PI / 2);
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0.12);
+      wingShape.quadraticCurveTo(0.45, 0.24, 0.98, 0.04);
+      wingShape.lineTo(0.68, -0.14);
+      wingShape.quadraticCurveTo(0.28, -0.12, 0, -0.14);
+      wingShape.closePath();
+      const wingGeoR = new THREE.ShapeGeometry(wingShape);
+      wingGeoR.rotateX(-Math.PI / 2);
+      const wingGeoL = wingGeoR.clone();
+      wingGeoL.scale(-1, 1, 1);
+      const birdMat = new THREE.MeshStandardMaterial({
+        color: 0x262b33,
+        roughness: 0.78,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+      });
+      disposables.push(bodyGeo, wingGeoR, wingGeoL, birdMat);
+
+      const flockDefs = [
+        // Lower river soaring flock (visible right on landing Hero!)
+        { t: 0.12, offX: -8, yAdd: 11, rx: 14, rz: 10, count: 4, scale: 1.15 },
+        // Mid-valley crossing flock
+        { t: 0.36, offX: 6, yAdd: 14, rx: 18, rz: 12, count: 4, scale: 1.0 },
+        // Upper valley / Swayambhunath Stupa circling eagles
+        { t: 0.78, offX: 0, yAdd: 16, rx: 19, rz: 14, count: isCoarsePointer ? 3 : 6, scale: 1.3 },
+      ];
+      flockDefs.forEach((f, fi) => {
+        const pt = curve.getPointAt(f.t);
+        for (let bi = 0; bi < f.count; bi++) {
+          const group = new THREE.Group();
+          const body = new THREE.Mesh(bodyGeo, birdMat);
+          const wingL = new THREE.Mesh(wingGeoL, birdMat);
+          const wingR = new THREE.Mesh(wingGeoR, birdMat);
+          group.add(body, wingL, wingR);
+          const sc = f.scale * (0.85 + cellHash(fi * 10 + bi, 91) * 0.32);
+          group.scale.setScalar(sc);
+          const cy = terrainHeight(pt.x + f.offX, pt.z) + f.yAdd + cellHash(fi * 10 + bi, 97) * 5.5;
+          scene.add(group);
+          soarBirds.push({
+            group,
+            wingL,
+            wingR,
+            center: new THREE.Vector3(pt.x + f.offX + (bi - f.count * 0.5) * 2.2, cy, pt.z - bi * 1.4),
+            radiusX: f.rx + cellHash(fi * 10 + bi, 83) * 6,
+            radiusZ: f.rz + cellHash(fi * 10 + bi, 85) * 5,
+            speed: 0.28 + cellHash(fi * 10 + bi, 89) * 0.16,
+            phase: fi * 2.1 + bi * 0.95,
+            flapSpeed: 3.4 + cellHash(fi * 10 + bi, 93) * 1.4,
+            baseY: cy,
+          });
+        }
+      });
+    }
+
     // Birds — real bundled GLB models flying their own wing animations
     // ---------------------------------------------------------------
     type GlbBird = {
@@ -1165,12 +1455,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const glbBirds: GlbBird[] = [];
     {
       const loader = new GLTFLoader();
-      const defs = [
-        { url: '/models/Parrot.glb', t: 0.16, scale: 0.03 },
-        { url: '/models/Flamingo.glb', t: 0.4, scale: 0.032 },
-        { url: '/models/Stork.glb', t: 0.6, scale: 0.034 },
-        { url: '/models/Parrot.glb', t: 0.8, scale: 0.027 },
-      ];
+      // Tropical bird GLBs removed for authentic Kathmandu Valley aesthetic
+      const defs: { url: string; t: number; scale: number }[] = [];
       defs.forEach((def, i) => {
         const pt = curve.getPointAt(def.t);
         const side = i % 2 === 0 ? -1 : 1;
@@ -1427,29 +1713,31 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
       renderer.toneMappingExposure = THREE.MathUtils.lerp(kA.exposure, kB.exposure, kU);
 
-      // Sun arc descending toward the horizon as you scroll
-      const sunY = THREE.MathUtils.lerp(48, -6, THREE.MathUtils.clamp(tod / 0.78, 0, 1));
-      const sunX = THREE.MathUtils.lerp(-28, -8, THREE.MathUtils.clamp(tod / 0.78, 0, 1));
+      // Sun arc descending gracefully into the right-center Himalayan saddle as you scroll
+      // Stays high & unobstructed in upper-right sky during Day/Morning, kisses the crest at Sunset.
+      const sunArcT = THREE.MathUtils.clamp(tod / 0.72, 0, 1);
+      const sunY = THREE.MathUtils.lerp(118, 22, sunArcT);
+      const sunX = THREE.MathUtils.lerp(64, 24, sunArcT);
       sun.color.copy(kA.sunC).lerp(kB.sunC, kU);
       sun.intensity = Math.max(0, THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, kU) + sunPulse * 0.22 * sunVis);
-      sun.position.set(sunX * 1.3, Math.max(sunY * 0.75, 4), 12);
+      sun.position.set(sunX * 1.15, Math.max(sunY * 0.65, 6), 14);
 
-      sunSprite.position.set(sunX, sunY, -225);
-      sunCore.position.set(sunX, sunY, -225);
-      sunSpriteMat.opacity = (0.8 + sunPulse * 0.14) * sunVis;
-      sunCoreMat.opacity = 0.96 * sunVis;
-      sunSprite.scale.setScalar(142 + sunPulse * 14);
-      sunCore.scale.setScalar(40 + sunPulse * 5);
+      sunSprite.position.set(sunX, sunY, -298);
+      sunCore.position.set(sunX, sunY, -298);
+      sunSpriteMat.opacity = (0.85 + sunPulse * 0.12) * sunVis;
+      sunCoreMat.opacity = 1.0 * sunVis;
+      sunSprite.scale.setScalar(138 + sunPulse * 12);
+      sunCore.scale.setScalar(36 + sunPulse * 4);
       // Warm amber tint on sun halo during sunset
       tmpColorA.setHex(0xffffff).lerp(sunsetHaloColor, THREE.MathUtils.smoothstep(tod, 0.2, 0.62));
       sunSpriteMat.color.copy(tmpColorA);
 
       // Moon arc rising opposite the sun + silver directional rim light
       const moonArc = THREE.MathUtils.smoothstep(tod, 0.48, 1.0);
-      const moonX = THREE.MathUtils.lerp(42, 26, moonArc);
-      const moonY = THREE.MathUtils.lerp(4, 46, moonArc);
-      moonSprite.position.set(moonX, moonY, -222);
-      moonCore.position.set(moonX, moonY, -222);
+      const moonX = THREE.MathUtils.lerp(-58, -28, moonArc);
+      const moonY = THREE.MathUtils.lerp(36, 102, moonArc);
+      moonSprite.position.set(moonX, moonY, -294);
+      moonCore.position.set(moonX, moonY, -294);
       moonSpriteMat.opacity = (0.72 + Math.sin(t * 0.4) * 0.08 * motion) * moonVis;
       moonCoreMat.opacity = 0.95 * moonVis;
 
@@ -1457,9 +1745,17 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       bounce.intensity = THREE.MathUtils.lerp(kA.moonInt, kB.moonInt, kU);
 
       // Twinkling stars appear cleanly at dusk & night
-      starMat.opacity = nightFactor * (0.82 + Math.sin(t * 1.35) * 0.12 * motion);
+      starMat.opacity = Math.min(1, nightFactor * (0.94 + Math.sin(t * 1.35) * 0.08 * motion));
 
-      // Bright, warm hamlet & gazebo lanterns softly ignite from golden hour → starry night
+      // Kathmandu Valley night windows, golden stupa sheen, Himalayan sunset alpenglow & flag breeze
+      const alpenglow = Math.max(0, 1 - Math.abs(tod - 0.52) / 0.24);
+      ktmMats.updateNight(nightFactor, alpenglow, t, motion);
+      for (const hm of tripoHimalayaMats) {
+        hm.emissive.copy(ktmMats.peakSnowMat.emissive);
+        hm.emissiveIntensity = 0.18 + alpenglow * 0.45 + nightFactor * 0.32;
+      }
+
+      // Bright, warm hamlet & shrine lanterns softly ignite from golden hour → starry night
       const lanternFactor = THREE.MathUtils.smoothstep(tod, 0.36, 0.78);
       for (const l of nightLanterns) {
         const flicker = 0.9 + Math.sin(t * 2.2 + l.phase) * 0.1 * motion;
@@ -1493,6 +1789,27 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         moteMatRef.color.copy(pollenColor).lerp(fireflyColor, nightFactor);
         moteMatRef.opacity = THREE.MathUtils.lerp(0.42, 0.72, nightFactor);
         moteMatRef.size = THREE.MathUtils.lerp(0.13, 0.2, nightFactor);
+      }
+
+      // Soaring Himalayan Valley birds: elliptical flight, banking & gentle wing beats
+      const birdVis = 1 - THREE.MathUtils.smoothstep(tod, 0.58, 0.82);
+      for (const sb of soarBirds) {
+        sb.group.visible = birdVis > 0.02;
+        if (!sb.group.visible) continue;
+        const ang = t * sb.speed * motion + sb.phase;
+        const nx = sb.center.x + Math.cos(ang) * sb.radiusX;
+        const nz = sb.center.z + Math.sin(ang) * sb.radiusZ;
+        const ny = sb.baseY + Math.sin(ang * 2.0 + sb.phase) * 1.1;
+        sb.group.position.set(nx, ny, nz);
+        const dx = -Math.sin(ang) * sb.radiusX;
+        const dz = Math.cos(ang) * sb.radiusZ;
+        sb.group.rotation.y = Math.atan2(dx, dz);
+        sb.group.rotation.z = -0.18 * Math.sin(ang * 0.5 + sb.phase);
+        // Glide periodically between bursts of wing flaps for natural eagle-like motion
+        const glide = 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.65 + sb.phase));
+        const flap = Math.sin(t * sb.flapSpeed + sb.phase * 2.1) * 0.58 * glide;
+        sb.wingL.rotation.z = -flap;
+        sb.wingR.rotation.z = flap;
       }
 
       // Real GLB birds: circle their centres, face travel direction,
