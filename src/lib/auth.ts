@@ -50,11 +50,15 @@ export async function sendAccountVerificationOtp(email: string): Promise<void> {
     where: { email: normalizedEmail },
   });
 
-  if (!user) {
-    throw new Error('No account found for this email address.');
+  if (!user || user.isActive) {
+    // Avoid user enumeration on resend-otp
+    return;
   }
 
-  assertOtpResendAllowed(user.otpSentAt);
+  if (user.otpSentAt && Date.now() - new Date(user.otpSentAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
+    // Silent cooldown prevents mail bombing without revealing account state
+    return;
+  }
 
   const otp = generate6DigitOtp();
   const otpCodeHash = await hashPassword(otp);

@@ -6,7 +6,7 @@ import type { User } from '@prisma/client';
 export type SessionUser = Pick<User, 'id' | 'name' | 'email' | 'companyName' | 'role' | 'createdAt' | 'isActive'>;
 
 export const SESSION_COOKIE_NAME = 'carbon_session';
-export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export type SessionPayload = {
   userId: string;
@@ -14,7 +14,7 @@ export type SessionPayload = {
 
 function getJwtSecret(): string | null {
   const secret = process.env.JWT_SECRET;
-  if (!secret || typeof secret !== 'string' || secret.trim().length < 16) {
+  if (!secret || typeof secret !== 'string' || secret.trim().length < 32) {
     return null;
   }
   return secret;
@@ -27,6 +27,7 @@ export function createSessionToken(userId: string): string {
     throw new Error('JWT_SECRET is not configured properly in environment variables.');
   }
   return jwt.sign({ userId } satisfies SessionPayload, secret, {
+    algorithm: 'HS256',
     expiresIn: SESSION_MAX_AGE_SECONDS,
   });
 }
@@ -36,7 +37,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   const secret = getJwtSecret();
   if (!secret || !token) return null;
   try {
-    const decoded = jwt.verify(token, secret) as jwt.JwtPayload & SessionPayload;
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] }) as jwt.JwtPayload & SessionPayload;
     if (!decoded?.userId || typeof decoded.userId !== 'string') return null;
     return { userId: decoded.userId };
   } catch {

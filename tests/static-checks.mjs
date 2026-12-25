@@ -241,6 +241,14 @@ check(
     middlewareSrc.includes("request.headers.get('origin')")
 );
 
+// 21. Session JWT hardening: explicit HS256 algorithm and >=32-char secret floor
+check(
+  'session.ts pins HS256 algorithm and enforces >=32-char JWT secret',
+  sessionLib.includes("algorithms: ['HS256']") &&
+    sessionLib.includes("algorithm: 'HS256'") &&
+    sessionLib.includes('length < 32')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
