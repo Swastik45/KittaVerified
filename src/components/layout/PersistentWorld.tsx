@@ -4,12 +4,7 @@ import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 
-const DesktopLandWorld = dynamic(() => import('@/components/LandWorld'), {
-  ssr: false,
-  loading: () => null,
-});
-
-const MobileLandWorld = dynamic(() => import('@/components/MobileLandWorld'), {
+const LandWorld = dynamic(() => import('@/components/LandWorld'), {
   ssr: false,
   loading: () => null,
 });
@@ -18,31 +13,21 @@ const MobileLandWorld = dynamic(() => import('@/components/MobileLandWorld'), {
  * Mounted ONCE inside RootLayout and kept alive across ALL routes — including
  * '/' ↔ '/login' ↔ '/signup' ↔ '/dashboard' ↔ '/map' ↔ '/list-parcel' ↔ '/inbox'.
  *
- * Strictly splits desktop vs. mobile 3D bundles:
- * - Phones (< 768px) ONLY load MobileLandWorld (zero desktop LandWorld presence).
- * - Desktop / tablet (>= 768px) ONLY loads DesktopLandWorld.
+ * Uses one unified Kathmandu Valley 3D world (LandWorld) across desktop and
+ * mobile, with responsive FOV, pixel-ratio capping, and shadow/prop tuning
+ * handled cleanly inside LandWorld.
  *
  * Mounts 3D immediately on the first user interaction (scroll, touch, pointer, key)
- * or after a short idle fallback so the instant-paint CSS sky & hero H1 (LCP)
- * render cleanly with near-zero Total Blocking Time.
+ * or after a short idle fallback so the instant-paint CSS sky renders with zero flash.
  */
 export default function PersistentWorld() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
   const isAuth = pathname === '/login' || pathname === '/signup';
-  const [isMobile, setIsMobile] = useState<boolean | null>(null);
   const [readyToMount3D, setReadyToMount3D] = useState(false);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    const sync = () => setIsMobile(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-
-  useEffect(() => {
-    if (readyToMount3D || isMobile === null) return;
+    if (readyToMount3D) return;
 
     let done = false;
     const activate = () => {
@@ -60,12 +45,12 @@ export default function PersistentWorld() {
 
     events.forEach((ev) => window.addEventListener(ev, activate, { passive: true, once: true }));
 
-    // Inner pages mount promptly; landing waits briefly for calm first paint unless user interacts
-    const delayMs = !isLanding ? 150 : isMobile ? 3800 : 3200;
+    const isNarrow = window.matchMedia('(max-width: 767px)').matches;
+    const delayMs = !isLanding ? 150 : isNarrow ? 2600 : 2200;
     const timerId = setTimeout(activate, delayMs);
 
     return cleanup;
-  }, [readyToMount3D, isMobile, isLanding]);
+  }, [readyToMount3D, isLanding]);
 
   return (
     <div
@@ -77,11 +62,7 @@ export default function PersistentWorld() {
       }}
       aria-hidden="true"
     >
-      {readyToMount3D && isMobile === true ? (
-        <MobileLandWorld ambient={!isLanding} />
-      ) : readyToMount3D && isMobile === false ? (
-        <DesktopLandWorld ambient={!isLanding} />
-      ) : null}
+      {readyToMount3D ? <LandWorld ambient={!isLanding} /> : null}
 
       {/* Landing owns its own lighter vignette; inner pages cross-fade a readability scrim */}
       <div

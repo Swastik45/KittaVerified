@@ -13,6 +13,7 @@ import {
   makeKathmanduGroundTexture,
 } from '@/components/world/kathmanduAssets';
 import { loadAndSwapTripoGlb, type TripoGlbPlacement } from '@/components/world/kathmanduGlbLoader';
+import { buildValleySignboard, VALLEY_SIGNBOARDS } from '@/components/world/kathmanduSignboard';
 import { buildChautara, buildDharaharaTower, buildMiniChaitya, buildNepalFieldPlot, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
 
 /**
@@ -44,7 +45,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // vertical FOV on portrait aspect ratios so the landscape keeps breathing room.
     const computeBaseFov = () => {
       const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
-      return aspect < 0.8 ? 59 : 55;
+      // Responsive portrait widening so narrow phones see the full valley, signboards & Himalayas
+      return aspect < 0.85 ? Math.min(78, 55 + (0.85 - aspect) * 56) : 55;
     };
     let baseFov = computeBaseFov();
     const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.2, 540);
@@ -1003,13 +1005,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       var tripoPagodaPlacements: TripoGlbPlacement[] = [];
       var tripoHimalayaMats: THREE.MeshStandardMaterial[] = [];
 
-      if (!isCoarsePointer) {
-        glbLoadTimers.push(
-          setTimeout(() => {
-            loadAndSwapTripoGlb(
-              envLoader,
-              scene,
-              '/models/himalayas.glb?v=6',
+      glbLoadTimers.push(
+        setTimeout(() => {
+          loadAndSwapTripoGlb(
+            envLoader,
+            scene,
+            '/models/himalayas.glb?v=6',
               [
                 { x: 0, y: -2, z: -268, targetHeight: 54, scaleX: 2.35, scaleZ: 1.05, yaw: 0, sink: 12.0 },
               ],
@@ -1027,8 +1028,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               }
             );
           }, 120)
-        );
-      }
+      );
 
       // Jholunge Pul suspension bridges with prayer flags spanning the valley river
       for (const bt of isCoarsePointer ? [0.34] : [0.24, 0.56]) {
@@ -1224,13 +1224,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       tripoPagodaPlacements.push({ x: 14.5, y: endPY, z: -170, targetHeight: 7.0, yaw: -0.32, sink: 0.22 });
 
       // Swap ALL 3 freshly regenerated, permanently upright & flat-bottomed TripoSR hero GLBs
-      if (!isCoarsePointer) {
-        glbLoadTimers.push(
-          setTimeout(() => {
-            loadAndSwapTripoGlb(
-              envLoader,
-              scene,
-              '/models/stupa.glb?v=5',
+      glbLoadTimers.push(
+        setTimeout(() => {
+          loadAndSwapTripoGlb(
+            envLoader,
+            scene,
+            '/models/stupa.glb?v=5',
               [{ x: 0, y: stupaY, z: stupaZ, targetHeight: 13.8, yaw: 0, sink: 0.08 }],
               [stupa],
               {
@@ -1242,7 +1241,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationSkirt: true,
                 foundationColor: 0x6e6458,
                 foundationDepth: 0.28,
-                castShadow: true,
+                castShadow: !isCoarsePointer,
               }
             );
           }, 80)
@@ -1263,7 +1262,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationSkirt: true,
                 foundationColor: 0x5d5247,
                 foundationDepth: 0.36,
-                castShadow: true,
+                castShadow: !isCoarsePointer,
               }
             );
           }, 130)
@@ -1284,12 +1283,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationSkirt: true,
                 foundationColor: 0x544a40,
                 foundationDepth: 0.42,
-                castShadow: true,
+                castShadow: !isCoarsePointer,
               }
             );
           }, 180)
-        );
-      }
+      );
 
       // Iconic extra Nepal cultural landmarks: Dharahara tower, Newari Patis, Darchog flag poles & Chaitya path
       const culturalMats = createCulturalPropMats(ktmMats);
@@ -1363,6 +1361,47 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         plot.rotation.y = pd.yaw;
         scene.add(plot);
       }
+
+      // Diegetic 3D Nepali trailhead signboards along the valley flight path (steps 02–05)
+      var signboardMats: THREE.MeshBasicMaterial[] = [];
+      // All 6 green-wood signboards positioned directly ahead of each camera chapter stop
+      // camT matches page.tsx section centers (0, 0.2, 0.4, 0.6, 0.8, 0.94) so clicking any
+      // bottom-dock link glides the camera straight to that readable poster!
+      const boardStops = [
+        { camT: 0.0, boardT: 0.075, side: 1, off: 2.2 },   // 01 Welcome (Day)
+        { camT: 0.2, boardT: 0.275, side: -1, off: 2.0 },  // 02 Verification (Morning)
+        { camT: 0.4, boardT: 0.475, side: 1, off: 2.0 },   // 03 Spatial Check (Golden Hour)
+        { camT: 0.6, boardT: 0.675, side: -1, off: 2.0 },  // 04 Trust Structure (Sunset)
+        { camT: 0.8, boardT: 0.875, side: 1, off: 2.0 },   // 05 Field to Deed (Dusk)
+        { camT: 0.91, boardT: 0.975, side: -1, off: 3.4 }, // 06 Deal & Malpot (Night, clear of Stupa!)
+      ];
+      const boardScale = isCoarsePointer ? 0.56 : 0.68;
+      boardStops.forEach((bs, idx) => {
+        const def = VALLEY_SIGNBOARDS[idx];
+        if (!def) return;
+        const pt = curve.getPointAt(bs.boardT);
+        const tan = curve.getTangentAt(bs.boardT);
+        const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+        const offDist = isCoarsePointer ? bs.off * 0.45 : bs.off;
+        const sx = pt.x + right.x * offDist * bs.side;
+        const sz = pt.z + right.z * offDist * bs.side;
+        const sy = terrainHeight(sx, sz);
+        const bScale = idx === 5 ? boardScale * 0.92 : boardScale;
+        const sb = buildValleySignboard(def, {
+          woodMat: ktmMats.darkWoodMat,
+          roofMat: ktmMats.roofTileMat,
+          stoneMat: ktmMats.stoneMat,
+        }, bScale);
+        // Every signboard firmly planted into terrain (zero floating!)
+        sb.group.position.set(sx, sy - 0.22, sz);
+        const camStop = curve.getPointAt(bs.camT);
+        sb.group.lookAt(camStop.x, sy + 2.2, camStop.z);
+        scene.add(sb.group);
+        signboardMats.push(sb.faceMat);
+        disposables.push(sb.faceMat, sb.texture);
+        // Lantern crowns well above roof ridge so no orb ever blocks text
+        addNightLantern(sx, sy + bScale * 8.4, sz, 1.15, 22 + idx * 3);
+      });
 
       addVillageLight(-12, terrainHeight(-12, -166) + 5.2, -166, 38, 52, 12.4);
       addVillageLight(14, terrainHeight(14, -172) + 5.2, -172, 38, 52, 15.1);
@@ -1749,7 +1788,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         : progressAt(window.scrollY);
       // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
       currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 1.4 : 5.5, delta);
-      const p = Math.min(currentScroll, 0.94);
+      const p = Math.min(currentScroll, 0.915);
 
       curve.getPointAt(p, camPos);
       curve.getPointAt(Math.min(p + 0.045, 1), lookPos);
@@ -1761,7 +1800,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const desiredY = Math.max(camPos.y + mobileDrop + mouseY * 0.55 * motion + bob, floorY);
 
       camera.position.set(camPos.x + mouseX * 0.9 * motion, desiredY, camPos.z);
-      camera.lookAt(lookPos.x, Math.max(lookPos.y - 1.4, terrainHeight(lookPos.x, lookPos.z) + 1.2), lookPos.z);
+      const endBlend = THREE.MathUtils.smoothstep(p, 0.84, 0.94);
+      const lookY = Math.max(lookPos.y - 1.4 - endBlend * 2.2, terrainHeight(lookPos.x, lookPos.z) + 1.8 - endBlend * 1.4);
+      camera.lookAt(lookPos.x - endBlend * 1.2, lookY, lookPos.z);
       camera.rotation.z += -tangent.x * 0.11 * motion;
 
       // Continuous scroll-driven time-of-day: Day → Golden Hour → Dusk → Starry Night
@@ -1840,6 +1881,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // Kathmandu Valley night windows, golden stupa sheen, Himalayan sunset alpenglow & flag breeze
       const alpenglow = Math.max(0, 1 - Math.abs(tod - 0.52) / 0.24);
       ktmMats.updateNight(nightFactor, alpenglow, t, motion);
+      for (const sm of signboardMats) {
+        sm.color.setRGB(1 - nightFactor * 0.14, 1 - nightFactor * 0.18, 1 - nightFactor * 0.24);
+      }
       for (const hm of tripoHimalayaMats) {
         hm.emissive.copy(ktmMats.peakSnowMat.emissive);
         hm.emissiveIntensity = 0.18 + alpenglow * 0.45 + nightFactor * 0.32;
