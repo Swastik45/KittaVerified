@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 
@@ -19,12 +19,29 @@ const LandWorld = dynamic(() => import('@/components/LandWorld'), {
  * '/' ↔ '/login' ↔ '/signup' ↔ '/dashboard' ↔ '/map' ↔ '/list-parcel' ↔ '/inbox' ↔ '/legal'.
  *
  * Uses one unified Kathmandu Valley 3D world (LandWorld) across desktop and
- * mobile with zero splash screen on refresh (hero GLBs persist in Cache API).
+ * mobile. On refresh, immediately paints the last pure-3D WebGL frame snapshot
+ * from sessionStorage so there is never a blank blue sky while WebGL re-initializes.
  */
 export default function PersistentWorld() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
   const isAuth = pathname === '/login' || pathname === '/signup';
+  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [frameReady, setFrameReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem('kitta:valley-snapshot');
+      if (saved && saved.startsWith('data:image/jpeg;base64,')) {
+        setSnapshot(saved);
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+    const onFirstFrame = () => setFrameReady(true);
+    window.addEventListener('kitta:first-frame', onFirstFrame);
+    return () => window.removeEventListener('kitta:first-frame', onFirstFrame);
+  }, []);
 
   return (
     <div
@@ -36,6 +53,17 @@ export default function PersistentWorld() {
       }}
       aria-hidden="true"
     >
+      {/* Instant 0ms pure-3D snapshot shown during hard refresh until live WebGL paints frame 1 */}
+      {isLanding && snapshot ? (
+        <img
+          src={snapshot}
+          alt=""
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-200 ${
+            frameReady ? 'opacity-0' : 'opacity-100'
+          }`}
+        />
+      ) : null}
+
       <LandWorld ambient={!isLanding} />
 
       {/* Landing owns its own light vignette; inner pages cross-fade a readability scrim */}

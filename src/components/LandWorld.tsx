@@ -2101,6 +2101,21 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       if (!firstFramePainted) {
         firstFramePainted = true;
         renderer.domElement.style.opacity = '1';
+        window.dispatchEvent(new CustomEvent('kitta:first-frame'));
+        // Capture a pure-3D snapshot once hero GLBs are rendered for 0ms instant paint on refresh
+        glbLoadTimers.push(
+          setTimeout(() => {
+            try {
+              renderer.render(scene, camera);
+              const snap = renderer.domElement.toDataURL('image/jpeg', 0.55);
+              if (snap.length < 260_000) {
+                window.sessionStorage.setItem('kitta:valley-snapshot', snap);
+              }
+            } catch {
+              // Ignore storage quota or tainted-canvas errors
+            }
+          }, 1200)
+        );
       }
     };
     frame = requestAnimationFrame(animate);
