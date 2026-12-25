@@ -13,7 +13,6 @@ import {
   makeKathmanduGroundTexture,
 } from '@/components/world/kathmanduAssets';
 import { loadAndSwapTripoGlb, type TripoGlbPlacement } from '@/components/world/kathmanduGlbLoader';
-import { buildValleySignboard, VALLEY_SIGNBOARDS } from '@/components/world/kathmanduSignboard';
 import { buildChautara, buildDharaharaTower, buildMiniChaitya, buildNepalFieldPlot, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
 
 /**
@@ -846,6 +845,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     disposables.push(roadMat);
     scene.add(buildRibbon(ROAD_OFFSET, ROAD_WIDTH, 0.18, roadMat));
 
+
     // Open valley & overlook sightline clearings (no floating pins/quads/arrows)
     const parcelCenters: { x: number; z: number; r: number }[] = [
       { x: 0, z: -166, r: 9.5 },
@@ -1504,50 +1504,65 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         scene.add(plot);
       }
 
-      // Diegetic 3D Nepali trailhead signboards along the valley flight path (steps 02–05)
-      var signboardMats: THREE.MeshBasicMaterial[] = [];
-      var signboardHitMeshes: THREE.Object3D[] = [];
-      // All 6 green-wood signboards positioned directly ahead of each camera chapter stop
-      // camT matches page.tsx section centers (0, 0.2, 0.4, 0.6, 0.8, 0.94) so clicking any
-      // bottom-dock link glides the camera straight to that readable poster!
-      const boardStops = [
-        { camT: 0.0, boardT: 0.068, side: 1, off: 4.5 },   // 01 Scope (right roadside, road & river open!)
-        { camT: 0.2, boardT: 0.270, side: -1, off: 4.1 },  // 02 Privacy (left riverside shoulder)
-        { camT: 0.4, boardT: 0.470, side: 1, off: 4.5 },   // 03 Rules (right roadside)
-        { camT: 0.6, boardT: 0.670, side: -1, off: 4.1 },  // 04 Review (left riverside shoulder)
-        { camT: 0.8, boardT: 0.865, side: 1, off: 4.5 },   // 05 Guide (right roadside)
-        { camT: 0.91, boardT: 0.962, side: -1, off: 4.6 }, // 06 Malpot (left roadside, clear of Stupa!)
+      // Small forest-green wood & brass nameplates beside each landmark and temple
+      const addLandmarkPlaque = (label: string, x: number, z: number, faceX: number, faceZ: number, scale = 1.0) => {
+        const c = document.createElement('canvas');
+        c.width = 768;
+        c.height = 168;
+        const ctx = c.getContext('2d')!;
+        ctx.fillStyle = '#06180f';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = '#f0ca69';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(12, 12, c.width - 24, c.height - 24);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 56px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, c.width / 2, c.height / 2 + 2);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        const faceMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false });
+        const boardGeo = new THREE.BoxGeometry(3.8 * scale, 0.84 * scale, 0.1 * scale);
+        const postGeo = new THREE.CylinderGeometry(0.06 * scale, 0.075 * scale, 2.0 * scale, 8);
+        const grp = new THREE.Group();
+        const post = new THREE.Mesh(postGeo, ktmMats.darkWoodMat);
+        post.position.y = 1.0 * scale;
+        grp.add(post);
+        const plate = new THREE.Mesh(boardGeo, faceMat);
+        plate.position.y = 2.05 * scale;
+        grp.add(plate);
+        const sy = terrainHeight(x, z);
+        grp.position.set(x, sy - 0.12, z);
+        grp.lookAt(faceX, sy + 2.05 * scale, faceZ);
+        scene.add(grp);
+        registerObstacle(x, z, 0.85);
+        disposables.push(tex, faceMat, boardGeo, postGeo);
+      };
+
+      // Place compact nameplates on the RIGHT side of the road so they never sit behind left-side text cards
+      const plaqueDefs: { t: number; side: number; off: number; label: string; scale?: number }[] = [
+        { t: 0.14, side: 1, off: 8.8, label: 'Newari Pagoda' },
+        { t: 0.24, side: 1, off: 5.4, label: 'Jholunge Pul Bridge' },
+        { t: 0.31, side: 1, off: 6.4, label: 'Newari Pati' },
+        { t: 0.36, side: 1, off: 6.0, label: 'Mid-Valley Pagoda' },
+        { t: 0.50, side: 1, off: 6.2, label: 'Village Chautara' },
+        { t: 0.56, side: 1, off: 5.6, label: 'Bagmati Suspension' },
+        { t: 0.65, side: 1, off: 6.4, label: 'Hillside Pati' },
+        { t: 0.83, side: 1, off: 6.2, label: 'Dharahara Tower' },
+        { t: 0.94, side: 1, off: 6.2, label: 'Swayambhunath Stupa', scale: 1.08 },
       ];
-      const boardScale = isCoarsePointer ? 0.56 : 0.66;
-      boardStops.forEach((bs, idx) => {
-        const def = VALLEY_SIGNBOARDS[idx];
-        if (!def) return;
-        const pt = curve.getPointAt(bs.boardT);
-        const tan = curve.getTangentAt(bs.boardT);
+      for (const pd of plaqueDefs) {
+        const pt = curve.getPointAt(pd.t);
+        const tan = curve.getTangentAt(pd.t);
         const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-        // Keep signboards strictly off the paved road even on narrow mobile viewports
-        const offDist = isCoarsePointer ? Math.max(bs.off * 0.84, ROAD_WIDTH * 0.5 + 0.85) : bs.off;
-        const sx = pt.x + right.x * offDist * bs.side;
-        const sz = pt.z + right.z * offDist * bs.side;
-        const sy = terrainHeight(sx, sz);
-        const bScale = idx === 5 ? boardScale * 0.92 : boardScale;
-        const sb = buildValleySignboard(def, {
-          woodMat: ktmMats.darkWoodMat,
-          roofMat: ktmMats.roofTileMat,
-          stoneMat: ktmMats.stoneMat,
-        }, bScale, idx);
-        // Planted firmly beside the road shoulder (zero floating, never blocks road)
-        sb.group.position.set(sx, sy - 0.22, sz);
-        // Angle slightly toward the oncoming walker on the road so face reads front-on while standing sideways
-        const camStop = curve.getPointAt(bs.camT);
-        sb.group.lookAt(camStop.x + right.x * 0.55 * bs.side, sy + 2.35, camStop.z + right.z * 0.55 * bs.side);
-        scene.add(sb.group);
-        registerObstacle(sx, sz, 2.0);
-        signboardMats.push(sb.faceMat);
-        signboardHitMeshes.push(...sb.hitMeshes);
-        disposables.push(sb.faceMat, sb.texture);
-        addNightLantern(sx, sy + bScale * 8.4, sz, 1.15, 22 + idx * 3);
-      });
+        const px = pt.x + right.x * pd.off * pd.side;
+        const pz = pt.z + right.z * pd.off * pd.side;
+        if (isNearCorridor(px, pz, roadPts, ROAD_WIDTH * 0.62)) continue;
+        const facePt = curve.getPointAt(Math.max(0, pd.t - 0.08));
+        addLandmarkPlaque(pd.label, px, pz, facePt.x, facePt.z, pd.scale ?? 0.92);
+      }
 
       addVillageLight(-12, terrainHeight(-12, -166) + 5.2, -166, 38, 52, 12.4);
       addVillageLight(14, terrainHeight(14, -172) + 5.2, -172, 38, 52, 15.1);
@@ -1606,7 +1621,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       placeGlbGroup('/models/Bush_1.glb', endBushes);
       placeGlbGroup('/models/Rock_3.glb', endRocks);
 
-      // Subtle distant valley lanterns right below the moon for deep night horizon atmosphere
+            // Subtle distant valley lanterns right below the moon for deep night horizon atmosphere
       const distantGlows: [number, number][] = [
         [-34, -210],
         [-10, -218],
@@ -1874,38 +1889,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     window.addEventListener('resize', onResize);
 
-    // Interactive 3D signboard raycaster (click/tap opens full slide modal on '/')
-    const raycaster = new THREE.Raycaster();
-    const pointerNdc = new THREE.Vector2();
-    const isBlockedTarget = (t: EventTarget | null) =>
-      t instanceof Element && Boolean(t.closest('a, button, header, nav, [data-signboard-modal]'));
-    const onWorldClick = (ev: MouseEvent) => {
-      if (ambientRef.current || signboardHitMeshes.length === 0 || isBlockedTarget(ev.target)) return;
-      pointerNdc.x = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-      pointerNdc.y = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(signboardHitMeshes, false);
-      if (hits.length > 0) {
-        const idx = hits[0].object.userData.signboardIndex;
-        if (typeof idx === 'number') {
-          window.dispatchEvent(new CustomEvent('kitta:open-signboard', { detail: { index: idx } }));
-        }
-      }
-    };
-    const onWorldHover = (ev: PointerEvent) => {
-      if (isCoarsePointer || ambientRef.current || signboardHitMeshes.length === 0) return;
-      if (isBlockedTarget(ev.target)) {
-        document.body.style.cursor = '';
-        return;
-      }
-      pointerNdc.x = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
-      pointerNdc.y = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(signboardHitMeshes, false);
-      document.body.style.cursor = hits.length > 0 ? 'pointer' : '';
-    };
-    window.addEventListener('click', onWorldClick);
-    window.addEventListener('pointermove', onWorldHover, { passive: true });
+    
     window.addEventListener('orientationchange', onResize);
     window.addEventListener('mousemove', onMouseMove);
 
@@ -1968,12 +1952,11 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const target = isAmbient
         ? (Math.sin(t * 0.025) * 0.5 + 0.5) * 0.58 + 0.06
         : progressAt(window.scrollY);
-      // Frame-rate independent damping — same feel at 60/90/120 Hz or 30 fps mobile
+      // Frame-rate independent damping with calm walking speed cap (no running/shake)
       const nextScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 0.85 : 1.55, delta);
-      // Cap forward pace so fast wheel flicks feel like a calm walk, never a sprint
       const maxStep = delta * (isAmbient ? 0.04 : 0.13);
       currentScroll += THREE.MathUtils.clamp(nextScroll - currentScroll, -maxStep, maxStep);
-      const p = Math.min(currentScroll, 0.915);
+      const p = THREE.MathUtils.clamp(currentScroll, 0, 0.915);
 
       curve.getPointAt(p, camPos);
       curve.getPointAt(Math.min(p + 0.055, 1), lookPos);
@@ -2013,7 +1996,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const desiredY = terrainHeight(wx, wz) + eyeHeight + endBlend * 1.15 + stepBob;
       camera.position.set(wx, desiredY, wz);
 
-      // First-person look-ahead along road + gentle mouse head-turn (level horizon)
+      // Clean road-aligned forward view with gentle mouse parallax (level horizon)
       const lookX = lookPos.x + camRight.x * (mouseX * 1.35 * motion) - endBlend * 0.9;
       const lookZ = lookPos.z + camRight.z * (mouseX * 1.35 * motion);
       const lookY = terrainHeight(lookPos.x, lookPos.z) + 2.45 + endBlend * 0.85 + mouseY * 0.45 * motion;
@@ -2095,10 +2078,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // Kathmandu Valley night windows, golden stupa sheen, Himalayan sunset alpenglow & flag breeze
       const alpenglow = Math.max(0, 1 - Math.abs(tod - 0.52) / 0.24);
       ktmMats.updateNight(nightFactor, alpenglow, t, motion);
-      for (const sm of signboardMats) {
-        sm.color.setRGB(1 - nightFactor * 0.14, 1 - nightFactor * 0.18, 1 - nightFactor * 0.24);
-      }
-      for (const hm of tripoHimalayaMats) {
+            for (const hm of tripoHimalayaMats) {
         hm.emissive.copy(ktmMats.peakSnowMat.emissive);
         hm.emissiveIntensity = 0.18 + alpenglow * 0.45 + nightFactor * 0.32;
       }
@@ -2221,8 +2201,6 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       cancelAnimationFrame(resizeRaf);
       bodyObserver.disconnect();
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('click', onWorldClick);
-      window.removeEventListener('pointermove', onWorldHover);
       document.body.style.cursor = '';
       window.removeEventListener('orientationchange', onResize);
       window.removeEventListener('mousemove', onMouseMove);

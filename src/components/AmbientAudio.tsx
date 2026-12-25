@@ -50,44 +50,52 @@ export default function AmbientAudio() {
     }
   };
 
-  const playBirdCall = () => {
+  const playBirdCall = (distant = false) => {
     const ctx = ctxRef.current;
     const master = masterRef.current;
     if (!ctx || !master || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
-    const notes = 2 + (Math.random() > 0.55 ? 1 : 0);
-    const baseFreq = 2200 + Math.random() * 1100;
+    const notes = 2 + (Math.random() > 0.45 ? 1 : 0);
+    const baseFreq = (distant ? 2600 : 2100) + Math.random() * 1200;
+    const peak = distant ? 0.075 : 0.16;
 
     for (let i = 0; i < notes; i++) {
-      const start = now + i * (0.14 + Math.random() * 0.08);
-      const dur = 0.09 + Math.random() * 0.07;
+      const start = now + i * (0.12 + Math.random() * 0.09);
+      const dur = 0.085 + Math.random() * 0.075;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      const f0 = baseFreq * (1 + i * 0.08 + (Math.random() - 0.5) * 0.08);
+      const f0 = baseFreq * (1 + i * 0.09 + (Math.random() - 0.5) * 0.08);
       osc.frequency.setValueAtTime(f0, start);
       osc.frequency.exponentialRampToValueAtTime(
-        f0 * (Math.random() > 0.35 ? 1.28 : 0.84),
+        f0 * (Math.random() > 0.35 ? 1.3 : 0.82),
         start + dur
       );
 
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.11, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.03);
+      gain.gain.exponentialRampToValueAtTime(peak, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur + 0.035);
 
       osc.connect(gain);
       gain.connect(master);
       osc.start(start);
       osc.stop(start + dur + 0.05);
     }
+
+    // Occasional distant bird answering back for a natural valley chorus
+    if (!distant && Math.random() > 0.55) {
+      window.setTimeout(() => {
+        if (!userMutedRef.current) playBirdCall(true);
+      }, 480 + Math.random() * 520);
+    }
   };
 
   const scheduleBirds = (first = false) => {
-    const delay = first ? 450 : 2800 + Math.random() * 3800;
+    const delay = first ? 280 : 1200 + Math.random() * 1900;
     birdTimerRef.current = window.setTimeout(() => {
-      playBirdCall();
+      playBirdCall(false);
       scheduleBirds(false);
     }, delay);
   };
@@ -98,24 +106,44 @@ export default function AmbientAudio() {
     if (!ctx || !master || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
-    const freq = PENTATONIC_HZ[Math.floor(Math.random() * PENTATONIC_HZ.length)];
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
+    const count = 2 + (Math.random() > 0.55 ? 1 : 0);
+    let idx = Math.floor(Math.random() * PENTATONIC_HZ.length);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.15, now + 0.14);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.2);
+    for (let i = 0; i < count; i++) {
+      const start = now + i * (0.55 + Math.random() * 0.25);
+      const freq = PENTATONIC_HZ[idx];
+      idx = Math.min(PENTATONIC_HZ.length - 1, Math.max(0, idx + (Math.random() > 0.45 ? 1 : -1)));
 
-    osc.connect(gain);
-    gain.connect(master);
-    osc.start(now);
-    osc.stop(now + 4.4);
+      // Warm fundamental + delicate harmonic overtone (soft singing-bowl / bell timbre)
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overGain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, start);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, start);
+      overGain.gain.value = 0.16;
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.44, start + 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 4.1);
+
+      osc1.connect(gain);
+      osc2.connect(overGain);
+      overGain.connect(gain);
+      gain.connect(master);
+
+      osc1.start(start);
+      osc2.start(start);
+      osc1.stop(start + 4.0);
+      osc2.stop(start + 4.0);
+    }
   };
 
   const scheduleChime = (first = false) => {
-    const delay = first ? 1800 : 8500 + Math.random() * 6500;
+    const delay = first ? 450 : 2400 + Math.random() * 1500;
     chimeTimerRef.current = window.setTimeout(() => {
       playChimeOnce();
       scheduleChime(false);
@@ -143,18 +171,29 @@ export default function AmbientAudio() {
 
     const riverFilter = ctx.createBiquadFilter();
     riverFilter.type = 'bandpass';
-    riverFilter.frequency.value = 520;
+    riverFilter.frequency.value = 620;
     riverFilter.Q.value = 0.7;
 
     const riverLfo = ctx.createOscillator();
     riverLfo.frequency.value = 0.09;
     const riverLfoGain = ctx.createGain();
-    riverLfoGain.gain.value = 85;
+    riverLfoGain.gain.value = 95;
     riverLfo.connect(riverLfoGain);
     riverLfoGain.connect(riverFilter.frequency);
 
     const riverGain = ctx.createGain();
-    riverGain.gain.value = 0.14;
+    riverGain.gain.value = 0.072;
+
+    // Gentle higher trickle / soft waterfall shimmer
+    const fallFilter = ctx.createBiquadFilter();
+    fallFilter.type = 'bandpass';
+    fallFilter.frequency.value = 1450;
+    fallFilter.Q.value = 1.1;
+    const fallGain = ctx.createGain();
+    fallGain.gain.value = 0.022;
+    riverSource.connect(fallFilter);
+    fallFilter.connect(fallGain);
+    fallGain.connect(master);
 
     riverSource.connect(riverFilter);
     riverFilter.connect(riverGain);
@@ -177,7 +216,7 @@ export default function AmbientAudio() {
     windLfoGain.connect(windFilter.frequency);
 
     const windGain = ctx.createGain();
-    windGain.gain.value = 0.09;
+    windGain.gain.value = 0.032;
 
     windSource.connect(windFilter);
     windFilter.connect(windGain);
@@ -209,7 +248,7 @@ export default function AmbientAudio() {
     const now = ctx.currentTime;
     masterRef.current.gain.cancelScheduledValues(now);
     masterRef.current.gain.setValueAtTime(Math.max(masterRef.current.gain.value, 0.0001), now);
-    masterRef.current.gain.exponentialRampToValueAtTime(0.68, now + 0.55);
+    masterRef.current.gain.exponentialRampToValueAtTime(0.85, now + 0.55);
     if (!startedRef.current) {
       startedRef.current = true;
       playChimeOnce();
