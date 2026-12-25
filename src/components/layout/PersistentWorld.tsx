@@ -72,7 +72,7 @@ export default function PersistentWorld() {
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
       style={{
         background: isLanding
-          ? 'linear-gradient(180deg, #10549a 0%, #2e82c6 28%, #76b9df 56%, #c6e2f2 82%, #fff3d4 100%)'
+          ? 'linear-gradient(180deg, #1565c0 0%, #2e8ae0 32%, #6cb8f0 64%, #b3e0fa 86%, #fff4d6 100%)'
           : 'linear-gradient(180deg, #122130 0%, #1d323a 42%, #2b3c35 76%, #18231e 100%)',
       }}
       aria-hidden="true"

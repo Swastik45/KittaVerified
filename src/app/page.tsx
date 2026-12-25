@@ -117,7 +117,7 @@ export default function HomePage() {
       // Extra soft glare protection during bright DAY / MORNING scenes; fades out smoothly by SUNSET/NIGHT
       if (dayScrimRef.current) {
         const glare = Math.max(0, 1 - progress / 0.55);
-        dayScrimRef.current.style.opacity = (glare * 0.34).toFixed(3);
+        dayScrimRef.current.style.opacity = (glare * 0.04).toFixed(3);
       }
 
       sectionRefs.current.forEach((sec, idx) => {
@@ -170,7 +170,7 @@ export default function HomePage() {
         className="fixed inset-0 z-[1] pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 84% 74% at 50% 48%, rgba(4,10,8,0.28) 0%, rgba(4,10,8,0.52) 65%, rgba(4,10,8,0.82) 100%)',
+            'radial-gradient(ellipse 84% 74% at 50% 48%, rgba(4,10,8,0.04) 0%, rgba(4,10,8,0.16) 68%, rgba(4,10,8,0.42) 100%)',
         }}
         aria-hidden="true"
       />
@@ -178,15 +178,15 @@ export default function HomePage() {
       <div
         ref={dayScrimRef}
         className="fixed inset-0 z-[1] bg-[#060c0a] pointer-events-none transition-opacity duration-150"
-        style={{ opacity: 0.34 }}
+        style={{ opacity: 0.04 }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 top-0 h-28 z-[1] bg-gradient-to-b from-black/72 to-transparent pointer-events-none"
+        className="fixed inset-x-0 top-0 h-28 z-[1] bg-gradient-to-b from-black/48 to-transparent pointer-events-none"
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 bottom-0 h-44 z-[1] bg-gradient-to-t from-black/78 to-transparent pointer-events-none"
+        className="fixed inset-x-0 bottom-0 h-44 z-[1] bg-gradient-to-t from-black/52 to-transparent pointer-events-none"
         aria-hidden="true"
       />
 

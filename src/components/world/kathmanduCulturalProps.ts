@@ -192,3 +192,70 @@ export function buildDharaharaTower(mats: CulturalPropMats, height = 16.5): THRE
 
   return g;
 }
+
+/**
+ * Iconic Nepali Chautara — two-tier square stone resting platform with a shady Peepal/Banyan tree.
+ */
+export function buildChautara(mats: CulturalPropMats, treeMat: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const base1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.52, 4.2), mats.stoneMat);
+  base1.position.y = 0.2;
+  g.add(base1);
+
+  const base2 = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.44, 3.0), mats.stoneMat);
+  base2.position.y = 0.68;
+  g.add(base2);
+
+  // Trunk & lush layered canopy
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.8, 7), mats.woodMat);
+  trunk.position.y = 2.1;
+  g.add(trunk);
+
+  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), treeMat);
+  c1.position.set(0, 3.75, 0);
+  c1.scale.set(1.25, 0.78, 1.15);
+  g.add(c1);
+
+  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), treeMat);
+  c2.position.set(0.85, 4.25, 0.55);
+  c2.scale.set(1.1, 0.72, 1.0);
+  g.add(c2);
+
+  const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), treeMat);
+  c3.position.set(-0.8, 4.05, -0.5);
+  c3.scale.set(1.05, 0.74, 1.0);
+  g.add(c3);
+
+  return g;
+}
+
+/**
+ * Raised golden Tori (mustard) or lush paddy terrace plot bordered by low earthen bunds.
+ */
+export function buildNepalFieldPlot(
+  width: number,
+  depth: number,
+  cropMat: THREE.Material,
+  bundMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const crop = new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, depth), cropMat);
+  crop.position.y = 0.08;
+  crop.receiveShadow = true;
+  g.add(crop);
+
+  const bh = 0.22;
+  const bt = 0.24;
+  for (const [bx, bz, bw, bd] of [
+    [0, depth * 0.5, width + bt, bt],
+    [0, -depth * 0.5, width + bt, bt],
+    [width * 0.5, 0, bt, depth],
+    [-width * 0.5, 0, bt, depth],
+  ]) {
+    const bund = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bundMat);
+    bund.position.set(bx, bh * 0.5, bz);
+    bund.receiveShadow = true;
+    g.add(bund);
+  }
+  return g;
+}

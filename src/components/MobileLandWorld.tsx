@@ -13,7 +13,7 @@ import {
   makeKathmanduGroundTexture,
 } from '@/components/world/kathmanduAssets';
 import { loadAndSwapTripoGlb, type TripoGlbPlacement } from '@/components/world/kathmanduGlbLoader';
-import { buildDharaharaTower, buildMiniChaitya, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
+import { buildChautara, buildDharaharaTower, buildMiniChaitya, buildNepalFieldPlot, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
 
 /**
  * MobileLandWorld — dedicated, sleek 3D Day → Night Nepal valley crafted
@@ -41,8 +41,7 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
     // Renderer & camera (sharp, cool-running mobile configuration)
     // ---------------------------------------------------------------
     const scene = new THREE.Scene();
-    const fog = new THREE.FogExp2(0x8fa88c, 0.0062);
-    scene.fog = fog;
+    scene.fog = null;
 
     const camera = new THREE.PerspectiveCamera(
       56,
@@ -98,66 +97,83 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
     const KEYS: TodKey[] = [
       {
         t: 0.0,
-        stops: ['#10549a', '#2e82c6', '#76b9df', '#c6e2f2', '#fff3d4'],
+        stops: ['#1565c0', '#2e8ae0', '#6cb8f0', '#b3e0fa', '#fff4d6'],
         fog: '#a7c6df',
-        hemiSky: '#f7fbff',
-        hemiGround: '#4a6b39',
+        hemiSky: '#fff6dc',
+        hemiGround: '#2f6a28',
         hemiInt: 1.9,
-        ambCol: '#e6f0da',
-        ambInt: 0.5,
+        ambCol: '#d4e6c2',
+        ambInt: 0.48,
         sunCol: '#fff0c8',
-        sunInt: 2.65,
+        sunInt: 2.85,
         cloudCol: '#ffffff',
-        cloudOp: 0.6,
-        riverEmissive: '#1b5f7d',
-        shimmerCol: '#f4fbff',
-        exposure: 1.22,
+        cloudOp: 0.56,
+        riverEmissive: '#1e6e8f',
+        shimmerCol: '#fff8e2',
+        exposure: 1.24,
       },
       {
-        t: 0.28,
-        stops: ['#194b82', '#3f76a8', '#8aa8b0', '#e3c088', '#fae2b4'],
-        fog: '#cbbba0',
+        t: 0.22,
+        stops: ['#1b72c8', '#479be0', '#89c4ea', '#f2dfb8', '#ffe8b0'],
+        fog: '#d8cfb2',
         hemiSky: '#fff2cf',
-        hemiGround: '#4a5e35',
-        hemiInt: 1.6,
-        ambCol: '#e8e0bc',
-        ambInt: 0.44,
-        sunCol: '#ffda98',
-        sunInt: 2.3,
-        cloudCol: '#fff0d6',
-        cloudOp: 0.54,
-        riverEmissive: '#234f66',
-        shimmerCol: '#fff2cc',
-        exposure: 1.16,
+        hemiGround: '#436b32',
+        hemiInt: 1.75,
+        ambCol: '#ebe0bc',
+        ambInt: 0.45,
+        sunCol: '#ffe29e',
+        sunInt: 2.6,
+        cloudCol: '#fff4da',
+        cloudOp: 0.55,
+        riverEmissive: '#22617d',
+        shimmerCol: '#fff0c8',
+        exposure: 1.21,
       },
       {
-        t: 0.54,
-        stops: ['#1b2847', '#4f4668', '#b5674e', '#ec8f52', '#ffc578'],
-        fog: '#a87054',
-        hemiSky: '#ffc48a',
-        hemiGround: '#453b2b',
+        t: 0.4,
+        stops: ['#2a4f8a', '#7a6fa0', '#e09a64', '#f7be6d', '#ffe199'],
+        fog: '#c9a074',
+        hemiSky: '#ffd99e',
+        hemiGround: '#4c4f2c',
+        hemiInt: 1.45,
+        ambCol: '#ebd0a0',
+        ambInt: 0.4,
+        sunCol: '#ffbe66',
+        sunInt: 2.25,
+        cloudCol: '#ffdda8',
+        cloudOp: 0.52,
+        riverEmissive: '#2e455c',
+        shimmerCol: '#ffd99e',
+        exposure: 1.17,
+      },
+      {
+        t: 0.56,
+        stops: ['#1d2445', '#5c3a62', '#c25e46', '#f08a48', '#ffc670'],
+        fog: '#aa7355',
+        hemiSky: '#ffc086',
+        hemiGround: '#42362a',
         hemiInt: 1.15,
         ambCol: '#dfad84',
-        ambInt: 0.36,
-        sunCol: '#ff964f',
-        sunInt: 1.65,
-        cloudCol: '#ffc194',
+        ambInt: 0.35,
+        sunCol: '#ff964a',
+        sunInt: 1.75,
+        cloudCol: '#ffc494',
         cloudOp: 0.48,
-        riverEmissive: '#3c2e40',
+        riverEmissive: '#3e2d40',
         shimmerCol: '#ffc894',
-        exposure: 1.1,
+        exposure: 1.12,
       },
       {
         t: 0.74,
-        stops: ['#0b142d', '#1d2d52', '#4c3c64', '#8e5a5c', '#c88062'],
+        stops: ['#0b142d', '#1e2d54', '#4c3b68', '#8a565a', '#c47a5e'],
         fog: '#353454',
         hemiSky: '#8698c9',
         hemiGround: '#262d3e',
         hemiInt: 0.94,
         ambCol: '#7a88b5',
-        ambInt: 0.4,
+        ambInt: 0.38,
         sunCol: '#f28252',
-        sunInt: 0.6,
+        sunInt: 0.55,
         cloudCol: '#9c8aa6',
         cloudOp: 0.34,
         riverEmissive: '#1b3150',
@@ -172,7 +188,7 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
         hemiGround: '#1e2c3d',
         hemiInt: 0.88,
         ambCol: '#587cab',
-        ambInt: 0.44,
+        ambInt: 0.42,
         sunCol: '#cbe0ff',
         sunInt: 1.3,
         cloudCol: '#3e5675',
@@ -418,9 +434,9 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
     const gGeo = new THREE.PlaneGeometry(126, 196, 48, 60);
     const pos = gGeo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
-    const mDeep = new THREE.Color(0x4b944a);
-    const mMid = new THREE.Color(0x5da853);
-    const mLight = new THREE.Color(0x78be5f);
+    const mDeep = new THREE.Color(0x327d29);
+    const mMid = new THREE.Color(0x4a9e33);
+    const mLight = new THREE.Color(0x63b83c);
     const mGold = new THREE.Color(0xd6b84c);
     const tmp = new THREE.Color();
 
@@ -655,6 +671,27 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
     dharahara.position.set(-14.5, terrainHeight(-14.5, -88) - 0.14, -88);
     scene.add(dharahara);
     addLantern(-14.5, terrainHeight(-14.5, -88) + 12.6, -88, 2.8, 13.2);
+
+    const peepalMat = new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.92, flatShading: true });
+    const mustardMat = new THREE.MeshStandardMaterial({ color: 0xe2bc32, roughness: 0.9 });
+    const paddyMat = new THREE.MeshStandardMaterial({ color: 0x5fb03a, roughness: 0.9 });
+    const bundMat = new THREE.MeshStandardMaterial({ color: 0x6e5d44, roughness: 0.96 });
+    disposables.push(peepalMat, mustardMat, paddyMat, bundMat);
+
+    const chautara = buildChautara(culturalMats, peepalMat);
+    chautara.position.set(11.5, terrainHeight(11.5, -24) - 0.1, -24);
+    chautara.rotation.y = -0.2;
+    scene.add(chautara);
+
+    for (const pd of [
+      { x: -12.5, z: -56, w: 6.8, d: 5.2, yaw: 0.18, golden: true },
+      { x: 14.5, z: -84, w: 7.2, d: 5.4, yaw: -0.15, golden: false },
+    ]) {
+      const plot = buildNepalFieldPlot(pd.w, pd.d, pd.golden ? mustardMat : paddyMat, bundMat);
+      plot.position.set(pd.x, terrainHeight(pd.x, pd.z) + 0.04, pd.z);
+      plot.rotation.y = pd.yaw;
+      scene.add(plot);
+    }
 
     const pati = buildNewariPati(culturalMats, 0.95);
     pati.position.set(8.5, terrainHeight(8.5, -34) - 0.1, -34);
@@ -916,7 +953,7 @@ export default function MobileLandWorld({ ambient = false }: { ambient?: boolean
         paintSky(kA, kB, kU);
       }
 
-      fog.color.copy(kA.fogC).lerp(kB.fogC, kU);
+      // Scene fog disabled for crisp mobile valley & Himalayan visibility
       hemi.color.copy(kA.hemiSkyC).lerp(kB.hemiSkyC, kU);
       hemi.groundColor.copy(kA.hemiGroundC).lerp(kB.hemiGroundC, kU);
       hemi.intensity = THREE.MathUtils.lerp(kA.hemiInt, kB.hemiInt, kU);

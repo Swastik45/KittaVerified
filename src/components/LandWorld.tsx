@@ -13,7 +13,7 @@ import {
   makeKathmanduGroundTexture,
 } from '@/components/world/kathmanduAssets';
 import { loadAndSwapTripoGlb, type TripoGlbPlacement } from '@/components/world/kathmanduGlbLoader';
-import { buildDharaharaTower, buildMiniChaitya, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
+import { buildChautara, buildDharaharaTower, buildMiniChaitya, buildNepalFieldPlot, buildNewariPati, buildPrayerFlagPole, createCulturalPropMats } from '@/components/world/kathmanduCulturalProps';
 
 /**
  * LandWorld — scroll-driven aerial flight over a stylised Nepal landscape.
@@ -37,7 +37,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     // Scene, camera, renderer
     // ---------------------------------------------------------------
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x738e6c, 0.0044);
+    scene.fog = null;
 
     // Portrait phones have a narrow horizontal FOV at 55° vertical, which makes
     // near objects (horses, trees, riverbank) loom huge over the text. Widen the
@@ -99,79 +99,99 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     const TOD_KEYS: SkyStopKey[] = [
       {
-        t: 0.0, // Crisp bright sunlit Nepal day
-        stops: ['#10549a', '#2e82c6', '#76b9df', '#c6e2f2', '#fff3d4'],
+        t: 0.0, // Crisp bright blue Himalayan day
+        stops: ['#1565c0', '#2e8ae0', '#6cb8f0', '#b3e0fa', '#fff4d6'],
         fog: '#a7c6df',
-        fogDensity: 0.0025,
-        hemiSky: '#f7fbff',
-        hemiGround: '#4a6b39',
-        hemiInt: 2.05,
-        amb: '#e6f0da',
+        fogDensity: 0.0,
+        hemiSky: '#fff6dc',
+        hemiGround: '#2f6a28',
+        hemiInt: 1.95,
+        amb: '#d4e6c2',
         ambInt: 0.48,
         sunCol: '#fff0c8',
-        sunInt: 3.35,
+        sunInt: 3.45,
         moonCol: '#9ec4d0',
         moonInt: 0.65,
         cloud: '#ffffff',
-        cloudOp: 0.6,
-        riverEmissive: '#1b5f7d',
-        shimmer: '#f4fbff',
+        cloudOp: 0.56,
+        riverEmissive: '#1e6e8f',
+        shimmer: '#fff8e2',
+        exposure: 1.28,
+      },
+      {
+        t: 0.22, // Warm blue sky transitioning to sunlit gold horizon
+        stops: ['#1b72c8', '#479be0', '#89c4ea', '#f2dfb8', '#ffe8b0'],
+        fog: '#d8cfb2',
+        fogDensity: 0.0,
+        hemiSky: '#fff2cf',
+        hemiGround: '#436b32',
+        hemiInt: 1.82,
+        amb: '#ebe0bc',
+        ambInt: 0.45,
+        sunCol: '#ffe29e',
+        sunInt: 3.2,
+        moonCol: '#9ec4d0',
+        moonInt: 0.65,
+        cloud: '#fff4da',
+        cloudOp: 0.55,
+        riverEmissive: '#22617d',
+        shimmer: '#fff0c8',
         exposure: 1.24,
       },
       {
-        t: 0.28, // Late morning / bright golden sun
-        stops: ['#194b82', '#3f76a8', '#8aa8b0', '#e3c088', '#fae2b4'],
-        fog: '#cbbba0',
-        fogDensity: 0.0028,
-        hemiSky: '#fff2cf',
-        hemiGround: '#4a5e35',
-        hemiInt: 1.72,
-        amb: '#e8e0bc',
-        ambInt: 0.42,
-        sunCol: '#ffda98',
-        sunInt: 2.9,
-        moonCol: '#8aaec4',
-        moonInt: 0.65,
-        cloud: '#fff0d6',
-        cloudOp: 0.56,
-        riverEmissive: '#234f66',
-        shimmer: '#fff2cc',
-        exposure: 1.18,
-      },
-      {
-        t: 0.52, // Deep amber sunset
-        stops: ['#1b2847', '#4f4668', '#b5674e', '#ec8f52', '#ffc578'],
-        fog: '#aa7355',
-        fogDensity: 0.0032,
-        hemiSky: '#ffc48a',
-        hemiGround: '#453b2b',
-        hemiInt: 1.2,
-        amb: '#dfad84',
-        ambInt: 0.34,
-        sunCol: '#ff964f',
-        sunInt: 2.1,
-        moonCol: '#7c8db8',
+        t: 0.4, // Golden hour: blue zenith melting into glowing amber-gold
+        stops: ['#2a4f8a', '#7a6fa0', '#e09a64', '#f7be6d', '#ffe199'],
+        fog: '#c9a074',
+        fogDensity: 0.0,
+        hemiSky: '#ffd99e',
+        hemiGround: '#4c4f2c',
+        hemiInt: 1.5,
+        amb: '#ebd0a0',
+        ambInt: 0.4,
+        sunCol: '#ffbe66',
+        sunInt: 2.75,
+        moonCol: '#8da2c4',
         moonInt: 0.62,
-        cloud: '#ffc194',
-        cloudOp: 0.5,
-        riverEmissive: '#3c2e40',
-        shimmer: '#ffc894',
-        exposure: 1.11,
+        cloud: '#ffdda8',
+        cloudOp: 0.54,
+        riverEmissive: '#2e455c',
+        shimmer: '#ffd99e',
+        exposure: 1.2,
       },
       {
-        t: 0.72, // Indigo dusk / twilight
-        stops: ['#0b142d', '#1d2d52', '#4c3c64', '#8e5a5c', '#c88062'],
+        t: 0.56, // Deep crimson-amber sunset (Himalayan alpenglow)
+        stops: ['#1d2445', '#5c3a62', '#c25e46', '#f08a48', '#ffc670'],
+        fog: '#aa7355',
+        fogDensity: 0.0,
+        hemiSky: '#ffc086',
+        hemiGround: '#42362a',
+        hemiInt: 1.18,
+        amb: '#dfad84',
+        ambInt: 0.35,
+        sunCol: '#ff964a',
+        sunInt: 2.15,
+        moonCol: '#7c8db8',
+        moonInt: 0.65,
+        cloud: '#ffc494',
+        cloudOp: 0.5,
+        riverEmissive: '#3e2d40',
+        shimmer: '#ffc894',
+        exposure: 1.14,
+      },
+      {
+        t: 0.74, // Deep indigo dusk / twilight
+        stops: ['#0b142d', '#1e2d54', '#4c3b68', '#8a565a', '#c47a5e'],
         fog: '#353454',
-        fogDensity: 0.0033,
+        fogDensity: 0.0,
         hemiSky: '#8698c9',
         hemiGround: '#262d3e',
         hemiInt: 0.94,
         amb: '#7a88b5',
         ambInt: 0.38,
         sunCol: '#f28252',
-        sunInt: 0.62,
+        sunInt: 0.55,
         moonCol: '#a6c7f5',
-        moonInt: 1.12,
+        moonInt: 1.15,
         cloud: '#9c8aa6',
         cloudOp: 0.34,
         riverEmissive: '#1b3150',
@@ -182,7 +202,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         t: 0.88, // Starry moonlit night
         stops: ['#050b1d', '#0c1a36', '#162c4d', '#223e5e', '#2d4d6b'],
         fog: '#142640',
-        fogDensity: 0.0034,
+        fogDensity: 0.0,
         hemiSky: '#7ca3d9',
         hemiGround: '#1e2c3d',
         hemiInt: 0.86,
@@ -202,7 +222,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         t: 1.0, // Deep velvet starry midnight
         stops: ['#020510', '#060f24', '#0c1c38', '#142a4c', '#1e3a5e'],
         fog: '#0d1a2e',
-        fogDensity: 0.0034,
+        fogDensity: 0.0,
         hemiSky: '#6e96cf',
         hemiGround: '#162230',
         hemiInt: 0.78,
@@ -421,11 +441,13 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(sunSpriteMat, sunCoreMat);
     const sunSprite = new THREE.Sprite(sunSpriteMat);
-    sunSprite.position.set(64, 118, -298);
-    sunSprite.scale.set(148, 148, 1);
+    sunSprite.position.set(-34, 82, -296);
+    sunSprite.scale.set(182, 182, 1);
+    sunSprite.renderOrder = 2;
     const sunCore = new THREE.Sprite(sunCoreMat);
-    sunCore.position.set(64, 118, -298);
-    sunCore.scale.set(36, 36, 1);
+    sunCore.position.set(-34, 82, -296);
+    sunCore.scale.set(52, 52, 1);
+    sunCore.renderOrder = 3;
     scene.add(sunSprite, sunCore);
 
     // Moon halo & core (rises smoothly as scroll enters dusk → night)
@@ -499,9 +521,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       return h;
     };
 
-    const MEADOW_DEEP = new THREE.Color(0x4b944a);
-    const MEADOW_MID = new THREE.Color(0x5da853);
-    const MEADOW_LIGHT = new THREE.Color(0x78be5f);
+    const MEADOW_DEEP = new THREE.Color(0x327d29);
+    const MEADOW_MID = new THREE.Color(0x4a9e33);
+    const MEADOW_LIGHT = new THREE.Color(0x63b83c);
     const MUSTARD_GOLD = new THREE.Color(0xd6b84c);
     const HILL_EARTH = new THREE.Color(0x888169);
 
@@ -602,7 +624,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const RIVER_OFFSET = -13.5;
     const RIVER_WIDTH = 5.6;
     const ROAD_OFFSET = 14.5;
-    const ROAD_WIDTH = 2.6;
+    const ROAD_WIDTH = 4.2;
 
     const riverPts: { x: number; z: number }[] = [];
     const roadPts: { x: number; z: number }[] = [];
@@ -712,11 +734,47 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH, 0.22, riverMat));
     scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.86, 0.27, riverShimmerMat));
 
-    const roadTex = makeNoiseTexture('#34363a', '#4c4f55', '#232529', 2200);
-    roadTex.repeat.set(1, 1);
+    const makeRoadTexture = () => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+      // Weathered charcoal-slate asphalt base
+      ctx.fillStyle = '#3d4147';
+      ctx.fillRect(0, 0, 256, 256);
+      // Subtle aggregate asphalt speckle
+      for (let i = 0; i < 3600; i++) {
+        const px = Math.random() * 256;
+        const py = Math.random() * 256;
+        ctx.fillStyle = Math.random() > 0.5 ? '#525760' : '#2b2e33';
+        ctx.globalAlpha = 0.35 + Math.random() * 0.35;
+        ctx.fillRect(px, py, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      // Soft dusty gravel shoulders on both edges
+      ctx.fillStyle = '#6f6655';
+      ctx.fillRect(0, 0, 256, 16);
+      ctx.fillRect(0, 240, 256, 16);
+      // Crisp slightly weathered white edge shoulder lines
+      ctx.fillStyle = 'rgba(242,240,232,0.85)';
+      ctx.fillRect(0, 22, 256, 7);
+      ctx.fillRect(0, 227, 256, 7);
+      // Dashed golden-yellow center lane stripe (U runs along road length)
+      ctx.fillStyle = 'rgba(244,200,72,0.92)';
+      ctx.fillRect(28, 123, 132, 10);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      disposables.push(tex);
+      return tex;
+    };
+    const roadTex = makeRoadTexture();
     const roadMat = new THREE.MeshStandardMaterial({
       map: roadTex,
-      roughness: 1,
+      roughness: 0.92,
+      metalness: 0.04,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
@@ -1272,6 +1330,40 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         }
       }
 
+      // Iconic Nepali Chautaras (Peepal/Banyan resting platforms) & golden Tori mustard / paddy field plots
+      const peepalMat = new THREE.MeshStandardMaterial({ color: 0x3f7d32, roughness: 0.92, flatShading: true });
+      const mustardMat = new THREE.MeshStandardMaterial({ color: 0xe2bc32, roughness: 0.9, flatShading: false });
+      const paddyMat = new THREE.MeshStandardMaterial({ color: 0x5fb03a, roughness: 0.9, flatShading: false });
+      const bundMat = new THREE.MeshStandardMaterial({ color: 0x6e5d44, roughness: 0.96 });
+      disposables.push(peepalMat, mustardMat, paddyMat, bundMat);
+
+      for (const [cx, cz, yaw] of [
+        [20, -24, 0.15],
+        [-19, -78, -0.2],
+        [21, -124, 0.28],
+      ]) {
+        const chautara = buildChautara(culturalMats, peepalMat);
+        chautara.position.set(cx, terrainHeight(cx, cz) - 0.12, cz);
+        chautara.rotation.y = yaw;
+        scene.add(chautara);
+      }
+
+      // Lush terraced mustard (Tori) & rice paddy plots filling open valley spaces beside the trail
+      const plotDefs = [
+        { x: 26, z: -38, w: 9.5, d: 7.5, yaw: 0.14, golden: true },
+        { x: 35, z: -46, w: 8.5, d: 6.5, yaw: 0.14, golden: false },
+        { x: -27, z: -56, w: 10.0, d: 7.0, yaw: -0.18, golden: true },
+        { x: 27, z: -86, w: 11.0, d: 8.0, yaw: 0.1, golden: true },
+        { x: 36, z: -96, w: 9.0, d: 6.8, yaw: 0.1, golden: false },
+        { x: -28, z: -122, w: 10.5, d: 7.2, yaw: -0.12, golden: false },
+      ];
+      for (const pd of plotDefs) {
+        const plot = buildNepalFieldPlot(pd.w, pd.d, pd.golden ? mustardMat : paddyMat, bundMat);
+        plot.position.set(pd.x, terrainHeight(pd.x, pd.z) + 0.04, pd.z);
+        plot.rotation.y = pd.yaw;
+        scene.add(plot);
+      }
+
       addVillageLight(-12, terrainHeight(-12, -166) + 5.2, -166, 38, 52, 12.4);
       addVillageLight(14, terrainHeight(14, -172) + 5.2, -172, 38, 52, 15.1);
       addVillageLight(0, terrainHeight(0, -172) + 8.5, -172, 48, 66, 18.2);
@@ -1620,7 +1712,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const runnerRight = new THREE.Vector3();
     const worldUp = new THREE.Vector3(0, 1, 0);
 
-    const fogExp = scene.fog as THREE.FogExp2;
+    // Fog removed per user request for crystal-clear valley & Himalayan visibility
     const tmpColorA = new THREE.Color();
     const tmpColorB = new THREE.Color();
     const sunsetHaloColor = new THREE.Color(0xff9c4a);
@@ -1700,9 +1792,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       const moonVis = THREE.MathUtils.smoothstep(tod, 0.56, 0.9);
       const sunPulse = Math.sin(t * 0.55) * motion;
 
-      // Sky fog & global lights
-      fogExp.color.copy(kA.fogC).lerp(kB.fogC, kU);
-      fogExp.density = THREE.MathUtils.lerp(kA.fogDensity, kB.fogDensity, kU);
+      // Global lights (scene fog disabled)
 
       hemi.color.copy(kA.hemiSkyC).lerp(kB.hemiSkyC, kU);
       hemi.groundColor.copy(kA.hemiGroundC).lerp(kB.hemiGroundC, kU);
@@ -1716,18 +1806,18 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // Sun arc descending gracefully into the right-center Himalayan saddle as you scroll
       // Stays high & unobstructed in upper-right sky during Day/Morning, kisses the crest at Sunset.
       const sunArcT = THREE.MathUtils.clamp(tod / 0.72, 0, 1);
-      const sunY = THREE.MathUtils.lerp(118, 22, sunArcT);
-      const sunX = THREE.MathUtils.lerp(64, 24, sunArcT);
+      const sunY = THREE.MathUtils.lerp(82, 20, sunArcT);
+      const sunX = THREE.MathUtils.lerp(-34, -8, sunArcT);
       sun.color.copy(kA.sunC).lerp(kB.sunC, kU);
       sun.intensity = Math.max(0, THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, kU) + sunPulse * 0.22 * sunVis);
       sun.position.set(sunX * 1.15, Math.max(sunY * 0.65, 6), 14);
 
       sunSprite.position.set(sunX, sunY, -298);
       sunCore.position.set(sunX, sunY, -298);
-      sunSpriteMat.opacity = (0.85 + sunPulse * 0.12) * sunVis;
+      sunSpriteMat.opacity = Math.min(1, (0.94 + sunPulse * 0.06) * sunVis);
       sunCoreMat.opacity = 1.0 * sunVis;
-      sunSprite.scale.setScalar(138 + sunPulse * 12);
-      sunCore.scale.setScalar(36 + sunPulse * 4);
+      sunSprite.scale.setScalar(182 + sunPulse * 12);
+      sunCore.scale.setScalar(52 + sunPulse * 4);
       // Warm amber tint on sun halo during sunset
       tmpColorA.setHex(0xffffff).lerp(sunsetHaloColor, THREE.MathUtils.smoothstep(tod, 0.2, 0.62));
       sunSpriteMat.color.copy(tmpColorA);
