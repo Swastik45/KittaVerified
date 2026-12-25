@@ -1004,6 +1004,28 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       var tripoPagodaFallbacks: THREE.Object3D[] = [];
       var tripoPagodaPlacements: TripoGlbPlacement[] = [];
       var tripoHimalayaMats: THREE.MeshStandardMaterial[] = [];
+      // Game-style loading screen progress reporter (tracks all 4 hero GLBs + safety timer)
+      let heroAssetsDone = 0;
+      const HERO_TOTAL = 4;
+      let worldReadySent = false;
+      const reportHeroAsset = (label: string) => {
+        heroAssetsDone = Math.min(HERO_TOTAL, heroAssetsDone + 1);
+        const progress = Math.round((heroAssetsDone / HERO_TOTAL) * 100);
+        window.dispatchEvent(new CustomEvent('kitta:world-progress', { detail: { progress, label } }));
+        if (heroAssetsDone >= HERO_TOTAL && !worldReadySent) {
+          worldReadySent = true;
+          setTimeout(() => window.dispatchEvent(new CustomEvent('kitta:world-ready')), 220);
+        }
+      };
+      glbLoadTimers.push(
+        setTimeout(() => {
+          if (!worldReadySent) {
+            worldReadySent = true;
+            window.dispatchEvent(new CustomEvent('kitta:world-progress', { detail: { progress: 100, label: 'Entering valley...' } }));
+            window.dispatchEvent(new CustomEvent('kitta:world-ready'));
+          }
+        }, 5500)
+      );
 
       glbLoadTimers.push(
         setTimeout(() => {
@@ -1025,6 +1047,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 emissive: 0x3b4e68,
                 emissiveIntensity: 0.22,
                 onMaterials: (m) => { tripoHimalayaMats = m; },
+              onLoaded: () => reportHeroAsset('Raising Himalayas...'),
               }
             );
           }, 120)
@@ -1242,6 +1265,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationColor: 0x6e6458,
                 foundationDepth: 0.28,
                 castShadow: !isCoarsePointer,
+                onLoaded: () => reportHeroAsset('Placing Swayambhunath Stupa...'),
               }
             );
           }, 80)
@@ -1263,6 +1287,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationColor: 0x5d5247,
                 foundationDepth: 0.36,
                 castShadow: !isCoarsePointer,
+                onLoaded: () => reportHeroAsset('Carving Newari Pagodas...'),
               }
             );
           }, 130)
@@ -1284,6 +1309,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 foundationColor: 0x544a40,
                 foundationDepth: 0.42,
                 castShadow: !isCoarsePointer,
+                onLoaded: () => reportHeroAsset('Opening valley trail...'),
               }
             );
           }, 180)

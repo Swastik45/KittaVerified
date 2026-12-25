@@ -63,6 +63,7 @@ export interface TripoGlbOptions {
   foundationColor?: number;
   foundationDepth?: number;
   onMaterials?: (mats: THREE.MeshStandardMaterial[]) => void;
+  onLoaded?: () => void;
 }
 
 /**
@@ -187,10 +188,12 @@ export function loadAndSwapTripoGlb(
       }
 
       opts.onMaterials?.(mats);
+      opts.onLoaded?.();
     },
     undefined,
     (err) => {
       console.warn('[kathmanduGlbLoader] Failed to load GLB:', url, err);
+      opts.onLoaded?.();
     }
   );
 }
