@@ -54,7 +54,7 @@ export async function POST(request: Request) {
         if (result.count !== 1) throw new Error('LISTING_ALREADY_REVIEWED');
         await tx.landVerification.updateMany({
           where: { listingId },
-          data: { status: 'REJECTED', rejectionReason: reason, verifiedByUserId: null, verifiedAt: null },
+          data: { status: 'REJECTED', rejectionReason: reason, verifiedByUserId: user.id, verifiedAt: new Date() },
         });
         return tx.parcelListing.findUnique({ where: { id: listingId } });
       });
