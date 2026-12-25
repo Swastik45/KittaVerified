@@ -89,6 +89,7 @@ export default function HomePage() {
   const [activeStep, setActiveStep] = useState(1);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
   const contentRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const dayScrimRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     fetch('/api/stats')
@@ -112,6 +113,12 @@ export default function HomePage() {
       const step = Math.min(6, Math.max(1, Math.round(progress * 5) + 1));
       setActiveStep(step);
 
+      // Extra soft glare protection during bright DAY / MORNING scenes; fades out smoothly by SUNSET/NIGHT
+      if (dayScrimRef.current) {
+        const glare = Math.max(0, 1 - progress / 0.55);
+        dayScrimRef.current.style.opacity = (glare * 0.34).toFixed(3);
+      }
+
       sectionRefs.current.forEach((sec, idx) => {
         const el = contentRefs.current[idx];
         if (!sec || !el) return;
@@ -125,8 +132,8 @@ export default function HomePage() {
         const opacity = Math.max(0, Math.min(1, 1 - Math.pow(dist * 1.25, 1.8)));
 
         // Gentle vertical parallax clamped so it never drifts into the header
-        const rawY = (center - vh * 0.5) * 0.04;
-        const translateY = Math.max(-24, Math.min(24, rawY));
+        const rawY = (center - vh * 0.5) * 0.032;
+        const translateY = Math.max(-18, Math.min(18, rawY));
 
         el.style.opacity = opacity.toFixed(3);
         el.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0)`;
@@ -162,36 +169,43 @@ export default function HomePage() {
         className="fixed inset-0 z-[1] pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 84% 74% at 50% 48%, rgba(4,10,8,0.12) 0%, rgba(4,10,8,0.38) 65%, rgba(4,10,8,0.74) 100%)',
+            'radial-gradient(ellipse 84% 74% at 50% 48%, rgba(4,10,8,0.28) 0%, rgba(4,10,8,0.52) 65%, rgba(4,10,8,0.82) 100%)',
         }}
         aria-hidden="true"
       />
+      {/* Dynamic glare shield: strengthens subtly during bright DAY/MORNING, fades out toward DUSK/NIGHT */}
       <div
-        className="fixed inset-x-0 top-0 h-24 z-[1] bg-gradient-to-b from-black/55 to-transparent pointer-events-none"
+        ref={dayScrimRef}
+        className="fixed inset-0 z-[1] bg-[#060c0a] pointer-events-none transition-opacity duration-150"
+        style={{ opacity: 0.34 }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-x-0 bottom-0 h-36 z-[1] bg-gradient-to-t from-black/62 to-transparent pointer-events-none"
+        className="fixed inset-x-0 top-0 h-28 z-[1] bg-gradient-to-b from-black/72 to-transparent pointer-events-none"
+        aria-hidden="true"
+      />
+      <div
+        className="fixed inset-x-0 bottom-0 h-44 z-[1] bg-gradient-to-t from-black/78 to-transparent pointer-events-none"
         aria-hidden="true"
       />
 
       <div className="relative z-10">
-        <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-5 md:px-14 py-4 md:py-6">
-          <Link href="/" className="flex items-center gap-3">
+        <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-4 sm:px-6 md:px-14 h-16 md:h-20 bg-[#060c0a]/72 backdrop-blur-md border-b border-white/[0.08]">
+          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_14px_rgba(52,211,153,1)]" />
-            <span className="text-sm font-semibold tracking-wider uppercase [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]">
+            <span className="text-xs sm:text-sm font-semibold tracking-wider uppercase whitespace-nowrap">
               KittaVerified
             </span>
           </Link>
-          <div className="flex items-center gap-3 sm:gap-5">
+          <div className="flex items-center gap-2.5 sm:gap-5">
             <AmbientAudio />
-            <span className="font-mono text-[10px] sm:text-xs text-neutral-200 uppercase tracking-wider sm:tracking-widest [text-shadow:0_2px_14px_rgba(0,0,0,0.95)] whitespace-nowrap">
+            <span className="font-mono text-[10px] sm:text-xs text-neutral-200 uppercase tracking-wider sm:tracking-widest whitespace-nowrap">
               <span className="hidden sm:inline">[ 0{activeStep} / 06 · {TIME_LABELS[activeStep - 1]} ]</span>
               <span className="sm:hidden">{TIME_LABELS[activeStep - 1]}</span>
             </span>
             <Link
               href="/login"
-              className="font-mono text-[11px] sm:text-xs tracking-wider text-neutral-100 hover:text-white transition-colors flex items-center gap-1 whitespace-nowrap [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]"
+              className="font-mono text-[11px] sm:text-xs tracking-wider text-neutral-100 hover:text-white transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <span>Sign In</span>
               <ArrowUpRight size={14} />
@@ -205,7 +219,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-24 md:pt-32 pb-10 md:pb-24"
         >
           <div
             ref={(el) => {
@@ -235,11 +249,25 @@ export default function HomePage() {
               </Link>
             </div>
             {/* Reserved min-h prevents layout shift when stats load */}
-            <p className="mt-5 md:mt-11 min-h-[1.1rem] font-mono text-[10px] md:text-xs leading-relaxed tracking-[0.16em] md:tracking-widest uppercase text-neutral-200 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
-              {stats
-                ? `${stats.liveListings} live parcels · ${stats.verifiedDocuments} docs verified · ${stats.totalHectares} ha listed`
-                : '\u00A0'}
-            </p>
+            <div className="mt-5 md:mt-11 min-h-[1.25rem] flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[10px] md:text-xs tracking-[0.12em] md:tracking-widest uppercase text-neutral-100 [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
+              {stats ? (
+                <>
+                  <span className="whitespace-nowrap">
+                    {stats.liveListings} {stats.liveListings === 1 ? 'live parcel' : 'live parcels'}
+                  </span>
+                  <span aria-hidden="true" className="text-neutral-400">·</span>
+                  <span className="whitespace-nowrap">
+                    {stats.verifiedDocuments} {stats.verifiedDocuments === 1 ? 'doc' : 'docs'} verified
+                  </span>
+                  <span aria-hidden="true" className="text-neutral-400">·</span>
+                  <span className="whitespace-nowrap">
+                    {Number(stats.totalHectares).toFixed(2)} ha listed
+                  </span>
+                </>
+              ) : (
+                <span>{'\u00A0'}</span>
+              )}
+            </div>
           </div>
           <div className="ml-auto hidden md:flex flex-col items-center gap-2 text-neutral-300" aria-hidden="true">
             <span className="font-mono text-[10px] tracking-[0.3em] uppercase [writing-mode:vertical-rl] [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
@@ -255,7 +283,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[1] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-24 md:pt-32 pb-10 md:pb-24"
         >
           <div
             ref={(el) => {
@@ -289,7 +317,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[2] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-24 md:pt-32 pb-10 md:pb-24"
         >
           <div
             ref={(el) => {
@@ -321,7 +349,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[3] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center justify-end px-5 md:px-14 pt-24 md:pt-32 pb-10 md:pb-24"
         >
           <div
             ref={(el) => {
@@ -353,7 +381,7 @@ export default function HomePage() {
           ref={(el) => {
             sectionRefs.current[4] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-24 md:pt-32 pb-10 md:pb-24"
         >
           <div
             ref={(el) => {
@@ -379,13 +407,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Step 6 — Closing (Starry Night — moonlit overlook & parcel beacons) */}
+        {/* Step 6 — Closing (Starry Night — moonlit overlook) */}
         <section
           data-world-section
           ref={(el) => {
             sectionRefs.current[5] = el;
           }}
-          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-20 md:pt-28 pb-8 md:pb-24"
+          className="relative min-h-[100svh] flex items-end md:items-center px-5 md:px-14 pt-24 md:pt-32 pb-[max(3.5rem,env(safe-area-inset-bottom))] md:pb-24"
         >
           <div
             ref={(el) => {
@@ -429,9 +457,9 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div className="mt-4 md:mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 md:gap-2 text-[10px] font-mono tracking-widest uppercase text-neutral-300 [text-shadow:0_2px_14px_rgba(0,0,0,0.95)]">
+            <div className="mt-5 md:mt-8 pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 md:gap-3 text-[10px] font-mono leading-relaxed tracking-[0.14em] sm:tracking-widest uppercase text-neutral-300 [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
               <span>KittaVerified — verified parcel listings for Nepal</span>
-              <span>Final deed transfer at Malpot</span>
+              <span className="shrink-0">Final deed transfer at Malpot</span>
             </div>
           </div>
         </section>
