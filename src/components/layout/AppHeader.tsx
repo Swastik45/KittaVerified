@@ -92,6 +92,14 @@ export default function AppHeader({ user, backHref, backLabel, subtitle }: AppHe
             <span>Overview</span>
           </Link>
 
+          <Link href="/parcels" className={desktopLinkClass(pathname.startsWith('/parcels') || pathname.startsWith('/parcel/'))}>
+            <span>Marketplace</span>
+          </Link>
+
+          <Link href="/converter" className={desktopLinkClass(pathname === '/converter')}>
+            <span>Units</span>
+          </Link>
+
           {isOwner && (
             <Link href="/list-parcel" className={desktopLinkClass(pathname === '/list-parcel')}>
               <span className="text-emerald-300">+</span>
@@ -162,6 +170,22 @@ export default function AppHeader({ user, backHref, backLabel, subtitle }: AppHe
               onClick={() => setMenuOpen(false)}
             >
               <span>Overview</span>
+            </Link>
+
+            <Link
+              href="/parcels"
+              className={mobileLinkClass(pathname.startsWith('/parcels') || pathname.startsWith('/parcel/'))}
+              onClick={() => setMenuOpen(false)}
+            >
+              <span>Marketplace</span>
+            </Link>
+
+            <Link
+              href="/converter"
+              className={mobileLinkClass(pathname === '/converter')}
+              onClick={() => setMenuOpen(false)}
+            >
+              <span>Unit converter</span>
             </Link>
 
             {isOwner && (

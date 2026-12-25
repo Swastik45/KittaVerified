@@ -236,7 +236,7 @@ export default function HomePage() {
             </p>
             <div className="mt-5 md:mt-9 flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link
-                href="/signup"
+                href="/parcels"
                 className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-5 md:px-6 py-3 md:py-3.5 text-sm hover:bg-emerald-300 transition-colors shadow-[0_10px_36px_rgba(16,185,129,0.4)]"
               >
                 Browse verified parcels <ArrowRight size={16} />
