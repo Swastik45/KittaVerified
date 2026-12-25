@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { fetchCachedAssetBuffer } from '@/lib/assetCache';
 
 export interface TripoGlbPlacement {
   x: number;
@@ -79,9 +80,7 @@ export function loadAndSwapTripoGlb(
   fallbackGroups: THREE.Object3D[],
   opts: TripoGlbOptions = {}
 ) {
-  loader.load(
-    url,
-    (gltf) => {
+  const onParsed = (gltf: GLTF) => {
       const root = gltf.scene;
       const mats: THREE.MeshStandardMaterial[] = [];
 
@@ -189,11 +188,17 @@ export function loadAndSwapTripoGlb(
 
       opts.onMaterials?.(mats);
       opts.onLoaded?.();
-    },
-    undefined,
-    (err) => {
+  };
+
+  fetchCachedAssetBuffer(url)
+    .then((buf) => {
+      loader.parse(buf, '', onParsed, (err) => {
+        console.warn('[kathmanduGlbLoader] Failed to parse GLB:', url, err);
+        opts.onLoaded?.();
+      });
+    })
+    .catch((err) => {
       console.warn('[kathmanduGlbLoader] Failed to load GLB:', url, err);
       opts.onLoaded?.();
-    }
-  );
+    });
 }

@@ -1,10 +1,18 @@
 import * as THREE from 'three';
 
+export interface SignboardItem {
+  label: string;
+  detail: string;
+}
+
 export interface SignboardDef {
   step: string;
   kicker: string;
   title: string;
-  lines: string[];
+  shortTitle: string;
+  summary: string;
+  items: SignboardItem[];
+  footnote?: string;
   accent?: string;
   icon: 'docs' | 'map' | 'shield' | 'flow';
 }
@@ -12,173 +20,210 @@ export interface SignboardDef {
 export const VALLEY_SIGNBOARDS: SignboardDef[] = [
   {
     step: '01',
-    kicker: 'NEPAL LAND MARKETPLACE',
-    title: 'Papers Checked First',
-    lines: [
-      'Every parcel admin-verified live',
-      'Four official docs checked first',
-      'Trace real boundaries on map',
-      'Scroll to explore each stop',
+    kicker: 'PLATFORM SCOPE',
+    title: 'What KittaVerified is — and is not.',
+    shortTitle: 'Platform Scope',
+    summary:
+      'KittaVerified is an account-gated pre-transfer verification and inquiry platform for Nepal land parcels. It is not a government land registry, brokerage, or title insurance provider.',
+    items: [
+      { label: 'No anonymous access', detail: 'All parcel data, documents, and negotiations require an authenticated account.' },
+      { label: 'Pre-transfer review only', detail: 'The platform checks submitted documents before inquiries open; it does not hold funds or transfer deeds.' },
+      { label: 'Official authority', detail: 'Legal title, tax status, and final ownership transfer are governed exclusively by Malpot and Napi records.' },
+      { label: 'Supported units', detail: 'Ropani–Aana–Paisa–Daam (Hill), Bigha–Kattha–Dhur (Terai), square metres, and hectares.' },
     ],
+    footnote:
+      'By creating an account or submitting a parcel, you agree to the KittaVerified Privacy Policy, Listing Rules, and Acceptable Use Guidelines.',
     accent: '#6ee7b7',
     icon: 'shield',
   },
   {
     step: '02',
-    kicker: 'VERIFICATION',
-    title: '4 Papers · 1 Checklist',
-    lines: [
-      'Lalpurja — title chain & kitta',
-      'Citizenship — owner ID matched',
-      'Naksha map — plot shape checked',
-      'Tax receipt — clearance verified',
+    kicker: 'PRIVACY POLICY',
+    title: 'How your land & identity data is protected.',
+    shortTitle: 'Privacy Policy',
+    summary:
+      'Sensitive land and identity records are collected strictly for verification and dispute integrity — never sold, indexed publicly, or exposed via public storage URLs.',
+    items: [
+      { label: 'Data collected', detail: 'Account details, Lalpurja, Citizenship ID, Naksha map, tax receipt, plot coordinates, and inquiry messages.' },
+      { label: 'Private storage only', detail: 'Uploaded files live in private buckets accessed solely through authenticated, server-verified routes.' },
+      { label: 'Session & secret hygiene', detail: 'HttpOnly signed HS256 JWT cookies, rate-limited endpoints, CSRF Origin checks, and zero password/OTP leaks.' },
+      { label: 'Retention & removal', detail: 'Records tied to active disputes or verified decisions are preserved for audit integrity; account removal requests are reviewed by admins.' },
     ],
+    footnote:
+      'Data is visible only to the submitting owner, authorized reviewing admins, and signed-in buyers within their permitted listing/thread scope.',
     accent: '#6ee7b7',
     icon: 'docs',
   },
   {
     step: '03',
-    kicker: 'SPATIAL CHECK',
-    title: 'Boundary Meets Record',
-    lines: [
-      'Live district match on submit',
-      'Blocks overlapping polygons',
-      'Blocks reused Lalpurja hashes',
-      'Ropani–Aana & Bigha–Kattha units',
+    kicker: 'LISTING GUIDELINES',
+    title: 'Submission rules & spatial checks.',
+    shortTitle: 'Listing Rules',
+    summary:
+      'Every parcel submitted by an owner must pass automated geographic and document-integrity checks before entering admin review.',
+    items: [
+      { label: 'Four mandatory documents', detail: 'Current Lalpurja, Citizenship ID matching the account holder, Naksha map, and land tax clearance receipt.' },
+      { label: 'Nepal bounds & district match', detail: 'Coordinates must fall inside Nepal and match the declared district; centroids are computed server-side.' },
+      { label: 'Duplicate hash blocking', detail: 'Reused Lalpurja files are automatically rejected using SHA-256 content hashes (HTTP 409).' },
+      { label: 'Polygon overlap prevention', detail: 'New boundaries that overlap existing active or pending parcels are blocked pending resolution.' },
     ],
+    footnote:
+      'Submitting altered, cropped, or third-party land documents without authorization may result in permanent account suspension.',
     accent: '#fcd34d',
     icon: 'map',
   },
   {
     step: '04',
-    kicker: 'TRUST STRUCTURE',
-    title: 'Provable, Not Promised',
-    lines: [
-      'Named admin signs every check',
-      'Timestamped audit record kept',
-      'One kitta, one live listing',
-      'Docs & chats stay locked unedited',
+    kicker: 'VERIFICATION POLICY',
+    title: 'Accountable review & clear limits.',
+    shortTitle: 'Review Policy',
+    summary:
+      'Every verification outcome is tied to a specific administrator and timestamp so decisions remain traceable and disputable if an error occurs.',
+    items: [
+      { label: 'Named reviewer record', detail: 'Both approvals and rejections preserve the reviewing admin user ID, timestamp, and status history.' },
+      { label: 'Mandatory rejection reason', detail: 'Rejections record an explicit reason so owners know which document or boundary issue to fix.' },
+      { label: 'Honest labels', detail: 'Boundaries are labelled “owner-declared” and papers “admin-checked” — never advertised as government-certified.' },
+      { label: 'No warranty of title', detail: 'Admin review reduces fraud risk but does not replace in-person due diligence at Malpot or Napi.' },
     ],
+    footnote:
+      'KittaVerified assumes no liability for undisclosed encumbrances, rokkas, family claims, or discrepancies discovered during official registration.',
     accent: '#6ee7b7',
     icon: 'shield',
   },
   {
     step: '05',
-    kicker: 'FIELD TO DEED',
-    title: 'One Record · All Aligned',
-    lines: [
-      'Owner uploads docs & boundary',
-      'Admin verifies side-by-side',
-      'Buyer deals inside parcel trail',
-      'Final legal deed at Malpot',
+    kicker: 'USER GUIDELINES',
+    title: 'Rules for owners, buyers & conduct.',
+    shortTitle: 'User Guidelines',
+    summary:
+      'All participants must act truthfully and keep parcel communications inside the recorded inquiry thread so both sides remain protected.',
+    items: [
+      { label: 'True ownership & authority', detail: 'Owners warrant they are the rightful holder or legally authorized representative for the submitted kitta.' },
+      { label: 'One kitta, one active listing', detail: 'Do not create duplicate accounts or re-upload modified files to bypass review or list the same land twice.' },
+      { label: 'Recorded negotiations', detail: 'Keep photos, price discussions, and commitments inside the thread so the evidence trail stays intact.' },
+      { label: 'Prohibited conduct', detail: 'Fraud, impersonation, harassment, scraping, automated abuse, or bypassing authentication are strictly prohibited.' },
     ],
+    footnote:
+      'Violations may result in listing removal, thread freeze, account suspension, and preservation of records for lawful authorities.',
     accent: '#93c5fd',
     icon: 'flow',
   },
   {
     step: '06',
-    kicker: 'DEAL & HANDOFF',
-    title: 'Inside The Record',
-    lines: [
-      'Inquiries on verified parcels only',
-      'Chats & photos tied to kitta',
-      'Full signed audit trail kept',
-      'Final deed transfer at Malpot',
+    kicker: 'LEGAL TRANSFER',
+    title: 'Malpot handoff & governing terms.',
+    shortTitle: 'Malpot & Terms',
+    summary:
+      'Once both parties agree inside the verified parcel record, all legal execution, identity verification, fee payment, and deed registration happen strictly offline at Malpot.',
+    items: [
+      { label: 'Original documents required', detail: 'Verify original Lalpurja, latest tax receipts, and seller IDs physically before signing or paying.' },
+      { label: 'Official Malpot check', detail: 'Confirm absence of bank mortgages, court stays, or rokkas directly in the Land Revenue Office ledger.' },
+      { label: 'No online payments held', detail: 'KittaVerified does not collect escrow, earnest money, or land purchase funds.' },
+      { label: 'Full policy document', detail: 'Open the complete Privacy Policy, Terms of Use & Guidelines page before signing in.' },
     ],
+    footnote:
+      'Governing jurisdiction: laws of Nepal. Use KittaVerified only for lawful verification and inquiry of real property within Nepal.',
     accent: '#fcd34d',
     icon: 'flow',
   },
 ];
 
-function drawHeaderIcon(ctx: CanvasRenderingContext2D, icon: SignboardDef['icon'], x: number, y: number, color: string) {
+function drawSignpostIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: SignboardDef['icon'],
+  x: number,
+  y: number,
+  color: string
+) {
   ctx.save();
   ctx.translate(x, y);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Soft badge circle
-  ctx.globalAlpha = 0.16;
+  // Glowing emblem circle
+  ctx.globalAlpha = 0.2;
   ctx.beginPath();
-  ctx.arc(0, 0, 44, 0, Math.PI * 2);
+  ctx.arc(0, 0, 88, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.arc(0, 0, 44, 0, Math.PI * 2);
-  ctx.lineWidth = 3;
+  ctx.arc(0, 0, 88, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 10;
   if (icon === 'docs') {
-    ctx.strokeRect(-18, -22, 30, 40);
+    ctx.strokeRect(-36, -42, 58, 78);
     ctx.beginPath();
-    ctx.moveTo(-10, -8); ctx.lineTo(6, -8);
-    ctx.moveTo(-10, 2); ctx.lineTo(6, 2);
-    ctx.moveTo(-10, 12); ctx.lineTo(2, 12);
+    ctx.moveTo(-20, -14); ctx.lineTo(10, -14);
+    ctx.moveTo(-20, 4); ctx.lineTo(10, 4);
+    ctx.moveTo(-20, 22); ctx.lineTo(-2, 22);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(-8, -22); ctx.lineTo(-8, -28); ctx.lineTo(20, -28); ctx.lineTo(20, 10); ctx.lineTo(12, 10);
+    ctx.moveTo(-16, -42); ctx.lineTo(-16, -54); ctx.lineTo(38, -54); ctx.lineTo(38, 20); ctx.lineTo(22, 20);
     ctx.stroke();
   } else if (icon === 'map') {
-    // Polygon plot pin icon
     ctx.beginPath();
-    ctx.moveTo(-22, -4);
-    ctx.lineTo(-6, -20);
-    ctx.lineTo(18, -12);
-    ctx.lineTo(22, 14);
-    ctx.lineTo(-10, 20);
+    ctx.moveTo(-44, -8);
+    ctx.lineTo(-12, -40);
+    ctx.lineTo(36, -24);
+    ctx.lineTo(44, 28);
+    ctx.lineTo(-20, 40);
     ctx.closePath();
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(0, -1, 6, 0, Math.PI * 2);
+    ctx.arc(0, -2, 13, 0, Math.PI * 2);
     ctx.fill();
   } else if (icon === 'shield') {
     ctx.beginPath();
-    ctx.moveTo(0, -24);
-    ctx.lineTo(20, -14);
-    ctx.lineTo(18, 6);
-    ctx.quadraticCurveTo(14, 18, 0, 26);
-    ctx.quadraticCurveTo(-14, 18, -18, 6);
-    ctx.lineTo(-20, -14);
+    ctx.moveTo(0, -48);
+    ctx.lineTo(40, -28);
+    ctx.lineTo(36, 12);
+    ctx.quadraticCurveTo(28, 36, 0, 52);
+    ctx.quadraticCurveTo(-28, 36, -36, 12);
+    ctx.lineTo(-40, -28);
     ctx.closePath();
     ctx.stroke();
-    // Checkmark
     ctx.beginPath();
-    ctx.moveTo(-8, 1); ctx.lineTo(-2, 8); ctx.lineTo(10, -7);
+    ctx.moveTo(-16, 2); ctx.lineTo(-4, 16); ctx.lineTo(20, -14);
     ctx.stroke();
   } else {
-    // 3 connected nodes (Owner -> Admin -> Malpot)
-    for (const [nx, ny] of [[-18, 12], [0, -14], [18, 12]]) {
+    for (const [nx, ny] of [[-36, 24], [0, -28], [36, 24]]) {
       ctx.beginPath();
-      ctx.arc(nx, ny, 7, 0, Math.PI * 2);
+      ctx.arc(nx, ny, 14, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.beginPath();
-    ctx.moveTo(-13, 6); ctx.lineTo(-5, -8);
-    ctx.moveTo(5, -8); ctx.lineTo(13, 6);
-    ctx.moveTo(-11, 12); ctx.lineTo(11, 12);
+    ctx.moveTo(-26, 12); ctx.lineTo(-10, -16);
+    ctx.moveTo(10, -16); ctx.lineTo(26, 12);
+    ctx.moveTo(-22, 24); ctx.lineTo(22, 24);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-function paintGreenWoodPoster(def: SignboardDef): HTMLCanvasElement {
+/**
+ * Clean, game-oriented minimal trail signpost canvas:
+ * Big icon badge + STOP number + short bold title + forged-brass "CLICK TO INSPECT" pill.
+ * Zero tiny unreadable text walls on the 3D plaque!
+ */
+function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 640;
   const ctx = c.getContext('2d')!;
 
-  // Cohesive deep Himalayan forest-green painted wooden plank background
+  // Rich Himalayan forest-green painted wood planks
   const bg = ctx.createLinearGradient(0, 0, 0, c.height);
-  bg.addColorStop(0, '#184e32');
-  bg.addColorStop(0.5, '#123b26');
-  bg.addColorStop(1, '#0c291a');
+  bg.addColorStop(0, '#195436');
+  bg.addColorStop(0.5, '#123e27');
+  bg.addColorStop(1, '#0b2819');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, c.width, c.height);
 
-  // Subtle horizontal wooden plank seams & grain streaks
+  // Subtle horizontal plank seams & grain
   ctx.strokeStyle = 'rgba(0,0,0,0.28)';
   ctx.lineWidth = 4;
   for (const py of [160, 320, 480]) {
@@ -193,79 +238,47 @@ function paintGreenWoodPoster(def: SignboardDef): HTMLCanvasElement {
     ctx.fillRect(0, gy, c.width, 2 + (i % 2));
   }
 
-  // Crisp double white border
-  ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-  ctx.lineWidth = 10;
+  // Carved brass outer frame + subtle cream inner frame
+  ctx.strokeStyle = 'rgba(220,180,96,0.88)';
+  ctx.lineWidth = 12;
   ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
   ctx.strokeStyle = 'rgba(255,255,255,0.26)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(42, 42, c.width - 84, c.height - 84);
+  ctx.strokeRect(46, 46, c.width - 92, c.height - 92);
 
   const accent = def.accent ?? '#6ee7b7';
 
-  // Badge icon on top-right
-  drawHeaderIcon(ctx, def.icon, c.width - 118, 128, accent);
+  // Big centered glowing game icon
+  drawSignpostIcon(ctx, def.icon, c.width * 0.5, 224, accent);
 
-  // Accent bar & step kicker
+  // Step kicker label
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 38px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = accent;
-  ctx.fillRect(68, 72, 16, 56);
-  ctx.font = 'bold 32px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = accent;
-  ctx.fillText(`STOP ${def.step}  ·  ${def.kicker}`, 102, 112);
+  ctx.fillText(`${def.step}  ·  ${def.kicker}`, c.width * 0.5, 392);
 
-  // Bold crisp white title
-  ctx.font = '800 60px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
-  ctx.fillText(def.title, 70, 212);
+  // Huge bold crisp white landmark title (fills board cleanly with zero button clutter)
+  ctx.font = '800 84px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.fillStyle = 'rgba(0,0,0,0.46)';
+  ctx.fillText(def.shortTitle, c.width * 0.5 + 4, 502);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(def.title, 66, 208);
-
-  // Divider rule
-  ctx.fillStyle = 'rgba(255,255,255,0.42)';
-  ctx.fillRect(66, 238, c.width - 132, 4);
-
-  // Numbered/iconed white poster bullets (extra clean left margin — zero edge clipping)
-  const startY = 318;
-  const lineGap = 72;
-  def.lines.forEach((line, i) => {
-    const y = startY + i * lineGap;
-    // Crisp circular checkmark / number pill
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(88, y - 13, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0c291a';
-    ctx.font = 'bold 22px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(def.icon === 'docs' || def.icon === 'flow' ? String(i + 1) : '✓', 88, y - 5);
-    ctx.textAlign = 'left';
-
-    ctx.font = '600 38px system-ui, -apple-system, Segoe UI, sans-serif';
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.fillText(line, 126, y + 3);
-    ctx.fillStyle = '#f8faf8';
-    ctx.fillText(line, 122, y);
-  });
-
-  // Footer mark
-  ctx.font = '600 22px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = 'rgba(255,255,255,0.68)';
-  ctx.fillText('KITTAVERIFIED  ·  NEPAL LAND TRAIL', 68, c.height - 54);
+  ctx.fillText(def.shortTitle, c.width * 0.5, 496);
+  ctx.textAlign = 'left';
 
   return c;
 }
 
 /**
- * Adds a matching miniature 3D emblem sculpture on top of the signboard's roof ridge.
+ * Miniature 3D emblem sculpture crowning the signboard roof ridge.
  */
 function buildRoofEmblem(icon: SignboardDef['icon'], accentHex: string): THREE.Group {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(accentHex),
     emissive: new THREE.Color(accentHex),
-    emissiveIntensity: 0.25,
-    roughness: 0.35,
-    metalness: 0.5,
+    emissiveIntensity: 0.3,
+    roughness: 0.32,
+    metalness: 0.52,
   });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.16, 10), mat);
   g.add(base);
@@ -297,9 +310,8 @@ function buildRoofEmblem(icon: SignboardDef['icon'], accentHex: string): THREE.G
 }
 
 /**
- * Builds a cohesive deep-green wooden trailhead poster signboard with clean white typography,
- * embedded vector icon, rooftop 3D emblem sculpture, and posts tucked BEHIND the plaque so
- * wood NEVER clips across the text from any angle.
+ * Builds a clickable, game-oriented green wooden trailhead signpost with a brass CTA pill,
+ * rooftop 3D emblem sculpture, and tagged interactive meshes (userData.signboardIndex).
  */
 export function buildValleySignboard(
   def: SignboardDef,
@@ -308,16 +320,21 @@ export function buildValleySignboard(
     roofMat: THREE.MeshStandardMaterial;
     stoneMat: THREE.MeshStandardMaterial;
   },
-  scale = 1.0
-): { group: THREE.Group; faceMat: THREE.MeshBasicMaterial; texture: THREE.CanvasTexture } {
+  scale = 1.0,
+  signboardIndex = 0
+): {
+  group: THREE.Group;
+  faceMat: THREE.MeshBasicMaterial;
+  texture: THREE.CanvasTexture;
+  hitMeshes: THREE.Object3D[];
+} {
   const g = new THREE.Group();
 
-  const canvas = paintGreenWoodPoster(def);
+  const canvas = paintGameSignpost(def);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
 
-  // MeshBasicMaterial with fog: false keeps white poster text crystal sharp day & night
   const faceMat = new THREE.MeshBasicMaterial({
     map: tex,
     fog: false,
@@ -328,7 +345,7 @@ export function buildValleySignboard(
   const boardH = 4.6;
   const boardY = 4.4;
 
-  // Twin thick timber posts tucked strictly INSIDE z=[-0.16..+0.16] behind the plaque planes!
+  // Twin thick timber posts strictly BEHIND plaque faces (never clip text!)
   const postGeo = new THREE.BoxGeometry(0.32, 6.2, 0.28);
   const collarGeo = new THREE.BoxGeometry(0.76, 0.55, 0.72);
   for (const px of [-2.85, 2.85]) {
@@ -340,33 +357,32 @@ export function buildValleySignboard(
     g.add(collar);
   }
 
-  // Timber backing frame (front/back faces at z = ±0.13)
   const backing = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.42, boardH + 0.38, 0.26), mats.woodMat);
   backing.position.set(0, boardY, 0);
+  backing.userData.signboardIndex = signboardIndex;
   g.add(backing);
 
-  // Front & back plaques cleanly at z = ±0.28 (zero clipping against posts or backing!)
   const plaqueGeo = new THREE.PlaneGeometry(boardW, boardH);
   const frontPlaque = new THREE.Mesh(plaqueGeo, faceMat);
   frontPlaque.position.set(0, boardY, 0.28);
+  frontPlaque.userData.signboardIndex = signboardIndex;
   g.add(frontPlaque);
 
   const backPlaque = new THREE.Mesh(plaqueGeo, faceMat);
   backPlaque.rotation.y = Math.PI;
   backPlaque.position.set(0, boardY, -0.28);
+  backPlaque.userData.signboardIndex = signboardIndex;
   g.add(backPlaque);
 
-  // Protective slanted mini clay shingle roof cap
   const cap = new THREE.Mesh(new THREE.BoxGeometry(boardW + 1.15, 0.26, 1.3), mats.roofMat);
   cap.position.set(0, boardY + boardH * 0.5 + 0.44, 0);
   cap.rotation.x = 0.18;
   g.add(cap);
 
-  // Matching miniature 3D emblem sculpture crowning the signboard roof!
   const emblem = buildRoofEmblem(def.icon, def.accent ?? '#6ee7b7');
   emblem.position.set(0, boardY + boardH * 0.5 + 0.64, 0);
   g.add(emblem);
 
   g.scale.setScalar(scale);
-  return { group: g, faceMat, texture: tex };
+  return { group: g, faceMat, texture: tex, hitMeshes: [backing, frontPlaque, backPlaque] };
 }

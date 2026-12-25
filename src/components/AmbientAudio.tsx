@@ -31,11 +31,13 @@ function createNoiseBuffer(ctx: AudioContext, seconds = 4): AudioBuffer {
 }
 
 export default function AmbientAudio() {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState(true);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const birdTimerRef = useRef<number | null>(null);
   const chimeTimerRef = useRef<number | null>(null);
+  const userMutedRef = useRef(false);
+  const startedRef = useRef(false);
 
   const stopTimers = () => {
     if (birdTimerRef.current != null) {
@@ -191,21 +193,40 @@ export default function AmbientAudio() {
     return ctx;
   };
 
+  const startAudio = async () => {
+    if (userMutedRef.current) return;
+    const ctx = ensureAudio();
+    if (!ctx || !masterRef.current) return;
+    if (ctx.state === 'suspended') {
+      // Call resume synchronously inside user gesture so Safari/Chrome unlock immediately
+      try {
+        await ctx.resume();
+      } catch {
+        return;
+      }
+    }
+    if (ctx.state !== 'running' || userMutedRef.current) return;
+    const now = ctx.currentTime;
+    masterRef.current.gain.cancelScheduledValues(now);
+    masterRef.current.gain.setValueAtTime(Math.max(masterRef.current.gain.value, 0.0001), now);
+    masterRef.current.gain.exponentialRampToValueAtTime(0.68, now + 0.55);
+    if (!startedRef.current) {
+      startedRef.current = true;
+      playChimeOnce();
+      scheduleBirds(true);
+      scheduleChime(false);
+    }
+    setEnabled(true);
+  };
+
   const handleToggle = async () => {
     if (!enabled) {
-      const ctx = ensureAudio();
-      if (!ctx || !masterRef.current) return;
-      if (ctx.state === 'suspended') {
-        await ctx.resume().catch(() => {});
-      }
-      const now = ctx.currentTime;
-      masterRef.current.gain.cancelScheduledValues(now);
-      masterRef.current.gain.setValueAtTime(Math.max(masterRef.current.gain.value, 0.0001), now);
-      masterRef.current.gain.exponentialRampToValueAtTime(0.62, now + 0.8);
-      setEnabled(true);
-      scheduleBirds(true);
-      scheduleChime(true);
+      userMutedRef.current = false;
+      startedRef.current = false;
+      await startAudio();
     } else {
+      userMutedRef.current = true;
+      startedRef.current = false;
       stopTimers();
       const ctx = ctxRef.current;
       const master = masterRef.current;
@@ -213,20 +234,43 @@ export default function AmbientAudio() {
         const now = ctx.currentTime;
         master.gain.cancelScheduledValues(now);
         master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
-        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
       }
       setEnabled(false);
     }
   };
 
+  // Start sound ON by default; browser autoplay policies require resuming inside a real user gesture.
   useEffect(() => {
+    const events: (keyof WindowEventMap)[] = ['pointerdown', 'touchstart', 'keydown', 'click'];
+    const cleanupUnlock = () => {
+      events.forEach((ev) => window.removeEventListener(ev, unlock));
+    };
+    const unlock = () => {
+      if (userMutedRef.current) {
+        cleanupUnlock();
+        return;
+      }
+      void startAudio().then(() => {
+        if (ctxRef.current?.state === 'running') {
+          cleanupUnlock();
+        }
+      });
+    };
+    // Attempt immediate start (succeeds if browser allows autoplay), otherwise unlock on first gesture
+    void startAudio().then(() => {
+      if (ctxRef.current?.state === 'running') cleanupUnlock();
+    });
+    events.forEach((ev) => window.addEventListener(ev, unlock, { passive: true }));
     return () => {
+      cleanupUnlock();
       stopTimers();
       const ctx = ctxRef.current;
       ctxRef.current = null;
       masterRef.current = null;
       ctx?.close().catch(() => {});
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

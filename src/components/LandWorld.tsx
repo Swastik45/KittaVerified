@@ -63,7 +63,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     renderer.shadowMap.enabled = !isCoarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.opacity = '0';
-    renderer.domElement.style.transition = 'opacity 500ms ease-out';
+    renderer.domElement.style.transition = 'opacity 140ms ease-out';
     mount.appendChild(renderer.domElement);
 
     // ---------------------------------------------------------------
@@ -302,7 +302,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     grassPhoto.colorSpace = THREE.SRGBColorSpace;
     for (const tex of [grassPhoto, grassNormal]) {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(56, 74);
+      tex.repeat.set(42, 56);
       tex.anisotropy = 8;
       tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
     }
@@ -444,12 +444,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     });
     disposables.push(sunSpriteMat, sunCoreMat);
     const sunSprite = new THREE.Sprite(sunSpriteMat);
-    sunSprite.position.set(-34, 82, -296);
-    sunSprite.scale.set(182, 182, 1);
+    sunSprite.position.set(58, 76, -296);
+    sunSprite.scale.set(108, 108, 1);
     sunSprite.renderOrder = 2;
     const sunCore = new THREE.Sprite(sunCoreMat);
-    sunCore.position.set(-34, 82, -296);
-    sunCore.scale.set(52, 52, 1);
+    sunCore.position.set(58, 76, -296);
+    sunCore.scale.set(24, 24, 1);
     sunCore.renderOrder = 3;
     scene.add(sunSprite, sunCore);
 
@@ -509,9 +509,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const terrainHeight = (x: number, z: number) => {
       const north = THREE.MathUtils.smoothstep(-z, 30, 175);
       // Gentle rolling valley floor (low slope across villages & roads)
-      const rolling = Math.sin(x * 0.032) * 0.65 + Math.cos(z * 0.03 + x * 0.015) * 0.55;
+      const rolling = Math.sin(x * 0.036) * 1.15 + Math.cos(z * 0.032 + x * 0.018) * 0.85;
       // Soft valley bowl rising smoothly on distant left/right edges
-      const sideBowl = THREE.MathUtils.smoothstep(Math.abs(x), 34, 130) * 6.5;
+      const sideBowl = THREE.MathUtils.smoothstep(Math.abs(x), 28, 120) * 9.0;
       // Smooth gradual ascent to the northern overlook hill (no steep cliff)
       const hills = north * (Math.sin(x * 0.022 + 1.4) * 1.4 + 4.2);
       const ridge = Math.pow(north, 1.9) * (6.2 + Math.cos(x * 0.035) * 1.2);
@@ -589,7 +589,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       vertexColors: true,
       map: grassPhoto,
       normalMap: grassNormal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(0.52, 0.52),
       flatShading: false,
       roughness: 0.95,
       metalness: 0.0,
@@ -708,7 +708,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       polygonOffsetUnits: -1,
     });
     disposables.push(bankMat);
-    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 2.2, 0.14, bankMat));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 3.6, 0.13, bankMat));
 
     // Vivid animated turquoise river with wavy caustic ribbons & whitewater foam edges
     const makeWaterCausticTex = (bright: boolean) => {
@@ -797,14 +797,23 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         ctx.fillRect(px, py, 2, 2);
       }
       ctx.globalAlpha = 1;
-      // Soft dusty gravel shoulders on both edges
-      ctx.fillStyle = '#6f6655';
-      ctx.fillRect(0, 0, 256, 16);
-      ctx.fillRect(0, 240, 256, 16);
-      // Crisp slightly weathered white edge shoulder lines
-      ctx.fillStyle = 'rgba(242,240,232,0.85)';
-      ctx.fillRect(0, 22, 256, 7);
-      ctx.fillRect(0, 227, 256, 7);
+      // Wide feathered earthen dirt-to-gravel shoulders blending softly into meadow grass
+      const shTop = ctx.createLinearGradient(0, 0, 0, 32);
+      shTop.addColorStop(0, '#4f6b36');
+      shTop.addColorStop(0.45, '#7a6c54');
+      shTop.addColorStop(1, '#58534a');
+      ctx.fillStyle = shTop;
+      ctx.fillRect(0, 0, 256, 32);
+      const shBot = ctx.createLinearGradient(0, 224, 0, 256);
+      shBot.addColorStop(0, '#58534a');
+      shBot.addColorStop(0.55, '#7a6c54');
+      shBot.addColorStop(1, '#4f6b36');
+      ctx.fillStyle = shBot;
+      ctx.fillRect(0, 224, 256, 32);
+      // Slightly weathered white edge shoulder lines set cleanly inside the asphalt
+      ctx.fillStyle = 'rgba(242,240,232,0.82)';
+      ctx.fillRect(0, 36, 256, 6);
+      ctx.fillRect(0, 214, 256, 6);
       // Dashed golden-yellow center lane stripe (U runs along road length)
       ctx.fillStyle = 'rgba(244,200,72,0.92)';
       ctx.fillRect(28, 123, 132, 10);
@@ -1097,7 +1106,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               onLoaded: () => reportHeroAsset('Raising Himalayas...'),
               }
             );
-          }, 120)
+          }, 0)
       );
 
       // Jholunge Pul suspension bridges with prayer flags spanning the valley river
@@ -1317,8 +1326,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 onLoaded: () => reportHeroAsset('Placing Swayambhunath Stupa...'),
               }
             );
-          }, 80)
-        );
+          }, 0)
+      );
         glbLoadTimers.push(
           setTimeout(() => {
             loadAndSwapTripoGlb(
@@ -1339,14 +1348,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 onLoaded: () => reportHeroAsset('Carving Newari Pagodas...'),
               }
             );
-          }, 130)
-        );
+          }, 0)
+      );
         glbLoadTimers.push(
           setTimeout(() => {
             loadAndSwapTripoGlb(
               envLoader,
               scene,
-              '/models/newari_house.glb?v=5',
+              '/models/newari_house.glb?v=6',
               tripoHousePlacements.map((pl) => ({ ...pl, sink: 0.06 })),
               tripoHouseFallbacks,
               {
@@ -1361,7 +1370,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
                 onLoaded: () => reportHeroAsset('Opening valley trail...'),
               }
             );
-          }, 180)
+          }, 0)
       );
 
       // Iconic extra Nepal cultural landmarks: Dharahara tower, Newari Patis, Darchog flag poles & Chaitya path
@@ -1439,11 +1448,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
       // Diegetic 3D Nepali trailhead signboards along the valley flight path (steps 02–05)
       var signboardMats: THREE.MeshBasicMaterial[] = [];
+      var signboardHitMeshes: THREE.Object3D[] = [];
       // All 6 green-wood signboards positioned directly ahead of each camera chapter stop
       // camT matches page.tsx section centers (0, 0.2, 0.4, 0.6, 0.8, 0.94) so clicking any
       // bottom-dock link glides the camera straight to that readable poster!
       const boardStops = [
-        { camT: 0.0, boardT: 0.068, side: 0, off: 0.0 },   // 01 Welcome (center foreground grass)
+        { camT: 0.0, boardT: 0.088, side: 0, off: 0.0 },   // 01 Welcome (breathing room above dock)
         { camT: 0.2, boardT: 0.275, side: -1, off: 2.0 },  // 02 Verification (Morning)
         { camT: 0.4, boardT: 0.475, side: 1, off: 2.0 },   // 03 Spatial Check (Golden Hour)
         { camT: 0.6, boardT: 0.675, side: -1, off: 2.0 },  // 04 Trust Structure (Sunset)
@@ -1466,13 +1476,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           woodMat: ktmMats.darkWoodMat,
           roofMat: ktmMats.roofTileMat,
           stoneMat: ktmMats.stoneMat,
-        }, bScale);
+        }, bScale, idx);
         // Every signboard firmly planted into terrain (zero floating!)
         sb.group.position.set(sx, sy - 0.22, sz);
         const camStop = curve.getPointAt(bs.camT);
         sb.group.lookAt(camStop.x, sy + 2.2, camStop.z);
         scene.add(sb.group);
         signboardMats.push(sb.faceMat);
+        signboardHitMeshes.push(...sb.hitMeshes);
         disposables.push(sb.faceMat, sb.texture);
         // Lantern crowns well above roof ridge so no orb ever blocks text
         addNightLantern(sx, sy + bScale * 8.4, sz, 1.15, 22 + idx * 3);
@@ -1802,6 +1813,39 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     };
 
     window.addEventListener('resize', onResize);
+
+    // Interactive 3D signboard raycaster (click/tap opens full slide modal on '/')
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const isBlockedTarget = (t: EventTarget | null) =>
+      t instanceof Element && Boolean(t.closest('a, button, header, nav, [data-signboard-modal]'));
+    const onWorldClick = (ev: MouseEvent) => {
+      if (ambientRef.current || signboardHitMeshes.length === 0 || isBlockedTarget(ev.target)) return;
+      pointerNdc.x = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+      pointerNdc.y = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(signboardHitMeshes, false);
+      if (hits.length > 0) {
+        const idx = hits[0].object.userData.signboardIndex;
+        if (typeof idx === 'number') {
+          window.dispatchEvent(new CustomEvent('kitta:open-signboard', { detail: { index: idx } }));
+        }
+      }
+    };
+    const onWorldHover = (ev: PointerEvent) => {
+      if (isCoarsePointer || ambientRef.current || signboardHitMeshes.length === 0) return;
+      if (isBlockedTarget(ev.target)) {
+        document.body.style.cursor = '';
+        return;
+      }
+      pointerNdc.x = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+      pointerNdc.y = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(signboardHitMeshes, false);
+      document.body.style.cursor = hits.length > 0 ? 'pointer' : '';
+    };
+    window.addEventListener('click', onWorldClick);
+    window.addEventListener('pointermove', onWorldHover, { passive: true });
     window.addEventListener('orientationchange', onResize);
     window.addEventListener('mousemove', onMouseMove);
 
@@ -1922,18 +1966,18 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // Sun arc descending gracefully into the right-center Himalayan saddle as you scroll
       // Stays high & unobstructed in upper-right sky during Day/Morning, kisses the crest at Sunset.
       const sunArcT = THREE.MathUtils.clamp(tod / 0.72, 0, 1);
-      const sunY = THREE.MathUtils.lerp(82, 20, sunArcT);
-      const sunX = THREE.MathUtils.lerp(-34, -8, sunArcT);
+      const sunY = THREE.MathUtils.lerp(76, 20, sunArcT);
+      const sunX = THREE.MathUtils.lerp(58, 22, sunArcT);
       sun.color.copy(kA.sunC).lerp(kB.sunC, kU);
       sun.intensity = Math.max(0, THREE.MathUtils.lerp(kA.sunInt, kB.sunInt, kU) + sunPulse * 0.22 * sunVis);
       sun.position.set(sunX * 1.15, Math.max(sunY * 0.65, 6), 14);
 
       sunSprite.position.set(sunX, sunY, -298);
       sunCore.position.set(sunX, sunY, -298);
-      sunSpriteMat.opacity = Math.min(1, (0.94 + sunPulse * 0.06) * sunVis);
-      sunCoreMat.opacity = 1.0 * sunVis;
-      sunSprite.scale.setScalar(182 + sunPulse * 12);
-      sunCore.scale.setScalar(52 + sunPulse * 4);
+      sunSpriteMat.opacity = Math.min(1, (0.58 + sunPulse * 0.06) * sunVis);
+      sunCoreMat.opacity = 0.84 * sunVis;
+      sunSprite.scale.setScalar(108 + sunPulse * 8);
+      sunCore.scale.setScalar(24 + sunPulse * 2);
       // Warm amber tint on sun halo during sunset
       tmpColorA.setHex(0xffffff).lerp(sunsetHaloColor, THREE.MathUtils.smoothstep(tod, 0.2, 0.62));
       sunSpriteMat.color.copy(tmpColorA);
@@ -2067,6 +2111,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       cancelAnimationFrame(resizeRaf);
       bodyObserver.disconnect();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('click', onWorldClick);
+      window.removeEventListener('pointermove', onWorldHover);
+      document.body.style.cursor = '';
       window.removeEventListener('orientationchange', onResize);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Calculator } from 'lucide-react';
-import PublicHeader from '@/components/layout/PublicHeader';
+import AppHeader from '@/components/layout/AppHeader';
+import { useSession } from '@/hooks/useSession';
 import { formatBigha, formatRopani } from '@/lib/landUnits';
 
 const SQM_PER_HECTARE = 10_000;
@@ -28,6 +29,7 @@ const UNIT_SQM: Record<InputUnit, { label: string; factor: number }> = {
 };
 
 export default function ConverterPage() {
+  const { user } = useSession();
   const [amount, setAmount] = useState('4');
   const [unit, setUnit] = useState<InputUnit>('aana');
   const [totalPrice, setTotalPrice] = useState('');
@@ -48,7 +50,7 @@ export default function ConverterPage() {
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
       <div className="relative z-10 flex flex-col flex-1">
-        <PublicHeader />
+        <AppHeader user={user} backHref="/dashboard" backLabel="Dashboard" subtitle="Unit converter" />
 
         <main className="max-w-[1040px] w-full mx-auto px-4 sm:px-8 py-8 sm:py-12 flex-1 space-y-8">
           <section className="space-y-2.5 max-w-2xl">
@@ -168,10 +170,10 @@ export default function ConverterPage() {
               Looking for document-verified parcels with units already calculated?
             </div>
             <Link
-              href="/parcels"
+              href="/dashboard"
               className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold text-xs uppercase tracking-[0.12em] font-mono px-5 py-2.5 hover:bg-emerald-300 transition-colors"
             >
-              Browse marketplace <ArrowRight className="w-3.5 h-3.5" />
+              Open dashboard <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </main>
