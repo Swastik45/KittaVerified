@@ -4,6 +4,11 @@ import React from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 
+if (typeof window !== 'undefined') {
+  // Eagerly prefetch the 3D world chunk in parallel with hydration
+  void import('@/components/LandWorld');
+}
+
 const LandWorld = dynamic(() => import('@/components/LandWorld'), {
   ssr: false,
   loading: () => null,

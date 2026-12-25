@@ -211,17 +211,21 @@ function drawSignpostIcon(
  */
 function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 640;
+  c.width = 768;
+  c.height = 480;
   const ctx = c.getContext('2d')!;
+  // Scale drawing ops to 768x480 (~44% fewer pixels to rasterize & upload, still razor-sharp)
+  ctx.scale(0.75, 0.75);
+  const VW = 1024;
+  const VH = 640;
 
   // Rich Himalayan forest-green painted wood planks
-  const bg = ctx.createLinearGradient(0, 0, 0, c.height);
+  const bg = ctx.createLinearGradient(0, 0, 0, VH);
   bg.addColorStop(0, '#195436');
   bg.addColorStop(0.5, '#123e27');
   bg.addColorStop(1, '#0b2819');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillRect(0, 0, VW, VH);
 
   // Subtle horizontal plank seams & grain
   ctx.strokeStyle = 'rgba(0,0,0,0.28)';
@@ -229,40 +233,40 @@ function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   for (const py of [160, 320, 480]) {
     ctx.beginPath();
     ctx.moveTo(0, py);
-    ctx.lineTo(c.width, py);
+    ctx.lineTo(VW, py);
     ctx.stroke();
   }
   ctx.fillStyle = 'rgba(255,255,255,0.035)';
-  for (let i = 0; i < 65; i++) {
-    const gy = (i * 10 + (i % 3) * 3) % c.height;
-    ctx.fillRect(0, gy, c.width, 2 + (i % 2));
+  for (let i = 0; i < 48; i++) {
+    const gy = (i * 13 + (i % 3) * 3) % VH;
+    ctx.fillRect(0, gy, VW, 2 + (i % 2));
   }
 
   // Carved brass outer frame + subtle cream inner frame
   ctx.strokeStyle = 'rgba(220,180,96,0.88)';
   ctx.lineWidth = 12;
-  ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
+  ctx.strokeRect(24, 24, VW - 48, VH - 48);
   ctx.strokeStyle = 'rgba(255,255,255,0.26)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(46, 46, c.width - 92, c.height - 92);
+  ctx.strokeRect(46, 46, VW - 92, VH - 92);
 
   const accent = def.accent ?? '#6ee7b7';
 
   // Big centered glowing game icon
-  drawSignpostIcon(ctx, def.icon, c.width * 0.5, 224, accent);
+  drawSignpostIcon(ctx, def.icon, VW * 0.5, 224, accent);
 
   // Step kicker label
   ctx.textAlign = 'center';
   ctx.font = 'bold 38px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = accent;
-  ctx.fillText(`${def.step}  ·  ${def.kicker}`, c.width * 0.5, 392);
+  ctx.fillText(`${def.step}  ·  ${def.kicker}`, VW * 0.5, 392);
 
   // Huge bold crisp white landmark title (fills board cleanly with zero button clutter)
   ctx.font = '800 84px system-ui, -apple-system, Segoe UI, sans-serif';
   ctx.fillStyle = 'rgba(0,0,0,0.46)';
-  ctx.fillText(def.shortTitle, c.width * 0.5 + 4, 502);
+  ctx.fillText(def.shortTitle, VW * 0.5 + 4, 502);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(def.shortTitle, c.width * 0.5, 496);
+  ctx.fillText(def.shortTitle, VW * 0.5, 496);
   ctx.textAlign = 'left';
 
   return c;

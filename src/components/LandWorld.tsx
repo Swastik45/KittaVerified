@@ -62,7 +62,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = !isCoarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.domElement.style.opacity = '0';
+    renderer.domElement.style.opacity = '1';
     renderer.domElement.style.transition = 'opacity 140ms ease-out';
     mount.appendChild(renderer.domElement);
 
@@ -539,8 +539,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const groundGeo = new THREE.PlaneGeometry(
       320,
       420,
-      isCoarsePointer ? 84 : 128,
-      isCoarsePointer ? 104 : 160
+      isCoarsePointer ? 72 : 96,
+      isCoarsePointer ? 88 : 120
     );
     const groundPos = groundGeo.attributes.position;
     const colors = new Float32Array(groundPos.count * 3);
@@ -1086,7 +1086,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           loadAndSwapTripoGlb(
             envLoader,
             scene,
-            '/models/himalayas.glb?v=6',
+            '/models/himalayas.glb?v=7',
               [
                 { x: -138, y: -6, z: -258, targetHeight: 48, scaleX: 1.65, scaleZ: 1.0, yaw: 0.14, sink: 11.0 },
                 { x: 0, y: -2, z: -268, targetHeight: 54, scaleX: 2.15, scaleZ: 1.05, yaw: 0, sink: 12.0 },
@@ -1310,7 +1310,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
           loadAndSwapTripoGlb(
             envLoader,
             scene,
-            '/models/stupa.glb?v=5',
+            '/models/stupa.glb?v=6',
               [{ x: 0, y: stupaY, z: stupaZ, targetHeight: 13.8, yaw: 0, sink: 0.08 }],
               [stupa],
               {
@@ -1333,7 +1333,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
             loadAndSwapTripoGlb(
               envLoader,
               scene,
-              '/models/newari_pagoda.glb?v=5',
+              '/models/newari_pagoda.glb?v=6',
               tripoPagodaPlacements.map((pl) => ({ ...pl, sink: 0.08 })),
               tripoPagodaFallbacks,
               {
