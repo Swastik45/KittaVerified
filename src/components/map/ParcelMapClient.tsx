@@ -9,6 +9,15 @@ interface ParcelMapClientProps {
   onSelectPlot?: (plot: ParcelPlot) => void;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getStatusColor(status: ParcelPlot['status']): string {
   if (status === 'VERIFIED') return '#34d399';
   if (status === 'REJECTED') return '#f87171';
@@ -168,10 +177,10 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
 
       marker.bindPopup(`
         <div style="font-family: system-ui, sans-serif; color: #111827; min-width: 180px;">
-          <div style="font-weight: 700; font-size: 13px; margin-bottom: 2px;">${plot.title}</div>
-          <div style="font-size: 11px; color: #4b5563;">${plot.locationName}</div>
+          <div style="font-weight: 700; font-size: 13px; margin-bottom: 2px;">${escapeHtml(plot.title)}</div>
+          <div style="font-size: 11px; color: #4b5563;">${escapeHtml(plot.locationName)}</div>
           <div style="font-size: 11px; margin-top: 6px; font-weight: 600;">
-            ${plot.measuredAreaHectares ?? plot.areaHectares} ha · ${getStatusLabel(plot)}
+            ${escapeHtml(String(plot.measuredAreaHectares ?? plot.areaHectares))} ha · ${escapeHtml(getStatusLabel(plot))}
           </div>
         </div>
       `);

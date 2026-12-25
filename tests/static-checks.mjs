@@ -216,6 +216,20 @@ check(
   listingsRoute.includes('latitude: serverCentroid.lat') && listingsRoute.includes('longitude: serverCentroid.lng')
 );
 
+// 19. XSS escaping & strict HTTP security headers
+const parcelMapClient = readFileSync(join(ROOT, 'src/components/map/ParcelMapClient.tsx'), 'utf8');
+check(
+  'ParcelMapClient escapes Leaflet popup HTML',
+  parcelMapClient.includes('escapeHtml(plot.title)') && parcelMapClient.includes('escapeHtml(plot.locationName)')
+);
+check(
+  'next.config.mjs sets HSTS, DENY framing, Permissions-Policy, and CSP',
+  nextConfig.includes('Strict-Transport-Security') &&
+    nextConfig.includes("value: 'DENY'") &&
+    nextConfig.includes('Permissions-Policy') &&
+    nextConfig.includes('Content-Security-Policy')
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
