@@ -294,7 +294,7 @@ export default function HomePage() {
             </div>
 
             {/* Clean ruled-ledger body (zero repetitive rounded SaaS boxes) */}
-            <div className="px-6 sm:px-8 pb-6 space-y-5 max-h-[62svh] overflow-y-auto">
+            <div className="kitta-scroll px-6 sm:px-8 pb-6 space-y-5 max-h-[62svh] overflow-y-auto">
               <p className="text-sm text-[#e4ece5] leading-relaxed">
                 {activeBoard.summary}
               </p>

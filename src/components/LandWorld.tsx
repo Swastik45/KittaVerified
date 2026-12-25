@@ -643,7 +643,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     const isNearCorridor = (x: number, z: number, pts: { x: number; z: number }[], minDist: number) =>
       pts.some((p) => Math.hypot(p.x - x, p.z - z) < minDist);
 
-    function buildRibbon(offsetSide: number, width: number, yLift: number, material: THREE.Material) {
+    function buildRibbon(offsetSide: number, width: number, yLift: number, material: THREE.Material, taperEnd = false) {
       const segs = 220;
       const positions = new Float32Array((segs + 1) * 2 * 3);
       const uvs = new Float32Array((segs + 1) * 2 * 2);
@@ -657,10 +657,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
         const cxp = pt.x + right.x * offsetSide;
         const czp = pt.z + right.z * offsetSide;
-        const lx = cxp - right.x * width * 0.5;
-        const lz = czp - right.z * width * 0.5;
-        const rx = cxp + right.x * width * 0.5;
-        const rz = czp + right.z * width * 0.5;
+        const wNow = taperEnd ? width * (1 - THREE.MathUtils.smoothstep(t, 0.88, 0.995)) : width;
+        const sinkEnd = taperEnd ? THREE.MathUtils.smoothstep(t, 0.9, 1.0) * 0.65 : 0;
+        const lx = cxp - right.x * wNow * 0.5;
+        const lz = czp - right.z * wNow * 0.5;
+        const rx = cxp + right.x * wNow * 0.5;
+        const rz = czp + right.z * wNow * 0.5;
 
         const ch = terrainHeight(cxp, czp);
         const lh = Math.max(terrainHeight(lx, lz), ch - 0.35);
@@ -668,10 +670,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
         const b = i * 6;
         positions[b] = lx;
-        positions[b + 1] = lh + yLift;
+        positions[b + 1] = lh + yLift - sinkEnd;
         positions[b + 2] = lz;
         positions[b + 3] = rx;
-        positions[b + 4] = rh + yLift;
+        positions[b + 4] = rh + yLift - sinkEnd;
         positions[b + 5] = rz;
 
         const uv = i * 4;
@@ -708,7 +710,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       polygonOffsetUnits: -1,
     });
     disposables.push(bankMat);
-    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 3.6, 0.13, bankMat));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 3.6, 0.13, bankMat, true));
 
     // Vivid animated turquoise river with wavy caustic ribbons & whitewater foam edges
     const makeWaterCausticTex = (bright: boolean) => {
@@ -777,8 +779,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       polygonOffsetUnits: -3,
     });
     disposables.push(riverMat, riverShimmerMat);
-    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH, 0.22, riverMat));
-    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.86, 0.27, riverShimmerMat));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH, 0.22, riverMat, true));
+    scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH * 0.86, 0.27, riverShimmerMat, true));
 
     const makeRoadTexture = () => {
       const c = document.createElement('canvas');
@@ -1315,10 +1317,10 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               [stupa],
               {
                 bumpMap: ktmMats.stoneMat.bumpMap ?? undefined,
-                bumpScale: 0.045,
+                bumpScale: 0.024,
                 uvScale: 3.4,
-                roughness: 0.78,
-                metalness: 0.14,
+                roughness: 0.88,
+                metalness: 0.06,
                 foundationSkirt: true,
                 foundationColor: 0x6e6458,
                 foundationDepth: 0.28,
@@ -1338,9 +1340,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               tripoPagodaFallbacks,
               {
                 bumpMap: ktmMats.roofTileMat.bumpMap ?? undefined,
-                bumpScale: 0.06,
+                bumpScale: 0.032,
                 uvScale: 4.0,
-                roughness: 0.8,
+                roughness: 0.9,
                 foundationSkirt: true,
                 foundationColor: 0x5d5247,
                 foundationDepth: 0.36,
@@ -1360,9 +1362,9 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
               tripoHouseFallbacks,
               {
                 bumpMap: ktmMats.brickMat.bumpMap ?? undefined,
-                bumpScale: 0.07,
+                bumpScale: 0.036,
                 uvScale: 3.8,
-                roughness: 0.84,
+                roughness: 0.91,
                 foundationSkirt: true,
                 foundationColor: 0x544a40,
                 foundationDepth: 0.42,
