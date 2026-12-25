@@ -230,6 +230,17 @@ check(
     nextConfig.includes('Content-Security-Policy')
 );
 
+// 20. CSRF Origin guard middleware for state-changing API routes
+const middlewareExists = existsSync(join(ROOT, 'src/middleware.ts'));
+const middlewareSrc = middlewareExists ? readFileSync(join(ROOT, 'src/middleware.ts'), 'utf8') : '';
+check(
+  'middleware.ts enforces same-origin CSRF guard on state-changing /api routes',
+  middlewareExists &&
+    middlewareSrc.includes("matcher: '/api/:path*'") &&
+    middlewareSrc.includes('status: 403') &&
+    middlewareSrc.includes("request.headers.get('origin')")
+);
+
 console.log(`\nStatic checks: ${passes.length} passed, ${failures.length} failed`);
 for (const p of passes) console.log(`  PASS  ${p}`);
 for (const f of failures) console.log(`  FAIL  ${f}`);
