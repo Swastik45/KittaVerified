@@ -1,6 +1,7 @@
 import { Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { noStoreJson } from '@/lib/http';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { LISTING_PHOTOS_BUCKET } from '@/lib/landVerification';
@@ -14,6 +15,10 @@ export async function GET(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
+    if (request.method === 'POST') {
+      const rl = await checkRateLimit(request, { name: 'threads:message', limit: 30, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+      if (!rl.allowed) return rateLimitResponse(rl, 'Too many messages sent. Please slow down.');
+    }
 
     const thread = await prisma.inquiryThread.findUnique({
       where: { id: params.id },
@@ -63,6 +68,10 @@ export async function POST(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
+    if (request.method === 'POST') {
+      const rl = await checkRateLimit(request, { name: 'threads:message', limit: 30, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+      if (!rl.allowed) return rateLimitResponse(rl, 'Too many messages sent. Please slow down.');
+    }
 
     const thread = await prisma.inquiryThread.findUnique({
       where: { id: params.id },

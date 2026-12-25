@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { sendForgotPasswordOtp } from '@/lib/auth';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 export const preferredRegion = 'icn1';
 
 export async function POST(request: Request) {
   try {
+    const rl = await checkRateLimit(request, { name: 'auth:forgot-password', limit: 5, windowMs: 15 * 60 * 1000 });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many reset requests. Please wait before trying again.');
     const body = await request.json();
     const { email } = body;
 

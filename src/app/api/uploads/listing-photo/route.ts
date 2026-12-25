@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   detectLandDocumentType,
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: 'Unauthorized. Sign in to upload photos.' }, { status: 401 });
+    const rl = await checkRateLimit(request, { name: 'upload:listing-photo', limit: 20, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many photo uploads. Please wait before uploading again.');
 
     const form = await request.formData();
     const file = form.get('file');

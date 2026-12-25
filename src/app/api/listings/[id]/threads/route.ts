@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ListingStatus, Role } from '@prisma/client';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 type RouteContext = { params: { id: string } };
 
@@ -16,6 +17,8 @@ export async function POST(request: Request, { params }: RouteContext) {
     if (user.role !== Role.BUYER && user.role !== Role.COMPANY && user.role !== Role.ADMIN) {
       return NextResponse.json({ error: 'Only buyers can start an inquiry.' }, { status: 403 });
     }
+    const rl = await checkRateLimit(request, { name: 'threads:create', limit: 15, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many inquiries started. Please wait before trying again.');
 
     const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },

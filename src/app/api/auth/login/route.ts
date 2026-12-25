@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/dbconnect';
 import { comparePassword, sendAccountVerificationOtp } from '@/lib/auth';
 import { attachSessionCookie } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 export const preferredRegion = 'icn1';
 
 export async function POST(request: Request) {
   try {
+    const rl = await checkRateLimit(request, { name: 'auth:login', limit: 10, windowMs: 15 * 60 * 1000 });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many sign-in attempts. Please wait before trying again.');
     const body = await request.json();
     const { email, password } = body;
 

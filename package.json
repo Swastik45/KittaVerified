@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node tests\/static-checks.mjs",
+    "test": "node tests/static-checks.mjs && node tests/rate-limit.test.mjs",
+    "test:ratelimit": "node tests/rate-limit.test.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:latency": "node tests/latency.mjs",
     "test:lighthouse": "node tests/lighthouse.mjs"

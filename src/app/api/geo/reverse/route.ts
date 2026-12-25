@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCache, setCache } from '@/lib/redis';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 // Run beside the Supabase DB (ap-northeast-2 / Seoul) and cache Nominatim responses.
 export const preferredRegion = 'icn1';
@@ -14,6 +15,8 @@ const CDN_CACHE_HEADER = 'public, s-maxage=86400, stale-while-revalidate=604800'
  */
 export async function GET(request: Request) {
   try {
+    const rl = await checkRateLimit(request, { name: 'geo:reverse', limit: 30, windowMs: 60 * 1000 });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many geocoding lookups. Please slow down.');
     const { searchParams } = new URL(request.url);
     const lat = parseFloat(searchParams.get('lat') || '');
     const lng = parseFloat(searchParams.get('lng') || '');

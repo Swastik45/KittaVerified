@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { metric } from '@vercel/functions';
 import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { noStoreJson } from '@/lib/http';
 import { ListingStatus, VerificationStatus, Prisma, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
@@ -168,6 +169,8 @@ export async function POST(request: Request) {
     if (!user) {
       return noStoreJson({ error: 'Unauthorized. Please sign in or register an account first.' }, { status: 401 });
     }
+    const rl = await checkRateLimit(request, { name: 'listings:create', limit: 10, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many listing submissions. Please wait before submitting again.');
     if (user.role !== Role.OWNER && user.role !== Role.USER) {
       return noStoreJson({ error: 'Only landowners can register a listing.' }, { status: 403 });
     }

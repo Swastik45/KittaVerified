@@ -3,6 +3,7 @@ import { metric } from '@vercel/functions';
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import { getUserFromRequest } from '@/lib/session';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import {
   detectLandDocumentType,
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
     if (user.role !== Role.OWNER && user.role !== Role.USER) {
       return NextResponse.json({ error: 'Only landowners can upload verification documents.' }, { status: 403 });
     }
+    const rl = await checkRateLimit(request, { name: 'upload:land-title', limit: 20, windowMs: 10 * 60 * 1000, keySuffix: user.id });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many document uploads. Please wait before uploading again.');
 
     const form = await request.formData();
     const file = form.get('file');

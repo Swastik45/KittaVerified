@@ -3,11 +3,14 @@ import prisma from '@/lib/dbconnect';
 import { hashPassword, validatePasswordStrength, sendAccountVerificationOtp } from '@/lib/auth';
 import { isValidEmail } from '@/lib/email';
 import { Role } from '@prisma/client';
+import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 export const preferredRegion = 'icn1';
 
 export async function POST(request: Request) {
   try {
+    const rl = await checkRateLimit(request, { name: 'auth:signup', limit: 6, windowMs: 15 * 60 * 1000 });
+    if (!rl.allowed) return rateLimitResponse(rl, 'Too many signup attempts. Please wait before trying again.');
     const body = await request.json();
     const { name, email, password, companyName, role } = body;
 
