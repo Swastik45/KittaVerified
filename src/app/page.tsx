@@ -32,7 +32,6 @@ export default function HomePage() {
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
   const contentRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  // Listen for 3D signboard raycaster clicks from LandWorld
   useEffect(() => {
     const onOpen = (ev: Event) => {
       const idx = (ev as CustomEvent<{ index?: number }>).detail?.index;
@@ -44,7 +43,6 @@ export default function HomePage() {
     return () => window.removeEventListener('kitta:open-signboard', onOpen);
   }, []);
 
-  // Escape closes the open signboard ledger
   useEffect(() => {
     if (openBoardIdx === null) return;
     const onKey = (ev: KeyboardEvent) => {
@@ -64,7 +62,7 @@ export default function HomePage() {
       const progress = Math.min(Math.max(scrollY / max, 0), 1);
 
       const step = Math.min(6, Math.max(1, Math.round(progress * 5) + 1));
-      setActiveStep(step);
+      setActiveStep((prev) => (prev === step ? prev : step));
 
       sectionRefs.current.forEach((sec, idx) => {
         const el = contentRefs.current[idx];
@@ -73,7 +71,6 @@ export default function HomePage() {
         const center = rect.top + rect.height * 0.5;
         const dist = Math.abs(center - vh * 0.5) / vh;
 
-        // Smooth bell curve only — no hard clamps (zero scroll opacity pops)
         const opacity = Math.max(0, Math.min(1, 1 - Math.pow(dist * 1.35, 1.8)));
         const rawY = (center - vh * 0.5) * 0.02;
         const translateY = Math.max(-12, Math.min(12, rawY));
@@ -113,9 +110,6 @@ export default function HomePage() {
 
   return (
     <main className="relative min-h-[100svh] bg-transparent text-white font-sans selection:bg-emerald-500/30 overflow-x-clip">
-      {/* Persistent 3D world is mounted once in RootLayout (zero flash across routes) */}
-
-      {/* Ultra-light edge fades only — sky, sun, Himalayas & valley stay unobstructed */}
       <div
         className="fixed inset-x-0 top-0 h-20 z-[1] bg-gradient-to-b from-black/38 to-transparent pointer-events-none"
         aria-hidden="true"
@@ -125,8 +119,7 @@ export default function HomePage() {
         aria-hidden="true"
       />
 
-      {/* Floating forest-green wood & brass game HUD top bar */}
-      <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-3 sm:px-6 md:px-10 py-2.5 sm:py-3.5 pointer-events-none">
+      <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-3 sm:px-6 md:px-10 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 sm:py-3.5 pointer-events-none">
         <Link
           href="/"
           className="pointer-events-auto inline-flex items-center shrink-0 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/65 px-2.5 sm:px-3.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,238,196,0.22)] hover:border-[#f0cb6c] transition-colors"
@@ -140,10 +133,9 @@ export default function HomePage() {
           <div className="inline-flex items-center rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/55 px-2 sm:px-2.5 py-1 text-[#f8f5ec] shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
             <AmbientAudio />
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/60 px-2.5 py-1.5 font-mono text-[10px] sm:text-xs font-semibold text-[#ffe8a3] uppercase tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
+          <span className="hidden md:inline-flex items-center gap-1.5 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/60 px-2.5 py-1.5 font-mono text-xs font-semibold text-[#ffe8a3] uppercase tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
             <Compass size={12} className="text-[#f3cb68] shrink-0" />
-            <span className="hidden sm:inline">0{activeStep}/06 · {TIME_LABELS[activeStep - 1]}</span>
-            <span className="sm:hidden">{TIME_LABELS[activeStep - 1]}</span>
+            <span>0{activeStep}/06 · {TIME_LABELS[activeStep - 1]}</span>
           </span>
           <Link
             href="/login"
@@ -155,10 +147,9 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Carved green-wood & brass compass waypoint bar + quick Info slide trigger */}
       <nav
         aria-label="Valley trail waypoints"
-        className={`fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-lg p-1.5 max-w-[96vw] overflow-x-auto ${WOOD_BAR}`}
+        className={`fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 rounded-lg p-1.5 max-w-[96vw] overflow-x-auto ${WOOD_BAR}`}
       >
         {NAV_LABELS.map((label, i) => {
           const isCurrent = activeStep === i + 1;
@@ -180,15 +171,13 @@ export default function HomePage() {
         })}
       </nav>
 
-      {/* Pure Exploration Canvas — click any 3D green-wood signpost in the valley to read its full slide */}
       <div className="relative z-10">
-        {/* 01 — Pure cinematic open Kathmandu Valley (top bar holds Sign In) */}
         <section
           data-world-section
           ref={(el) => {
             sectionRefs.current[0] = el;
           }}
-          className="relative min-h-[100svh] flex items-end justify-end px-4 sm:px-6 md:px-12 pb-20 sm:pb-24 pt-20 pointer-events-none"
+          className="relative min-h-[100svh] flex items-end justify-end px-4 sm:px-6 md:px-12 pb-[max(5.5rem,env(safe-area-inset-bottom))] pt-20 pointer-events-none"
         >
           <div
             ref={(el) => {
@@ -204,7 +193,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 02–05 — 100% open 3D exploration stops; click any signboard for full interactive slide */}
         {['02 · Privacy policy', '03 · Listing rules', '04 · Review policy', '05 · User guidelines'].map(
           (label, idx) => (
             <section
@@ -214,7 +202,7 @@ export default function HomePage() {
                 sectionRefs.current[idx + 1] = el;
               }}
               aria-label={label}
-              className="relative min-h-[100svh] flex items-end justify-start px-4 sm:px-6 md:px-12 pb-20 sm:pb-24 pointer-events-none"
+              className="relative min-h-[100svh] flex items-end justify-start px-4 sm:px-6 md:px-12 pb-[max(5.5rem,env(safe-area-inset-bottom))] pointer-events-none"
             >
               <div
                 ref={(el) => {
@@ -236,13 +224,12 @@ export default function HomePage() {
           )
         )}
 
-        {/* 06 — Closing moonlit Swayambhunath brass & wood plaques */}
         <section
           data-world-section
           ref={(el) => {
             sectionRefs.current[5] = el;
           }}
-          className="relative min-h-[100svh] flex items-end justify-center sm:justify-start px-4 sm:px-6 md:px-12 pt-20 pb-[max(4.75rem,env(safe-area-inset-bottom))] pointer-events-none"
+          className="relative min-h-[100svh] flex items-end justify-center sm:justify-start px-4 sm:px-6 md:px-12 pt-20 pb-[max(5.5rem,env(safe-area-inset-bottom))] pointer-events-none"
         >
           <div
             ref={(el) => {
@@ -260,7 +247,6 @@ export default function HomePage() {
         </section>
       </div>
 
-      {/* Clean editorial field-ledger slide modal (stays open until ✕ or Esc) */}
       {activeBoard && openBoardIdx !== null && (
         <div
           data-signboard-modal
@@ -270,7 +256,6 @@ export default function HomePage() {
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[#030806]/70 backdrop-blur-sm"
         >
           <div className="relative w-full max-w-xl rounded-xl bg-[#0e2a1c] border border-[#c49f59]/75 shadow-[0_28px_80px_rgba(0,0,0,0.75)] overflow-hidden">
-            {/* Compact header */}
             <div className="flex items-start justify-between gap-4 px-6 sm:px-8 pt-6 pb-4">
               <div className="min-w-0">
                 <p className="font-mono text-[10px] tracking-[0.24em] uppercase text-[#f3cb68]">
@@ -293,7 +278,6 @@ export default function HomePage() {
               </button>
             </div>
 
-            {/* Clean ruled-ledger body (zero repetitive rounded SaaS boxes) */}
             <div className="kitta-scroll px-6 sm:px-8 pb-6 space-y-5 max-h-[62svh] overflow-y-auto">
               <p className="text-sm text-[#e4ece5] leading-relaxed">
                 {activeBoard.summary}
@@ -306,8 +290,12 @@ export default function HomePage() {
                       0{idx + 1}
                     </span>
                     <div className="space-y-0.5 min-w-0">
-                      <div className="text-sm font-bold text-[#fffdf7]">{item.label.replace(/^0\d\s*·\s*/, '')}</div>
-                      <p className="text-xs sm:text-[13px] text-[#cfdcd2] leading-relaxed">{item.detail}</p>
+                      <div className="text-sm font-bold text-[#fffdf7]">
+                        {item.label.replace(/^0\d\s*·\s*/, '')}
+                      </div>
+                      <p className="text-xs sm:text-[13px] text-[#cfdcd2] leading-relaxed">
+                        {item.detail}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -328,7 +316,6 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* Simple close bar + direct link to full legal/privacy page */}
             <div className="flex items-center justify-between gap-4 px-6 sm:px-8 py-3.5 border-t border-[#c49f59]/25 bg-[#081a11]">
               <Link
                 href="/legal"
