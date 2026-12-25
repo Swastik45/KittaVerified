@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,8 +17,15 @@ import {
 import PublicHeader from '@/components/layout/PublicHeader';
 import ParcelPreviewMap from '@/components/map/ParcelPreviewMap';
 import Toast from '@/components/ui/Toast';
+import {
+  isAdminRole,
+  isBuyerRole,
+  isOwnerRole,
+  readSessionCache,
+  SESSION_USER_CACHE_KEY,
+} from '@/hooks/useSession';
 import { formatBigha, formatRopani } from '@/lib/landUnits';
-import type { ParcelPlot } from '@/types/parcel';
+import type { ParcelPlot, UserProfile } from '@/types/parcel';
 
 type PublicParcelDetail = {
   id: string;
@@ -47,11 +54,43 @@ type PublicParcelDetail = {
 
 export default function PublicParcelCertificatePage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params?.id;
   const [parcel, setParcel] = useState<PublicParcelDetail | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [inquiring, setInquiring] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useLayoutEffect(() => {
+    const cached = readSessionCache<UserProfile>(SESSION_USER_CACHE_KEY);
+    if (cached) setUser(cached);
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.authenticated && data.user) setUser(data.user as UserProfile);
+        else setUser(null);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleInquire = async () => {
+    if (!parcel) return;
+    setInquiring(true);
+    try {
+      const res = await fetch(`/api/listings/${parcel.id}/threads`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not start inquiry.');
+      router.push(`/inbox/${data.threadId}`);
+    } catch (err: any) {
+      setToast({ type: 'error', text: err?.message || 'Could not start inquiry.' });
+      setInquiring(false);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -301,12 +340,37 @@ export default function PublicParcelCertificatePage() {
                   <p className="text-[11px] text-neutral-400 leading-relaxed max-w-xl">
                     Private seller documents (Lalpurja, citizenship, tax receipt) are never published on public links. Verification is not a legal title guarantee — final deed transfer takes place at Malpot.
                   </p>
-                  <Link
-                    href="/signup"
-                    className="inline-flex items-center justify-center gap-2 bg-emerald-400 text-black font-bold text-sm px-6 py-3 hover:bg-emerald-300 transition-colors shrink-0"
-                  >
-                    Inquire inside record <ArrowRight className="w-4 h-4" />
-                  </Link>
+                  {user && isBuyerRole(user.role) ? (
+                    <button
+                      type="button"
+                      onClick={handleInquire}
+                      disabled={inquiring}
+                      className="inline-flex items-center justify-center gap-2 bg-emerald-400 text-black font-bold text-sm px-6 py-3 hover:bg-emerald-300 transition-colors disabled:opacity-60 shrink-0"
+                    >
+                      {inquiring ? 'Opening record…' : 'Inquire inside record'} <ArrowRight className="w-4 h-4" />
+                    </button>
+                  ) : user && isAdminRole(user.role) ? (
+                    <Link
+                      href="/map"
+                      className="inline-flex items-center justify-center gap-2 bg-emerald-400 text-black font-bold text-sm px-6 py-3 hover:bg-emerald-300 transition-colors shrink-0"
+                    >
+                      Open Audit Map <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  ) : user && isOwnerRole(user.role) ? (
+                    <Link
+                      href="/dashboard"
+                      className="inline-flex items-center justify-center gap-2 bg-emerald-400 text-black font-bold text-sm px-6 py-3 hover:bg-emerald-300 transition-colors shrink-0"
+                    >
+                      Manage in dashboard <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/login"
+                      className="inline-flex items-center justify-center gap-2 bg-emerald-400 text-black font-bold text-sm px-6 py-3 hover:bg-emerald-300 transition-colors shrink-0"
+                    >
+                      Sign in to inquire <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  )}
                 </div>
               </div>
             </article>
