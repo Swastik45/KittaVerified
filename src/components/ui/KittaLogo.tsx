@@ -3,14 +3,18 @@ import React from 'react';
 interface KittaLogoMarkProps {
   size?: number;
   className?: string;
+  accentColor?: string;
 }
 
 /**
- * Architectural cadastral mark for KittaVerified (Light Mode).
- * A balanced surveyed parcel (kitta) clipped cleanly with an internal "K"
- * subdivision and a single emerald verification benchmark node.
+ * Architectural cadastral mark for KittaVerified.
+ * Uses currentColor for primary ink so it adapts cleanly to the host surface.
  */
-export function KittaLogoMark({ size = 24, className = '' }: KittaLogoMarkProps) {
+export function KittaLogoMark({
+  size = 24,
+  className = 'text-slate-100',
+  accentColor = '#34d399',
+}: KittaLogoMarkProps) {
   return (
     <svg
       width={size}
@@ -21,14 +25,12 @@ export function KittaLogoMark({ size = 24, className = '' }: KittaLogoMarkProps)
       className={className}
       aria-hidden="true"
     >
-      {/* Subtle emerald parcel tint for crisp figure-ground on light surfaces */}
       <path
         d="M5 6.5L18.5 3.5L27 10.5V25.5L13.5 28.5L5 21.5V6.5Z"
-        fill="#059669"
-        fillOpacity="0.1"
+        fill={accentColor}
+        fillOpacity="0.12"
       />
 
-      {/* Crisp surveyed outer parcel boundary */}
       <path
         d="M5 6.5L18.5 3.5L27 10.5V25.5L13.5 28.5L5 21.5V6.5Z"
         stroke="currentColor"
@@ -36,7 +38,6 @@ export function KittaLogoMark({ size = 24, className = '' }: KittaLogoMarkProps)
         strokeLinejoin="round"
       />
 
-      {/* Internal kitta plot lines forming a clean, snapped "K" */}
       <path
         d="M11.5 5.1V26.9"
         stroke="currentColor"
@@ -45,19 +46,18 @@ export function KittaLogoMark({ size = 24, className = '' }: KittaLogoMarkProps)
       />
       <path
         d="M11.5 16.5L26.2 10.8"
-        stroke="#059669"
+        stroke={accentColor}
         strokeWidth="2"
         strokeLinecap="butt"
       />
       <path
         d="M15.8 14.8L26.2 25.1"
-        stroke="#059669"
+        stroke={accentColor}
         strokeWidth="2"
         strokeLinecap="butt"
       />
 
-      {/* Single emerald survey benchmark node (verification anchor) */}
-      <circle cx="11.5" cy="16.5" r="2.2" fill="#059669" />
+      <circle cx="11.5" cy="16.5" r="2.2" fill={accentColor} />
     </svg>
   );
 }
@@ -66,19 +66,29 @@ interface KittaLogoProps {
   size?: number;
   textClassName?: string;
   markClassName?: string;
+  kittaClassName?: string;
+  accentClassName?: string;
+  accentColor?: string;
 }
 
 export default function KittaLogo({
   size = 24,
   textClassName = 'text-[13px] sm:text-[14px] uppercase tracking-[0.14em] whitespace-nowrap leading-none',
-  markClassName = 'text-slate-900 shrink-0',
+  markClassName = 'text-slate-100 shrink-0',
+  kittaClassName = 'font-bold text-slate-100',
+  accentClassName = 'font-medium text-emerald-400',
+  accentColor = '#34d399',
 }: KittaLogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5 shrink-0 select-none">
-      <KittaLogoMark size={size} className={markClassName} />
+      <KittaLogoMark
+        size={size}
+        className={markClassName}
+        accentColor={accentColor}
+      />
       <span className={textClassName}>
-        <span className="font-bold text-slate-900">Kitta</span>
-        <span className="font-medium text-emerald-600">Verified</span>
+        <span className={kittaClassName}>Kitta</span>
+        <span className={accentClassName}>Verified</span>
       </span>
     </span>
   );
