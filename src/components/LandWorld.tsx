@@ -101,24 +101,24 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
 
     const TOD_KEYS: SkyStopKey[] = [
       {
-        t: 0.0, // Crisp bright blue Himalayan day
-        stops: ['#1565c0', '#2e8ae0', '#6cb8f0', '#b3e0fa', '#fff4d6'],
-        fog: '#a7c6df',
+        t: 0.0, // Airy crisp sunlit Himalayan valley day (matches target look)
+        stops: ['#4e9ce2', '#89c4f2', '#c7e6fa', '#e8f5fc', '#fff9ea'],
+        fog: '#d8ebf8',
         fogDensity: 0.0,
-        hemiSky: '#fff6dc',
-        hemiGround: '#2f6a28',
-        hemiInt: 1.95,
-        amb: '#d4e6c2',
-        ambInt: 0.48,
-        sunCol: '#fff0c8',
-        sunInt: 3.45,
-        moonCol: '#9ec4d0',
-        moonInt: 0.65,
+        hemiSky: '#ffffff',
+        hemiGround: '#5c8c38',
+        hemiInt: 2.35,
+        amb: '#eef6e4',
+        ambInt: 0.62,
+        sunCol: '#fff4d4',
+        sunInt: 3.9,
+        moonCol: '#b8d4e8',
+        moonInt: 0.6,
         cloud: '#ffffff',
-        cloudOp: 0.56,
-        riverEmissive: '#1e6e8f',
-        shimmer: '#fff8e2',
-        exposure: 1.28,
+        cloudOp: 0.72,
+        riverEmissive: '#38a3d1',
+        shimmer: '#ffffff',
+        exposure: 1.32,
       },
       {
         t: 0.22, // Warm blue sky transitioning to sunlit gold horizon
@@ -302,7 +302,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     grassPhoto.colorSpace = THREE.SRGBColorSpace;
     for (const tex of [grassPhoto, grassNormal]) {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(34, 34);
+      tex.repeat.set(56, 74);
+      tex.anisotropy = 8;
       tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
     }
     disposables.push(grassPhoto, grassNormal);
@@ -588,7 +589,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       vertexColors: true,
       map: grassPhoto,
       normalMap: grassNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       flatShading: false,
       roughness: 0.95,
       metalness: 0.0,
@@ -709,24 +710,67 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
     disposables.push(bankMat);
     scene.add(buildRibbon(RIVER_OFFSET, RIVER_WIDTH + 2.2, 0.14, bankMat));
 
+    // Vivid animated turquoise river with wavy caustic ribbons & whitewater foam edges
+    const makeWaterCausticTex = (bright: boolean) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d')!;
+      if (!bright) {
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0, '#c4f2ff');
+        g.addColorStop(0.11, '#31a8dc');
+        g.addColorStop(0.5, '#1c86be');
+        g.addColorStop(0.89, '#31a8dc');
+        g.addColorStop(1, '#c4f2ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+      } else {
+        ctx.clearRect(0, 0, 256, 256);
+      }
+      const n = bright ? 40 : 28;
+      for (let i = 0; i < n; i++) {
+        const y = (i / n) * 256;
+        const len = 38 + (i % 5) * 20;
+        const x = (i * 53) % 256;
+        ctx.strokeStyle = bright ? 'rgba(255,255,255,0.72)' : 'rgba(195,245,255,0.38)';
+        ctx.lineWidth = bright ? 2.6 : 4.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y + Math.sin(i * 1.3) * 9, x + len, y);
+        ctx.stroke();
+        if (x + len > 256) {
+          ctx.beginPath();
+          ctx.moveTo(x - 256, y);
+          ctx.quadraticCurveTo(x - 256 + len * 0.5, y + Math.sin(i * 1.3) * 9, x - 256 + len, y);
+          ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      disposables.push(tex);
+      return tex;
+    };
+    const riverFlowTex = makeWaterCausticTex(false);
+    const riverFoamTex = makeWaterCausticTex(true);
     const riverMat = new THREE.MeshStandardMaterial({
-      map: riverTex,
+      map: riverFlowTex,
+      color: 0x7ae0ff,
       roughness: 0.14,
-      metalness: 0.28,
-      emissive: new THREE.Color(0x164a62),
-      emissiveIntensity: 0.24,
-      transparent: true,
-      opacity: 0.88,
+      metalness: 0.2,
+      emissive: new THREE.Color(0x2890c4),
+      emissiveIntensity: 0.38,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
     const riverShimmerMat = new THREE.MeshBasicMaterial({
-      map: riverShimmerTex,
-      color: 0xeaf8ff,
+      map: riverFoamTex,
+      color: 0xeefbff,
       transparent: true,
-      opacity: 0.22,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.48,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -3,
@@ -996,6 +1040,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       disposables.push(...ktmMats.disposables);
 
       const himalayas = buildHimalayanRange(ktmMats, { zBase: -248, width: 220, heightScale: 1.05 });
+      
       scene.add(himalayas);
 
       // Load sculpted TripoSR Himalayan massif (swaps in seamlessly behind the valley)
@@ -1034,12 +1079,14 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
             scene,
             '/models/himalayas.glb?v=6',
               [
-                { x: 0, y: -2, z: -268, targetHeight: 54, scaleX: 2.35, scaleZ: 1.05, yaw: 0, sink: 12.0 },
+                { x: -138, y: -6, z: -258, targetHeight: 48, scaleX: 1.65, scaleZ: 1.0, yaw: 0.14, sink: 11.0 },
+                { x: 0, y: -2, z: -268, targetHeight: 54, scaleX: 2.15, scaleZ: 1.05, yaw: 0, sink: 12.0 },
+                { x: 140, y: -6, z: -256, targetHeight: 52, scaleX: 1.7, scaleZ: 1.0, yaw: -0.14, sink: 11.0 },
               ],
               [himalayas],
               {
                 normalMap: ktmMats.peakSnowMat.normalMap ?? undefined,
-                normalScale: 0.9,
+                normalScale: 1.65,
                 uvScale: 3.2,
                 colorTint: 0xffffff,
                 saturation: 1.0,
@@ -1182,6 +1229,8 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         addNightLantern(tx, terrainHeight(tx, tz) + 3.2, tz, 4.6, 8 + idx * 2.5);
       });
       placeGlbGroup('/models/Fence.glb', fences);
+
+      
 
       // -----------------------------------------------------------
       // Zone 3: Elevation-banded outer forest & ridge outcrops
@@ -1394,7 +1443,7 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
       // camT matches page.tsx section centers (0, 0.2, 0.4, 0.6, 0.8, 0.94) so clicking any
       // bottom-dock link glides the camera straight to that readable poster!
       const boardStops = [
-        { camT: 0.0, boardT: 0.075, side: 1, off: 2.2 },   // 01 Welcome (Day)
+        { camT: 0.0, boardT: 0.068, side: 0, off: 0.0 },   // 01 Welcome (center foreground grass)
         { camT: 0.2, boardT: 0.275, side: -1, off: 2.0 },  // 02 Verification (Morning)
         { camT: 0.4, boardT: 0.475, side: 1, off: 2.0 },   // 03 Spatial Check (Golden Hour)
         { camT: 0.6, boardT: 0.675, side: -1, off: 2.0 },  // 04 Trust Structure (Sunset)
@@ -1929,12 +1978,12 @@ export default function LandWorld({ ambient = false }: { ambient?: boolean } = {
         vl.light.intensity = lanternFactor * vl.maxInt * flicker;
       }
 
-      riverTex.offset.x = (riverTex.offset.x - delta * 0.048 * motion) % 1;
-      riverShimmerTex.offset.x = (riverShimmerTex.offset.x - delta * 0.082 * motion) % 1;
-      riverShimmerTex.offset.y = Math.sin(t * 0.65) * 0.06 * motion;
+      riverFlowTex.offset.x = (riverFlowTex.offset.x - delta * 0.11 * motion) % 1;
+      riverFoamTex.offset.x = (riverFoamTex.offset.x - delta * 0.18 * motion) % 1;
+      riverFoamTex.offset.y = Math.sin(t * 0.9) * 0.04 * motion;
       riverMat.emissive.copy(kA.riverEmissiveC).lerp(kB.riverEmissiveC, kU);
       riverShimmerMat.color.copy(kA.shimmerC).lerp(kB.shimmerC, kU);
-      riverShimmerMat.opacity = 0.15 + Math.sin(t * 1.15) * 0.055 * motion + nightFactor * 0.05;
+      riverShimmerMat.opacity = 0.38 + Math.sin(t * 1.8) * 0.08 * motion + nightFactor * 0.04;
 
       tmpColorB.copy(kA.cloudC).lerp(kB.cloudC, kU);
       const baseCloudOp = THREE.MathUtils.lerp(kA.cloudOp, kB.cloudOp, kU);

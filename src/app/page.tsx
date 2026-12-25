@@ -92,24 +92,29 @@ export default function HomePage() {
         aria-hidden="true"
       />
 
-      {/* Forest-green timber & brass top trail bar */}
-      <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-3 sm:px-6 md:px-10 h-14 md:h-16 bg-gradient-to-b from-[#133b25]/88 to-[#0b2316]/72 backdrop-blur-md border-b border-[#c49f59]/45 shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
-        <Link href="/" className="flex items-center shrink-0">
+      {/* Floating forest-green wood & brass game HUD top bar (leaves the bright sky completely open) */}
+      <header className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-3 sm:px-6 md:px-10 py-2.5 sm:py-3.5 pointer-events-none">
+        <Link
+          href="/"
+          className="pointer-events-auto inline-flex items-center shrink-0 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/65 px-2.5 sm:px-3.5 py-1.5 shadow-[0_6px_22px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,238,196,0.22)] hover:border-[#f0cb6c] transition-colors"
+        >
           <KittaLogo
             size={20}
-            textClassName="text-xs sm:text-sm font-semibold tracking-wider uppercase whitespace-nowrap text-[#f8f5ec]"
+            textClassName="text-xs sm:text-sm font-extrabold tracking-wider uppercase whitespace-nowrap text-[#fffaf0]"
           />
         </Link>
-        <div className="flex items-center gap-2 sm:gap-4">
-          <AmbientAudio />
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[#c49f59]/45 bg-[#0b2316]/80 px-2.5 py-1 font-mono text-[10px] sm:text-xs text-[#f6e3a8] uppercase tracking-wider whitespace-nowrap">
-            <Compass size={12} className="text-[#f0c75e] shrink-0" />
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5">
+          <div className="inline-flex items-center rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/55 px-2 sm:px-2.5 py-1 text-[#f8f5ec] shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
+            <AmbientAudio />
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/60 px-2.5 py-1.5 font-mono text-[10px] sm:text-xs font-semibold text-[#ffe8a3] uppercase tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
+            <Compass size={12} className="text-[#f3cb68] shrink-0" />
             <span className="hidden sm:inline">0{activeStep}/06 · {TIME_LABELS[activeStep - 1]}</span>
             <span className="sm:hidden">{TIME_LABELS[activeStep - 1]}</span>
           </span>
           <Link
             href="/login"
-            className="inline-flex items-center gap-1 rounded-md border border-[#c49f59]/55 bg-[#16442b]/85 px-2.5 sm:px-3 py-1 font-mono text-[10px] sm:text-xs tracking-wider text-[#f8f5ec] hover:border-[#f0cb6c] hover:text-[#ffe7a6] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 rounded-md bg-gradient-to-b from-[#1b5034]/95 to-[#0e2d1d]/95 border border-[#c49f59]/65 px-2.5 sm:px-3.5 py-1.5 font-mono text-[10px] sm:text-xs font-bold tracking-wider text-[#fffaf0] hover:border-[#f0cb6c] hover:text-[#ffe7a6] transition-colors whitespace-nowrap shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,238,196,0.2)]"
           >
             <span>Sign In</span>
             <ArrowUpRight size={13} />
