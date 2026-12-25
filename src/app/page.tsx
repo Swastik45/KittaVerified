@@ -8,7 +8,6 @@ import {
   Compass,
   X,
 } from 'lucide-react';
-import AmbientAudio from '@/components/AmbientAudio';
 import KittaLogo from '@/components/ui/KittaLogo';
 import { VALLEY_SIGNBOARDS } from '@/components/world/kathmanduSignboard';
 
@@ -164,9 +163,6 @@ export default function HomePage() {
           />
         </Link>
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5">
-          <div className="inline-flex items-center rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/55 px-2 sm:px-2.5 py-1 text-[#f8f5ec] shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
-            <AmbientAudio />
-          </div>
           <span className="hidden md:inline-flex items-center gap-1.5 rounded-md bg-gradient-to-b from-[#17462d]/95 to-[#0b2316]/95 border border-[#c49f59]/60 px-2.5 py-1.5 font-mono text-xs font-semibold text-[#ffe8a3] uppercase tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,238,196,0.18)]">
             <Compass size={12} className="text-[#f3cb68] shrink-0" />
             <span>0{activeStep}/06 · {TIME_LABELS[activeStep - 1]}</span>

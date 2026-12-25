@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { buildPrayerFlagString } from './kathmanduEnvironment';
 
-interface ArchMaterials {
+export interface ArchMaterials {
   brickMat: THREE.MeshStandardMaterial;
   ochreMat: THREE.MeshStandardMaterial;
   creamMat: THREE.MeshStandardMaterial;
@@ -18,279 +17,860 @@ interface ArchMaterials {
   disposables: { dispose: () => void }[];
 }
 
-/** Swayambhunath / Boudhanath-inspired hilltop Stupa with prayer wheels, Darchor flag poles & deep foundation. */
-export function buildStupa(mats: ArchMaterials, scale = 1): THREE.Group {
-  const g = new THREE.Group();
+export interface KathmanduArchitectureOptions {
+  flagSegments?: number;
+  proceduralTextures?: boolean;
+  anisotropy?: number;
+  buildPrayerFlagString?: (
+    mats: ArchMaterials,
+    start: THREE.Vector3,
+    end: THREE.Vector3,
+    sag: number,
+    spacing: number
+  ) => THREE.Object3D;
+}
 
-  const skirtGeo = new THREE.BoxGeometry(10.2, 2.6, 10.2);
-  const b1 = new THREE.BoxGeometry(9.0, 0.9, 9.0);
-  const b2 = new THREE.BoxGeometry(7.0, 0.85, 7.0);
-  const b3 = new THREE.BoxGeometry(5.4, 0.75, 5.4);
-  const corniceGeo = new THREE.BoxGeometry(9.2, 0.16, 9.2);
-  const domeGeo = new THREE.SphereGeometry(2.85, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
-  const ringGeo = new THREE.CylinderGeometry(3.05, 3.15, 0.32, 20);
-  const harmikaGeo = new THREE.BoxGeometry(1.6, 1.4, 1.6);
-  const spireGeo = new THREE.ConeGeometry(0.7, 3.15, 10);
-  const umbrellaGeo = new THREE.CylinderGeometry(0.48, 0.58, 0.16, 12);
-  const poleGeo = new THREE.CylinderGeometry(0.05, 0.08, 4.4, 6);
-  const cornerPoleGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.2, 6);
-  const wheelGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.42, 8);
-  mats.disposables.push(
-    skirtGeo, b1, b2, b3, corniceGeo, domeGeo, ringGeo,
-    harmikaGeo, spireGeo, umbrellaGeo, poleGeo, cornerPoleGeo, wheelGeo
+interface AssemblyCtx {
+  root: THREE.Group;
+  disposables: { dispose: () => void }[];
+  geo<T extends THREE.BufferGeometry>(g: T): T;
+  mesh(
+    g: THREE.BufferGeometry,
+    mat: THREE.Material | THREE.Material[],
+    opts?: {
+      pos?: [number, number, number];
+      rot?: [number, number, number];
+      scale?: [number, number, number];
+      castShadow?: boolean;
+      receiveShadow?: boolean;
+    }
+  ): THREE.Mesh;
+}
+
+function createAssemblyCtx(disposables: { dispose: () => void }[]): AssemblyCtx {
+  const root = new THREE.Group();
+  return {
+    root,
+    disposables,
+    geo(g) {
+      disposables.push(g);
+      return g;
+    },
+    mesh(g, mat, opts = {}) {
+      const m = new THREE.Mesh(g, mat);
+      if (opts.pos) m.position.set(...opts.pos);
+      if (opts.rot) m.rotation.set(...opts.rot);
+      if (opts.scale) m.scale.set(...opts.scale);
+      m.castShadow = opts.castShadow ?? true;
+      m.receiveShadow = opts.receiveShadow ?? true;
+      root.add(m);
+      return m;
+    },
+  };
+}
+
+function makeBrickTextureSet(anisotropy: number, disposables: { dispose: () => void }[]) {
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = albedoCanvas.height = 512;
+  const aCtx = albedoCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = bumpCanvas.height = 512;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  aCtx.fillStyle = '#58443a';
+  aCtx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#202020';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  const rows = 32;
+  const cols = 16;
+  const rh = 512 / rows;
+  const cw = 512 / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const seed = Math.sin(r * 19.3 + c * 7.1) * 0.5 + 0.5;
+      const base = 135 + Math.floor(seed * 48);
+      aCtx.fillStyle = `rgb(${base + 26}, ${Math.floor(base * 0.52)}, ${Math.floor(base * 0.42)})`;
+      aCtx.fillRect(c * cw + offset + 1, r * rh + 1, cw - 2, rh - 2);
+
+      const hSeed = Math.cos(r * 11.7 + c * 23.1) * 0.5 + 0.5;
+      const hVal = 150 + Math.floor(hSeed * 80);
+      bCtx.fillStyle = `rgb(${hVal},${hVal},${hVal})`;
+      bCtx.fillRect(c * cw + offset + 1, r * rh + 1, cw - 2, rh - 2);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [map, bumpMap]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 3);
+    t.anisotropy = anisotropy;
+    disposables.push(t);
+  }
+  return { map, bumpMap };
+}
+
+function makeTileTextureSet(anisotropy: number, disposables: { dispose: () => void }[]) {
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = albedoCanvas.height = 512;
+  const aCtx = albedoCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = bumpCanvas.height = 512;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  aCtx.fillStyle = '#291f1d';
+  aCtx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#2b2b2b';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  const courses = 18;
+  const ribs = 24;
+  const courseH = 512 / courses;
+  const ribW = 512 / ribs;
+
+  for (let r = 0; r < courses; r++) {
+    const y = r * courseH;
+    const shift = (r % 2) * (ribW * 0.5);
+    for (let i = -1; i <= ribs; i++) {
+      const x = i * ribW + shift;
+      const grad = aCtx.createLinearGradient(x, y, x + ribW, y);
+      grad.addColorStop(0, '#1c1514');
+      grad.addColorStop(0.5, '#5b433b');
+      grad.addColorStop(1, '#1c1514');
+      aCtx.fillStyle = grad;
+      aCtx.fillRect(x, y, ribW, courseH - 1);
+
+      bCtx.fillStyle = '#dcdcdc';
+      bCtx.fillRect(x + 2, y + 1, ribW - 4, courseH - 3);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [map, bumpMap]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4, 3);
+    t.anisotropy = anisotropy;
+    disposables.push(t);
+  }
+  return { map, bumpMap };
+}
+
+function makeStoneTexture(anisotropy: number, disposables: { dispose: () => void }[]) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#7e796e';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const v = 86 + Math.floor(Math.random() * 78);
+    ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},0.28)`;
+    ctx.fillRect(x, y, 3, 3);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 2);
+  tex.anisotropy = anisotropy;
+  disposables.push(tex);
+  return tex;
+}
+
+function makeBuddhaEyeTexture(disposables: { dispose: () => void }[]) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#f5f1e6';
+  ctx.fillRect(0, 0, 512, 512);
+
+  ctx.strokeStyle = '#c89b2b';
+  ctx.lineWidth = 22;
+  ctx.strokeRect(14, 14, 484, 484);
+
+  const drawEye = (cx: number, cy: number) => {
+    ctx.fillStyle = '#1b2029';
+    ctx.beginPath();
+    ctx.moveTo(cx - 105, cy);
+    ctx.quadraticCurveTo(cx, cy - 68, cx + 105, cy);
+    ctx.quadraticCurveTo(cx, cy + 56, cx - 105, cy);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 46, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#101318';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  drawEye(152, 210);
+  drawEye(360, 210);
+
+  ctx.strokeStyle = '#b42b2b';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(256, 200);
+  ctx.quadraticCurveTo(232, 270, 256, 355);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  disposables.push(tex);
+  return tex;
+}
+
+function makeFlagRibbonTexture(disposables: { dispose: () => void }[]) {
+  const colors = ['#2b6cb0', '#f7fafc', '#c53030', '#2f855a', '#d69e2e'];
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const count = 16;
+  const w = c.width / count;
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(i * w, 0, w - 2, c.height);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  disposables.push(tex);
+  return tex;
+}
+
+export function createArchMaterials(opts: KathmanduArchitectureOptions = {}): ArchMaterials {
+  const disposables: { dispose: () => void }[] = [];
+  const aniso = opts.anisotropy ?? 6;
+  const useTex = opts.proceduralTextures ?? true;
+
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x9e4736, roughness: 0.88, metalness: 0.04 });
+  const ochreMat = new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.9, metalness: 0.03 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xe6dcc8, roughness: 0.86, metalness: 0.02 });
+  const roofTileMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2d29,
+    roughness: 0.72,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2316, roughness: 0.78, metalness: 0.06 });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7d786e, roughness: 0.92, metalness: 0.04 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5b93c, roughness: 0.24, metalness: 0.92 });
+  const whitewashMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.84, metalness: 0.02 });
+  const windowMat = new THREE.MeshBasicMaterial({ color: 0xffd28a });
+  const eyeTex = useTex ? makeBuddhaEyeTexture(disposables) : null;
+  const flagTex = useTex ? makeFlagRibbonTexture(disposables) : null;
+  const eyeMat = new THREE.MeshBasicMaterial({ map: eyeTex ?? undefined, color: eyeTex ? 0xffffff : 0xf4f1ea });
+  const flagMat = new THREE.MeshBasicMaterial({
+    map: flagTex ?? undefined,
+    color: flagTex ? 0xffffff : 0xe2b73b,
+    side: THREE.DoubleSide,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.42, metalness: 0.82 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x2c4c63, roughness: 0.55, metalness: 0.15 });
+
+  disposables.push(
+    brickMat,
+    ochreMat,
+    creamMat,
+    roofTileMat,
+    darkWoodMat,
+    stoneMat,
+    goldMat,
+    whitewashMat,
+    windowMat,
+    eyeMat,
+    flagMat,
+    steelMat,
+    tankMat
   );
 
-  const skirt = new THREE.Mesh(skirtGeo, mats.stoneMat);
-  skirt.position.y = -1.3;
-  const m1 = new THREE.Mesh(b1, mats.whitewashMat);
-  m1.position.y = 0.45;
-  const c1 = new THREE.Mesh(corniceGeo, mats.goldMat);
-  c1.position.y = 0.92;
-  const m2 = new THREE.Mesh(b2, mats.whitewashMat);
-  m2.position.y = 1.32;
-  const m3 = new THREE.Mesh(b3, mats.whitewashMat);
-  m3.position.y = 2.08;
-  const baseRing = new THREE.Mesh(ringGeo, mats.goldMat);
-  baseRing.position.y = 2.42;
-  const dome = new THREE.Mesh(domeGeo, mats.whitewashMat);
-  dome.position.y = 2.2;
+  if (useTex) {
+    const brickSet = makeBrickTextureSet(aniso, disposables);
+    brickMat.map = brickSet.map;
+    brickMat.bumpMap = brickSet.bumpMap;
+    brickMat.bumpScale = 0.09;
 
-  const harmikaMats = [
-    mats.eyeMat, mats.eyeMat, mats.goldMat, mats.goldMat, mats.eyeMat, mats.eyeMat,
-  ];
-  const harmika = new THREE.Mesh(harmikaGeo, harmikaMats);
-  harmika.position.y = 5.55;
-  const spire = new THREE.Mesh(spireGeo, mats.goldMat);
-  spire.position.y = 7.75;
-  const umbrella = new THREE.Mesh(umbrellaGeo, mats.goldMat);
-  umbrella.position.y = 9.42;
-  const tipPole = new THREE.Mesh(poleGeo, mats.goldMat);
-  tipPole.position.y = 7.7;
+    const tileSet = makeTileTextureSet(aniso, disposables);
+    roofTileMat.map = tileSet.map;
+    roofTileMat.bumpMap = tileSet.bumpMap;
+    roofTileMat.bumpScale = 0.14;
 
-  g.add(skirt, m1, c1, m2, m3, baseRing, dome, harmika, spire, umbrella, tipPole);
-
-  // Subtle row of gilded prayer wheels around the circumambulation plinth
-  for (let i = -3; i <= 3; i += 2) {
-    const fW = new THREE.Mesh(wheelGeo, mats.goldMat);
-    fW.position.set(i * 0.95, 0.52, 4.62);
-    const bW = new THREE.Mesh(wheelGeo, mats.goldMat);
-    bW.position.set(i * 0.95, 0.52, -4.62);
-    g.add(fW, bW);
+    const stoneTex = makeStoneTexture(aniso, disposables);
+    stoneMat.map = stoneTex;
+    stoneMat.bumpMap = stoneTex;
+    stoneMat.bumpScale = 0.07;
   }
 
-  // 4 radiating Lungta prayer flag cables anchored to corner wooden poles
-  const top = new THREE.Vector3(0, 9.05, 0);
-  const corners = [
-    new THREE.Vector3(-4.35, 2.2, -4.35),
-    new THREE.Vector3(4.35, 2.2, -4.35),
-    new THREE.Vector3(-4.35, 2.2, 4.35),
-    new THREE.Vector3(4.35, 2.2, 4.35),
+  return {
+    brickMat,
+    ochreMat,
+    creamMat,
+    roofTileMat,
+    darkWoodMat,
+    stoneMat,
+    goldMat,
+    whitewashMat,
+    windowMat,
+    flagMat,
+    eyeMat,
+    steelMat,
+    tankMat,
+    disposables,
+  };
+}
+
+function defaultPrayerFlagString(
+  mats: ArchMaterials,
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  sag: number,
+  spacing: number
+): THREE.Group {
+  const grp = new THREE.Group();
+  const dist = start.distanceTo(end);
+  const count = Math.max(4, Math.min(28, Math.floor(dist / Math.max(spacing, 0.25))));
+  const flagGeo = new THREE.PlaneGeometry(0.28, 0.2);
+  mats.disposables.push(flagGeo);
+
+  const dir = new THREE.Vector3().subVectors(end, start).normalize();
+  const yaw = Math.atan2(dir.x, dir.z);
+
+  for (let i = 1; i < count; i++) {
+    const u = i / count;
+    const x = THREE.MathUtils.lerp(start.x, end.x, u);
+    const y = THREE.MathUtils.lerp(start.y, end.y, u) - Math.sin(u * Math.PI) * sag;
+    const z = THREE.MathUtils.lerp(start.z, end.z, u);
+    const flag = new THREE.Mesh(flagGeo, mats.flagMat);
+    flag.position.set(x, y - 0.12, z);
+    flag.rotation.y = yaw;
+    grp.add(flag);
+  }
+  return grp;
+}
+
+function roundedSlabGeo(w: number, d: number, h: number, radius: number, bevel = 0.06): THREE.ExtrudeGeometry {
+  const hw = w * 0.5 - radius;
+  const hd = d * 0.5 - radius;
+  const r = Math.max(0.04, radius);
+  const s = new THREE.Shape();
+  s.moveTo(-hw - r, -hd);
+  s.lineTo(hw + r, -hd);
+  s.quadraticCurveTo(hw + r, -hd - r, hw + r, -hd + r);
+  s.lineTo(hw + r, hd - r);
+  s.quadraticCurveTo(hw + r, hd + r, hw - r, hd + r);
+  s.lineTo(-hw + r, hd + r);
+  s.quadraticCurveTo(-hw - r, hd + r, -hw - r, hd - r);
+  s.lineTo(-hw - r, -hd + r);
+  s.quadraticCurveTo(-hw - r, -hd - r, -hw - r, -hd);
+
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: Math.max(0.05, h - bevel * 2),
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 5,
+  });
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+
+function stupaDomeGeo(radius: number, height: number): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [];
+  const steps = 18;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const bell = Math.pow(Math.cos(t * Math.PI * 0.5), 0.72);
+    const shoulder = 1 - Math.pow(t, 3.2) * 0.36;
+    pts.push(new THREE.Vector2(Math.max(0.08, radius * bell * shoulder), t * height));
+  }
+  return new THREE.LatheGeometry(pts, 36);
+}
+
+function jhingatiRoofGeo(spanX: number, spanZ: number, height: number, kick: number): THREE.BufferGeometry {
+  const segU = 24;
+  const segV = 10;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+
+  for (let iv = 0; iv <= segV; iv++) {
+    const v = iv / segV;
+    const curveDrop = Math.pow(v, 1.48) * height;
+    const eaveOut = Math.pow(v, 0.84);
+    for (let iu = 0; iu <= segU; iu++) {
+      const u = iu / segU;
+      const a = u * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const m = Math.max(Math.abs(ca), Math.abs(sa), 1e-5);
+      const sx = ca / m;
+      const sz = sa / m;
+      const corner = Math.pow(Math.abs(sx * sz), 0.65);
+
+      const x = sx * spanX * 0.5 * eaveOut;
+      const z = sz * spanZ * 0.5 * eaveOut;
+      const y = height - curveDrop + Math.pow(v, 2.5) * corner * kick;
+      pos.push(x, y, z);
+      uv.push(u * 4, v * 2.5);
+    }
+  }
+
+  const stride = segU + 1;
+  for (let iv = 0; iv < segV; iv++) {
+    for (let iu = 0; iu < segU; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function buildCatenaryTube(
+  ctx: AssemblyCtx,
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  sag: number,
+  radius: number,
+  mat: THREE.Material,
+  segs = 18
+): THREE.Mesh {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    pts.push(
+      new THREE.Vector3(
+        THREE.MathUtils.lerp(start.x, end.x, t),
+        THREE.MathUtils.lerp(start.y, end.y, t) - Math.sin(t * Math.PI) * sag,
+        THREE.MathUtils.lerp(start.z, end.z, t)
+      )
+    );
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const g = ctx.geo(new THREE.TubeGeometry(curve, segs, radius, 7, false));
+  return ctx.mesh(g, mat, { castShadow: false, receiveShadow: false });
+}
+
+function addCarvedNewariWindow(
+  ctx: AssemblyCtx,
+  mats: ArchMaterials,
+  pos: [number, number, number],
+  rotY: number,
+  w: number,
+  h: number,
+  bayDepth = 0
+) {
+  const grp = new THREE.Group();
+  grp.position.set(...pos);
+  grp.rotation.y = rotY;
+
+  const frameGeo = ctx.geo(new THREE.BoxGeometry(w + 0.22, h + 0.24, 0.14 + bayDepth));
+  const frame = new THREE.Mesh(frameGeo, mats.darkWoodMat);
+  frame.position.z = bayDepth * 0.5;
+  grp.add(frame);
+
+  const paneGeo = ctx.geo(new THREE.PlaneGeometry(w * 0.86, h * 0.84));
+  const pane = new THREE.Mesh(paneGeo, mats.windowMat);
+  pane.position.z = 0.075 + bayDepth;
+  grp.add(pane);
+
+  const vBarGeo = ctx.geo(new THREE.BoxGeometry(0.045, h * 0.88, 0.05));
+  for (const xOff of [-w * 0.24, 0, w * 0.24]) {
+    const bar = new THREE.Mesh(vBarGeo, mats.darkWoodMat);
+    bar.position.set(xOff, 0, 0.085 + bayDepth);
+    grp.add(bar);
+  }
+  const hBarGeo = ctx.geo(new THREE.BoxGeometry(w * 0.9, 0.045, 0.05));
+  for (const yOff of [-h * 0.18, h * 0.18]) {
+    const bar = new THREE.Mesh(hBarGeo, mats.darkWoodMat);
+    bar.position.set(0, yOff, 0.085 + bayDepth);
+    grp.add(bar);
+  }
+
+  const sill = new THREE.Mesh(ctx.geo(new THREE.BoxGeometry(w + 0.36, 0.08, 0.24 + bayDepth)), mats.darkWoodMat);
+  sill.position.set(0, -h * 0.5 - 0.1, 0.08 + bayDepth * 0.5);
+  grp.add(sill);
+
+  const hood = new THREE.Mesh(ctx.geo(new THREE.BoxGeometry(w + 0.42, 0.07, 0.28 + bayDepth)), mats.roofTileMat);
+  hood.position.set(0, h * 0.5 + 0.16, 0.11 + bayDepth * 0.5);
+  hood.rotation.x = 0.28;
+  grp.add(hood);
+
+  ctx.root.add(grp);
+}
+
+export function buildStupa(
+  mats: ArchMaterials,
+  scale = 1,
+  options: KathmanduArchitectureOptions = {}
+): THREE.Group {
+  const ctx = createAssemblyCtx(mats.disposables);
+  const flagBuilder = options.buildPrayerFlagString ?? defaultPrayerFlagString;
+
+  // Stepped stone/whitewash mandala base (top of plinth 3 is at y = 2.2)
+  const tiers: [number, number, number, THREE.Material][] = [
+    [13.4, 0.95, 0.45, mats.stoneMat],
+    [11.4, 0.9, 1.35, mats.whitewashMat],
+    [9.4, 0.78, 2.2, mats.whitewashMat],
   ];
-  corners.forEach((c) => {
-    const pMesh = new THREE.Mesh(cornerPoleGeo, mats.darkWoodMat);
-    pMesh.position.set(c.x, 1.35, c.z);
-    g.add(pMesh);
-    g.add(buildPrayerFlagString(mats, top, c, 0.95, 0.5));
+  for (const [sz, h, y, mat] of tiers) {
+    ctx.mesh(ctx.geo(roundedSlabGeo(sz, sz, h, 0.45, 0.08)), mat, { pos: [0, y - h * 0.5, 0] });
+    ctx.mesh(ctx.geo(roundedSlabGeo(sz + 0.35, sz + 0.35, 0.14, 0.45, 0.03)), mats.goldMat, {
+      pos: [0, y + 0.04, 0],
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+
+  // Cardinal stairways: lowest step at the outer edge (z = 8.4, y = 0.18),
+  // climbing inward up to the plinth edge (z = 6.55, y = 1.98).
+  const stepCount = 9;
+  const plinthEdgeZ = 6.55;
+  const stepDepth = 0.34;
+  const riserH = 2.05 / stepCount;
+  const stepGeo = ctx.geo(new THREE.BoxGeometry(2.9, riserH, stepDepth + 0.08));
+
+  // Sloped stringer/cheek walls matching the climb angle
+  const runZ = stepCount * stepDepth;
+  const riseY = stepCount * riserH;
+  const slopeLen = Math.hypot(runZ, riseY);
+  const slopeAngle = Math.atan2(riseY, runZ); // +X rotation tilts top toward -Z (inward)
+  const cheekGeo = ctx.geo(new THREE.BoxGeometry(0.32, 0.42, slopeLen));
+
+  for (let i = 0; i < 4; i++) {
+    const g = new THREE.Group();
+    g.rotation.y = (i * Math.PI) / 2;
+
+    for (let s = 0; s < stepCount; s++) {
+      // s = 0 is highest (closest to stupa), s = stepCount - 1 is lowest (outer ground)
+      const h = (stepCount - s) * riserH;
+      const z = plinthEdgeZ + (s + 0.5) * stepDepth;
+      const st = new THREE.Mesh(stepGeo, mats.stoneMat);
+      st.position.set(0, h * 0.5, z);
+      st.scale.set(1, (h / riserH), 1);
+      st.castShadow = true;
+      st.receiveShadow = true;
+      g.add(st);
+    }
+
+    for (const sx of [-1.58, 1.58]) {
+      const cheek = new THREE.Mesh(cheekGeo, mats.whitewashMat);
+      cheek.position.set(sx, riseY * 0.5 + 0.16, plinthEdgeZ + runZ * 0.5);
+      cheek.rotation.x = slopeAngle;
+      cheek.castShadow = true;
+      cheek.receiveShadow = true;
+      g.add(cheek);
+    }
+
+    ctx.root.add(g);
+  }
+
+  ctx.mesh(ctx.geo(stupaDomeGeo(4.55, 3.35)), mats.whitewashMat, { pos: [0, 2.45, 0] });
+
+  const petalGeo = ctx.geo(new THREE.ConeGeometry(0.34, 0.72, 6));
+  const petalInst = new THREE.InstancedMesh(petalGeo, mats.goldMat, 48);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    dummy.position.set(Math.cos(a) * 4.55, 2.82, Math.sin(a) * 4.55);
+    dummy.rotation.set(Math.sin(a) * 0.35, -a, -Math.cos(a) * 0.35);
+    dummy.updateMatrix();
+    petalInst.setMatrixAt(i, dummy.matrix);
+  }
+  petalInst.instanceMatrix.needsUpdate = true;
+  ctx.root.add(petalInst);
+
+  ctx.mesh(ctx.geo(roundedSlabGeo(2.75, 2.75, 0.28, 0.12, 0.04)), mats.goldMat, { pos: [0, 5.75, 0] });
+  const eyeFaces = [mats.eyeMat, mats.eyeMat, mats.goldMat, mats.goldMat, mats.eyeMat, mats.eyeMat];
+  ctx.mesh(ctx.geo(new THREE.BoxGeometry(2.3, 1.65, 2.3)), eyeFaces, { pos: [0, 6.72, 0] });
+  ctx.mesh(ctx.geo(roundedSlabGeo(3.05, 3.05, 0.26, 0.14, 0.04)), mats.goldMat, { pos: [0, 7.62, 0] });
+
+  ctx.mesh(ctx.geo(new THREE.CylinderGeometry(0.28, 1.55, 3.1, 24, 1, false)), mats.goldMat, {
+    pos: [0, 9.25, 0],
+  });
+  const discGeo = ctx.geo(new THREE.TorusGeometry(1.0, 0.065, 8, 28));
+  for (let i = 0; i < 13; i++) {
+    const u = i / 12;
+    const sc = THREE.MathUtils.lerp(1.42, 0.26, u);
+    ctx.mesh(discGeo, mats.goldMat, {
+      pos: [0, 7.95 + i * 0.22, 0],
+      rot: [Math.PI / 2, 0, 0],
+      scale: [sc, sc, 1],
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
+  ctx.mesh(ctx.geo(new THREE.SphereGeometry(0.42, 16, 12)), mats.goldMat, { pos: [0, 10.95, 0] });
+  ctx.mesh(ctx.geo(new THREE.ConeGeometry(0.22, 1.25, 14)), mats.goldMat, { pos: [0, 11.75, 0] });
+
+  const top = new THREE.Vector3(0, 10.6, 0);
+  const poleGeo = ctx.geo(new THREE.CylinderGeometry(0.07, 0.1, 3.1, 8));
+  const spacing = options.flagSegments ? Math.max(0.25, 10 / options.flagSegments) : 0.52;
+  for (const [cx, cz] of [
+    [-5.5, -5.5],
+    [5.5, -5.5],
+    [-5.5, 5.5],
+    [5.5, 5.5],
+  ]) {
+    ctx.mesh(poleGeo, mats.darkWoodMat, { pos: [cx, 2.0, cz] });
+    const anchor = new THREE.Vector3(cx, 3.4, cz);
+    buildCatenaryTube(ctx, top, anchor, 1.15, 0.022, mats.steelMat);
+    ctx.root.add(flagBuilder(mats, top, anchor, 1.15, spacing));
+  }
+
+  ctx.root.scale.setScalar(scale);
+  return ctx.root;
+}
+
+export function buildPagodaTemple(mats: ArchMaterials, scale = 1): THREE.Group {
+  const ctx = createAssemblyCtx(mats.disposables);
+
+  ctx.mesh(ctx.geo(roundedSlabGeo(9.2, 9.2, 0.65, 0.25, 0.06)), mats.stoneMat, { pos: [0, 0.25, 0] });
+  ctx.mesh(ctx.geo(roundedSlabGeo(7.8, 7.8, 0.55, 0.2, 0.05)), mats.brickMat, { pos: [0, 0.85, 0] });
+
+  const stepGeo = ctx.geo(new THREE.BoxGeometry(3.0, 0.22, 0.42));
+  for (let i = 0; i < 5; i++) {
+    ctx.mesh(stepGeo, mats.stoneMat, { pos: [0, 0.11 + i * 0.22, 4.75 + i * 0.34] });
+  }
+
+  ctx.mesh(ctx.geo(roundedSlabGeo(4.8, 4.8, 2.55, 0.12, 0.04)), mats.brickMat, { pos: [0, 1.35, 0] });
+  const colGeo = ctx.geo(new THREE.CylinderGeometry(0.11, 0.13, 2.45, 10));
+  const colPositions: [number, number][] = [];
+  for (const c of [-2.2, -1.1, 0, 1.1, 2.2]) {
+    colPositions.push([c, 2.52], [c, -2.52], [2.52, c], [-2.52, c]);
+  }
+  const colInst = new THREE.InstancedMesh(colGeo, mats.darkWoodMat, colPositions.length);
+  const dummy = new THREE.Object3D();
+  colPositions.forEach(([x, z], i) => {
+    dummy.position.set(x, 2.38, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    colInst.setMatrixAt(i, dummy.matrix);
+  });
+  colInst.instanceMatrix.needsUpdate = true;
+  colInst.castShadow = true;
+  ctx.root.add(colInst);
+
+  const tiers: { yWall: number; wallSz: number; hWall: number; roofSpan: number; roofH: number; kick: number }[] = [
+    { yWall: 3.6, wallSz: 4.5, hWall: 0.45, roofSpan: 8.6, roofH: 1.65, kick: 0.55 },
+    { yWall: 5.2, wallSz: 3.25, hWall: 1.35, roofSpan: 6.4, roofH: 1.38, kick: 0.44 },
+    { yWall: 6.85, wallSz: 2.2, hWall: 1.05, roofSpan: 4.35, roofH: 1.12, kick: 0.34 },
+  ];
+
+  tiers.forEach((t, idx) => {
+    if (idx > 0) {
+      ctx.mesh(ctx.geo(roundedSlabGeo(t.wallSz, t.wallSz, t.hWall, 0.08, 0.03)), mats.brickMat, {
+        pos: [0, t.yWall, 0],
+      });
+    }
+    const roofY = t.yWall + t.hWall * 0.65;
+    ctx.mesh(ctx.geo(jhingatiRoofGeo(t.roofSpan, t.roofSpan, t.roofH, t.kick)), mats.roofTileMat, {
+      pos: [0, roofY, 0],
+    });
+
+    const strutGeo = ctx.geo(new THREE.BoxGeometry(0.14, 1.25, 0.14));
+    const strutTransforms: { p: [number, number, number]; r: [number, number, number] }[] = [];
+    const half = t.wallSz * 0.5 + 0.12;
+    for (const off of [-half * 0.65, 0, half * 0.65]) {
+      strutTransforms.push(
+        { p: [off, roofY + 0.08, half], r: [0.68, 0, 0] },
+        { p: [off, roofY + 0.08, -half], r: [-0.68, 0, 0] },
+        { p: [half, roofY + 0.08, off], r: [0, 0, -0.68] },
+        { p: [-half, roofY + 0.08, off], r: [0, 0, 0.68] }
+      );
+    }
+    const strutInst = new THREE.InstancedMesh(strutGeo, mats.darkWoodMat, strutTransforms.length);
+    strutTransforms.forEach((st, i) => {
+      dummy.position.set(...st.p);
+      dummy.rotation.set(...st.r);
+      dummy.updateMatrix();
+      strutInst.setMatrixAt(i, dummy.matrix);
+    });
+    strutInst.instanceMatrix.needsUpdate = true;
+    ctx.root.add(strutInst);
   });
 
-  g.scale.setScalar(scale);
-  return g;
+  ctx.mesh(ctx.geo(new THREE.CylinderGeometry(0.45, 0.62, 0.35, 16)), mats.goldMat, { pos: [0, 9.15, 0] });
+  ctx.mesh(ctx.geo(new THREE.ConeGeometry(0.28, 1.45, 14)), mats.goldMat, { pos: [0, 10.0, 0] });
+
+  addCarvedNewariWindow(ctx, mats, [0, 2.35, 2.42], 0, 1.25, 1.55, 0.14);
+  ctx.root.scale.setScalar(scale);
+  return ctx.root;
 }
 
-/** Two-tier Newari Pagoda temple with carved struts (Tundal), stone skirt & golden gajur. */
-export function buildPagodaTemple(mats: ArchMaterials, scale = 1): THREE.Group {
-  const g = new THREE.Group();
-
-  const skirtGeo = new THREE.BoxGeometry(6.6, 2.2, 6.6);
-  const plinth1 = new THREE.BoxGeometry(5.9, 0.65, 5.9);
-  const plinth2 = new THREE.BoxGeometry(4.7, 0.6, 4.7);
-  const core1 = new THREE.BoxGeometry(3.2, 2.25, 3.2);
-  const roof1 = new THREE.ConeGeometry(3.95, 1.45, 4);
-  const core2 = new THREE.BoxGeometry(2.15, 1.55, 2.15);
-  const roof2 = new THREE.ConeGeometry(2.8, 1.35, 4);
-  const gajur = new THREE.ConeGeometry(0.24, 1.3, 8);
-  const strutGeo = new THREE.BoxGeometry(0.12, 0.85, 0.12);
-  const doorGeo = new THREE.PlaneGeometry(0.95, 1.35);
-  mats.disposables.push(skirtGeo, plinth1, plinth2, core1, roof1, core2, roof2, gajur, strutGeo, doorGeo);
-
-  const skirt = new THREE.Mesh(skirtGeo, mats.stoneMat);
-  skirt.position.y = -1.1;
-  const p1 = new THREE.Mesh(plinth1, mats.brickMat);
-  p1.position.y = 0.32;
-  const p2 = new THREE.Mesh(plinth2, mats.stoneMat);
-  p2.position.y = 0.92;
-  const c1 = new THREE.Mesh(core1, mats.brickMat);
-  c1.position.y = 2.32;
-  const r1 = new THREE.Mesh(roof1, mats.roofTileMat);
-  r1.position.y = 3.82;
-  r1.rotation.y = Math.PI / 4;
-  const c2 = new THREE.Mesh(core2, mats.darkWoodMat);
-  c2.position.y = 4.82;
-  const r2 = new THREE.Mesh(roof2, mats.roofTileMat);
-  r2.position.y = 6.02;
-  r2.rotation.y = Math.PI / 4;
-  const tip = new THREE.Mesh(gajur, mats.goldMat);
-  tip.position.y = 7.18;
-
-  // Angled carved wooden Tundal roof struts supporting lower eaves
-  for (const sx of [-1.2, 1.2]) {
-    for (const sz of [-1.72, 1.72]) {
-      const strut = new THREE.Mesh(strutGeo, mats.darkWoodMat);
-      strut.position.set(sx, 2.95, sz);
-      strut.rotation.x = sz > 0 ? 0.55 : -0.55;
-      g.add(strut);
-    }
-  }
-
-  // Warm shrine doorway glow framed in carved wood
-  const door = new THREE.Mesh(doorGeo, mats.windowMat);
-  door.position.set(0, 1.9, 1.63);
-
-  g.add(skirt, p1, p2, c1, r1, c2, r2, tip, door);
-  g.scale.setScalar(scale);
-  return g;
-}
-
-/** Authentic Kathmandu Valley house (0 = Newari brick, 1 = ochre plaster, 2 = flat-roof terrace w/ rooftop tank). */
 export function buildKathmanduHouse(mats: ArchMaterials, variant: number, scale = 1): THREE.Group {
-  const g = new THREE.Group();
+  const ctx = createAssemblyCtx(mats.disposables);
   const v = variant % 3;
+  const w = v === 2 ? 4.2 : 3.7;
+  const d = v === 2 ? 3.3 : 3.0;
+  const h = v === 0 ? 3.75 : v === 1 ? 3.2 : 4.05;
 
-  const w = v === 2 ? 3.3 : 2.95;
-  const d = v === 2 ? 2.7 : 2.45;
-  const h = v === 0 ? 3.25 : v === 1 ? 2.65 : 3.55;
-
-  const skirtGeo = new THREE.BoxGeometry(w + 0.14, 1.85, d + 0.14);
-  const bodyGeo = new THREE.BoxGeometry(w, h, d);
-  const winGeo = new THREE.PlaneGeometry(0.5, 0.58);
-  const frameGeo = new THREE.BoxGeometry(0.62, 0.72, 0.06);
-  const bandGeo = new THREE.BoxGeometry(w + 0.16, 0.13, d + 0.16);
-  mats.disposables.push(skirtGeo, bodyGeo, winGeo, frameGeo, bandGeo);
-
-  const skirt = new THREE.Mesh(skirtGeo, mats.stoneMat);
-  skirt.position.y = -0.92;
   const wallMat = v === 0 ? mats.brickMat : v === 1 ? mats.ochreMat : mats.creamMat;
-  const body = new THREE.Mesh(bodyGeo, wallMat);
-  body.position.y = h * 0.5;
-  g.add(skirt, body);
+  ctx.mesh(ctx.geo(roundedSlabGeo(w + 0.3, d + 0.3, 0.45, 0.08, 0.04)), mats.stoneMat, { pos: [0, 0.05, 0] });
+  ctx.mesh(ctx.geo(roundedSlabGeo(w, d, h, 0.08, 0.04)), wallMat, { pos: [0, 0.35, 0] });
+
+  for (const sy of [h * 0.45, h * 0.88]) {
+    ctx.mesh(ctx.geo(roundedSlabGeo(w + 0.28, d + 0.28, 0.14, 0.04, 0.02)), mats.darkWoodMat, {
+      pos: [0, sy, 0],
+      castShadow: false,
+      receiveShadow: false,
+    });
+  }
 
   if (v === 2) {
-    // Modern Kathmandu flat-roof terrace home with parapet, stair cover & black rooftop water tank
-    const parapetGeo = new THREE.BoxGeometry(w + 0.18, 0.36, d + 0.18);
-    const stairGeo = new THREE.BoxGeometry(1.15, 1.0, 1.15);
-    const tankGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.58, 10);
-    mats.disposables.push(parapetGeo, stairGeo, tankGeo);
-    const parapet = new THREE.Mesh(parapetGeo, mats.brickMat);
-    parapet.position.y = h + 0.18;
-    const stair = new THREE.Mesh(stairGeo, mats.ochreMat);
-    stair.position.set(w * 0.22, h + 0.58, -d * 0.2);
-    const tank = new THREE.Mesh(tankGeo, mats.tankMat);
-    tank.position.set(-w * 0.24, h + 0.62, -d * 0.18);
-    g.add(parapet, stair, tank);
+    ctx.mesh(ctx.geo(roundedSlabGeo(w + 0.18, d + 0.18, 0.48, 0.06, 0.03)), mats.brickMat, {
+      pos: [0, h + 0.25, 0],
+    });
+    ctx.mesh(ctx.geo(roundedSlabGeo(1.45, 1.45, 1.25, 0.06, 0.03)), mats.ochreMat, {
+      pos: [w * 0.22, h + 0.42, -d * 0.18],
+    });
+    ctx.mesh(ctx.geo(new THREE.CylinderGeometry(0.38, 0.38, 0.72, 16)), mats.tankMat, {
+      pos: [-w * 0.26, h + 0.76, -d * 0.2],
+    });
   } else {
-    // Classic sloped Nepali Jhingati tile roof with carved wooden floor belt & deep eaves
-    const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.82, 1.4, 4);
-    const midBand = new THREE.Mesh(bandGeo, mats.darkWoodMat);
-    midBand.position.y = h * 0.52;
-    const topBand = new THREE.Mesh(bandGeo, mats.darkWoodMat);
-    topBand.position.y = h - 0.04;
-    mats.disposables.push(roofGeo);
-    const roof = new THREE.Mesh(roofGeo, mats.roofTileMat);
-    roof.position.y = h + 0.68;
-    roof.rotation.y = Math.PI / 4;
-    g.add(midBand, topBand, roof);
+    ctx.mesh(ctx.geo(jhingatiRoofGeo(w * 1.38, d * 1.38, 1.72, v === 0 ? 0.42 : 0.22)), mats.roofTileMat, {
+      pos: [0, h + 0.18, 0],
+    });
   }
 
-  // Carved wood window frames + glowing amber muntin windows on front & back
-  const floors = h >= 3.2 ? 2 : 1;
-  for (let fl = 0; fl < floors; fl++) {
-    const wy = 1.02 + fl * 1.25;
-    for (const wx of [-w * 0.26, w * 0.26]) {
-      const ff = new THREE.Mesh(frameGeo, mats.darkWoodMat);
-      ff.position.set(wx, wy, d * 0.5 + 0.01);
-      const wf = new THREE.Mesh(winGeo, mats.windowMat);
-      wf.position.set(wx, wy, d * 0.5 + 0.05);
+  addCarvedNewariWindow(ctx, mats, [0, 1.05, d * 0.5 + 0.04], 0, 0.75, 1.05, 0);
+  for (const wx of [-w * 0.28, w * 0.28]) {
+    addCarvedNewariWindow(ctx, mats, [wx, h * 0.72, d * 0.5 + 0.04], 0, 0.68, 0.78, v === 0 ? 0.24 : 0.06);
+  }
 
-      const fb = new THREE.Mesh(frameGeo, mats.darkWoodMat);
-      fb.position.set(wx, wy, -(d * 0.5 + 0.01));
-      const wb = new THREE.Mesh(winGeo, mats.windowMat);
-      wb.position.set(wx, wy, -(d * 0.5 + 0.05));
-      wb.rotation.y = Math.PI;
-      g.add(ff, wf, fb, wb);
+  ctx.root.scale.setScalar(scale);
+  return ctx.root;
+}
+
+export function buildChautara(mats: ArchMaterials, canopyMat: THREE.Material, scale = 1): THREE.Group {
+  const ctx = createAssemblyCtx(mats.disposables);
+
+  ctx.mesh(ctx.geo(roundedSlabGeo(5.8, 4.6, 0.68, 0.22, 0.06)), mats.stoneMat, { pos: [0, 0.05, 0] });
+  for (const sz of [-1.45, 1.45]) {
+    ctx.mesh(ctx.geo(new THREE.BoxGeometry(4.4, 0.46, 0.52)), mats.stoneMat, { pos: [0, 0.85, sz] });
+  }
+
+  const postGeo = ctx.geo(new THREE.CylinderGeometry(0.13, 0.15, 2.75, 10));
+  for (const px of [-2.25, 2.25]) {
+    for (const pz of [-1.75, 1.75]) {
+      ctx.mesh(postGeo, mats.darkWoodMat, { pos: [px, 1.95, pz] });
     }
   }
 
-  g.scale.setScalar(scale);
-  return g;
+  ctx.mesh(ctx.geo(jhingatiRoofGeo(6.2, 5.0, 1.28, 0.34)), mats.roofTileMat, { pos: [0, 3.15, 0] });
+
+  const crownSpecs: [number, number, number, number][] = [
+    [0, 5.6, 0, 2.35],
+    [-1.45, 5.1, 0.6, 1.65],
+    [1.55, 5.2, -0.5, 1.7],
+    [0.4, 6.4, 0.4, 1.5],
+  ];
+  for (const [cx, cy, cz, r] of crownSpecs) {
+    const g = ctx.geo(new THREE.IcosahedronGeometry(r, 2));
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const n = 0.84 + 0.24 * Math.sin(vx * 2.1 + vy * 1.7 + vz * 2.3);
+      pos.setXYZ(i, vx * n, vy * n * 0.82, vz * n);
+    }
+    g.computeVertexNormals();
+    ctx.mesh(g, canopyMat, { pos: [cx, cy, cz] });
+  }
+
+  ctx.root.scale.setScalar(scale);
+  return ctx.root;
 }
 
-/** Iconic Nepal Jholunge Pul (suspension footbridge) with stone abutments, vertical hangers & flags. */
 export function buildSuspensionBridge(
   mats: ArchMaterials,
   span = 8.4,
-  height = 3.2
+  height = 3.2,
+  options: KathmanduArchitectureOptions = {}
 ): THREE.Group {
-  const g = new THREE.Group();
+  const ctx = createAssemblyCtx(mats.disposables);
+  const flagBuilder = options.buildPrayerFlagString ?? defaultPrayerFlagString;
   const half = span * 0.5;
 
-  const pierGeo = new THREE.BoxGeometry(1.3, 2.8, 2.25);
-  const towerGeo = new THREE.BoxGeometry(0.32, height, 0.32);
-  const crossGeo = new THREE.BoxGeometry(0.28, 0.28, 1.9);
-  const deckGeo = new THREE.BoxGeometry(span, 0.18, 1.38);
-  const hangerGeo = new THREE.CylinderGeometry(0.025, 0.025, 1, 4);
-  mats.disposables.push(pierGeo, towerGeo, crossGeo, deckGeo, hangerGeo);
+  const pierGeo = ctx.geo(new THREE.BoxGeometry(1.4, 2.9, 2.35));
+  const towerGeo = ctx.geo(new THREE.BoxGeometry(0.32, height, 0.32));
+  const crossGeo = ctx.geo(new THREE.BoxGeometry(0.28, 0.28, 1.96));
+  const braceGeo = ctx.geo(new THREE.BoxGeometry(0.12, height * 0.9, 0.12));
+  const slatGeo = ctx.geo(new THREE.BoxGeometry(0.26, 0.12, 1.42));
+  const railGeo = ctx.geo(new THREE.BoxGeometry(span, 0.06, 0.06));
+  const hangerGeo = ctx.geo(new THREE.CylinderGeometry(0.024, 0.024, 1, 6));
 
   for (const sx of [-half, half]) {
-    const pier = new THREE.Mesh(pierGeo, mats.stoneMat);
-    pier.position.set(sx, -0.75, 0);
-    g.add(pier);
-    for (const sz of [-0.78, 0.78]) {
-      const post = new THREE.Mesh(towerGeo, mats.steelMat);
-      post.position.set(sx, height * 0.5, sz);
-      g.add(post);
+    ctx.mesh(pierGeo, mats.stoneMat, { pos: [sx, -0.78, 0], castShadow: false });
+    for (const sz of [-0.8, 0.8]) {
+      ctx.mesh(towerGeo, mats.steelMat, { pos: [sx, height * 0.5, sz] });
     }
-    const bar = new THREE.Mesh(crossGeo, mats.steelMat);
-    bar.position.set(sx, height - 0.18, 0);
-    g.add(bar);
+    ctx.mesh(crossGeo, mats.steelMat, { pos: [sx, height - 0.18, 0] });
+    ctx.mesh(braceGeo, mats.steelMat, { pos: [sx, height * 0.5, 0], rot: [0.42, 0, 0] });
+    ctx.mesh(braceGeo, mats.steelMat, { pos: [sx, height * 0.5, 0], rot: [-0.42, 0, 0] });
   }
 
-  const deck = new THREE.Mesh(deckGeo, mats.darkWoodMat);
-  deck.position.y = 0.55;
-  g.add(deck);
+  const slatCount = Math.max(8, Math.floor(span * 2.6));
+  for (let i = 0; i <= slatCount; i++) {
+    const t = i / slatCount;
+    const x = THREE.MathUtils.lerp(-half, half, t);
+    const y = 0.55 - Math.sin(t * Math.PI) * 0.22;
+    ctx.mesh(slatGeo, mats.darkWoodMat, { pos: [x, y, 0], castShadow: false });
+  }
 
-  // Vertical suspender cables linking catenary cable to wooden deck
-  const cableSteps = 7;
-  for (let i = 1; i < cableSteps; i++) {
-    const u = i / cableSteps;
+  for (const sz of [-0.68, 0.68]) {
+    ctx.mesh(railGeo, mats.steelMat, { pos: [0, 1.18, sz], castShadow: false });
+  }
+
+  const flagSpacing = options.flagSegments ? Math.max(0.25, span / options.flagSegments) : 0.54;
+  for (const sz of [-0.8, 0.8]) {
+    const start = new THREE.Vector3(-half, height - 0.15, sz);
+    const end = new THREE.Vector3(half, height - 0.15, sz);
+    buildCatenaryTube(ctx, start, end, 1.18, 0.048, mats.steelMat);
+    ctx.root.add(flagBuilder(mats, start, end, 1.18, flagSpacing));
+  }
+
+  const hangers = 9;
+  for (let i = 1; i < hangers; i++) {
+    const u = i / hangers;
     const x = THREE.MathUtils.lerp(-half, half, u);
-    const topY = height - 0.15 - Math.sin(u * Math.PI) * 1.15;
-    const len = Math.max(0.4, topY - 0.55);
-    for (const sz of [-0.72, 0.72]) {
-      const hMesh = new THREE.Mesh(hangerGeo, mats.steelMat);
-      hMesh.scale.set(1, len, 1);
-      hMesh.position.set(x, 0.55 + len * 0.5, sz);
-      g.add(hMesh);
+    const topY = height - 0.15 - Math.sin(u * Math.PI) * 1.18;
+    const deckY = 0.55 - Math.sin(u * Math.PI) * 0.22;
+    const len = Math.max(0.35, topY - deckY);
+    for (const sz of [-0.74, 0.74]) {
+      ctx.mesh(hangerGeo, mats.steelMat, {
+        pos: [x, deckY + len * 0.5, sz],
+        scale: [1, len, 1],
+        castShadow: false,
+      });
     }
   }
 
-  g.add(
-    buildPrayerFlagString(
-      mats,
-      new THREE.Vector3(-half, height - 0.15, 0.78),
-      new THREE.Vector3(half, height - 0.15, 0.78),
-      1.15,
-      0.52
-    )
-  );
-  g.add(
-    buildPrayerFlagString(
-      mats,
-      new THREE.Vector3(-half, height - 0.15, -0.78),
-      new THREE.Vector3(half, height - 0.15, -0.78),
-      1.15,
-      0.52
-    )
-  );
-
-  return g;
+  return ctx.root;
 }

@@ -147,7 +147,7 @@ function drawSignpostIcon(
   ctx.beginPath();
   ctx.arc(0, 0, 88, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.95;
+  ctx.globalAlpha = 0.96;
   ctx.lineWidth = 7;
   ctx.beginPath();
   ctx.arc(0, 0, 88, 0, Math.PI * 2);
@@ -206,15 +206,13 @@ function drawSignpostIcon(
 
 /**
  * Clean, game-oriented minimal trail signpost canvas:
- * Big icon badge + STOP number + short bold title + forged-brass "CLICK TO INSPECT" pill.
- * Zero tiny unreadable text walls on the 3D plaque!
+ * Big icon badge + STOP number + short bold title + brass frame rivets.
  */
 function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = 768;
   c.height = 480;
   const ctx = c.getContext('2d')!;
-  // Scale drawing ops to 768x480 (~44% fewer pixels to rasterize & upload, still razor-sharp)
   ctx.scale(0.75, 0.75);
   const VW = 1024;
   const VH = 640;
@@ -243,12 +241,25 @@ function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   }
 
   // Carved brass outer frame + subtle cream inner frame
-  ctx.strokeStyle = 'rgba(220,180,96,0.88)';
+  ctx.strokeStyle = 'rgba(220,180,96,0.9)';
   ctx.lineWidth = 12;
   ctx.strokeRect(24, 24, VW - 48, VH - 48);
   ctx.strokeStyle = 'rgba(255,255,255,0.26)';
   ctx.lineWidth = 3;
   ctx.strokeRect(46, 46, VW - 92, VH - 92);
+
+  // Corner brass rivets
+  ctx.fillStyle = 'rgba(235,200,120,0.95)';
+  for (const [rx, ry] of [
+    [68, 68],
+    [VW - 68, 68],
+    [68, VH - 68],
+    [VW - 68, VH - 68],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const accent = def.accent ?? '#6ee7b7';
 
@@ -261,9 +272,9 @@ function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
   ctx.fillStyle = accent;
   ctx.fillText(`${def.step}  ·  ${def.kicker}`, VW * 0.5, 392);
 
-  // Huge bold crisp white landmark title (fills board cleanly with zero button clutter)
+  // Huge bold crisp white landmark title
   ctx.font = '800 84px system-ui, -apple-system, Segoe UI, sans-serif';
-  ctx.fillStyle = 'rgba(0,0,0,0.46)';
+  ctx.fillStyle = 'rgba(0,0,0,0.48)';
   ctx.fillText(def.shortTitle, VW * 0.5 + 4, 502);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(def.shortTitle, VW * 0.5, 496);
@@ -275,7 +286,11 @@ function paintGameSignpost(def: SignboardDef): HTMLCanvasElement {
 /**
  * Miniature 3D emblem sculpture crowning the signboard roof ridge.
  */
-function buildRoofEmblem(icon: SignboardDef['icon'], accentHex: string): THREE.Group {
+function buildRoofEmblem(
+  icon: SignboardDef['icon'],
+  accentHex: string,
+  disposables: { dispose: () => void }[]
+): THREE.Group {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(accentHex),
@@ -284,28 +299,38 @@ function buildRoofEmblem(icon: SignboardDef['icon'], accentHex: string): THREE.G
     roughness: 0.32,
     metalness: 0.52,
   });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.16, 10), mat);
+  const baseGeo = new THREE.CylinderGeometry(0.42, 0.5, 0.16, 10);
+  disposables.push(mat, baseGeo);
+  const base = new THREE.Mesh(baseGeo, mat);
   g.add(base);
 
   if (icon === 'docs') {
+    const sheetGeo = new THREE.BoxGeometry(0.55, 0.08, 0.7);
+    disposables.push(sheetGeo);
     for (let i = 0; i < 3; i++) {
-      const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.7), mat);
+      const sheet = new THREE.Mesh(sheetGeo, mat);
       sheet.position.set(i * 0.05 - 0.05, 0.14 + i * 0.12, 0);
       sheet.rotation.y = i * 0.14 - 0.1;
       g.add(sheet);
     }
   } else if (icon === 'map') {
-    const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), mat);
+    const pinGeo = new THREE.OctahedronGeometry(0.38, 0);
+    disposables.push(pinGeo);
+    const pin = new THREE.Mesh(pinGeo, mat);
     pin.position.y = 0.52;
     g.add(pin);
   } else if (icon === 'shield') {
-    const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 6), mat);
+    const badgeGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.12, 6);
+    disposables.push(badgeGeo);
+    const badge = new THREE.Mesh(badgeGeo, mat);
     badge.rotation.x = Math.PI / 2;
     badge.position.y = 0.48;
     g.add(badge);
   } else {
+    const orbGeo = new THREE.SphereGeometry(0.18, 10, 8);
+    disposables.push(orbGeo);
     for (const [ox, oy] of [[-0.4, 0.32], [0, 0.62], [0.4, 0.32]]) {
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mat);
+      const orb = new THREE.Mesh(orbGeo, mat);
       orb.position.set(ox, oy, 0);
       g.add(orb);
     }
@@ -314,8 +339,8 @@ function buildRoofEmblem(icon: SignboardDef['icon'], accentHex: string): THREE.G
 }
 
 /**
- * Builds a clickable, game-oriented green wooden trailhead signpost with a brass CTA pill,
- * rooftop 3D emblem sculpture, and tagged interactive meshes (userData.signboardIndex).
+ * Builds a clickable, game-oriented green wooden trailhead signpost with a double-slope
+ * Jhingati gable roof, rooftop 3D emblem sculpture, and tagged interactive meshes.
  */
 export function buildValleySignboard(
   def: SignboardDef,
@@ -331,8 +356,10 @@ export function buildValleySignboard(
   faceMat: THREE.MeshBasicMaterial;
   texture: THREE.CanvasTexture;
   hitMeshes: THREE.Object3D[];
+  disposables: { dispose: () => void }[];
 } {
   const g = new THREE.Group();
+  const disposables: { dispose: () => void }[] = [];
 
   const canvas = paintGameSignpost(def);
   const tex = new THREE.CanvasTexture(canvas);
@@ -344,14 +371,21 @@ export function buildValleySignboard(
     fog: false,
     toneMapped: false,
   });
+  disposables.push(tex, faceMat);
 
   const boardW = 7.4;
   const boardH = 4.6;
   const boardY = 4.4;
 
-  // Twin thick timber posts strictly BEHIND plaque faces (never clip text!)
+  // Twin thick timber posts strictly anchored into stone collars
   const postGeo = new THREE.BoxGeometry(0.32, 6.2, 0.28);
-  const collarGeo = new THREE.BoxGeometry(0.76, 0.55, 0.72);
+  const collarGeo = new THREE.BoxGeometry(0.78, 0.56, 0.74);
+  const backingGeo = new THREE.BoxGeometry(boardW + 0.44, boardH + 0.4, 0.26);
+  const plaqueGeo = new THREE.PlaneGeometry(boardW, boardH);
+  const roofSlopeGeo = new THREE.BoxGeometry(boardW + 1.24, 0.16, 0.92);
+  const ridgeGeo = new THREE.BoxGeometry(boardW + 1.32, 0.2, 0.24);
+  disposables.push(postGeo, collarGeo, backingGeo, plaqueGeo, roofSlopeGeo, ridgeGeo);
+
   for (const px of [-2.85, 2.85]) {
     const post = new THREE.Mesh(postGeo, mats.woodMat);
     post.position.set(px, 3.1, 0);
@@ -361,32 +395,49 @@ export function buildValleySignboard(
     g.add(collar);
   }
 
-  const backing = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.42, boardH + 0.38, 0.26), mats.woodMat);
+  const backing = new THREE.Mesh(backingGeo, mats.woodMat);
   backing.position.set(0, boardY, 0);
   backing.userData.signboardIndex = signboardIndex;
   g.add(backing);
 
-  const plaqueGeo = new THREE.PlaneGeometry(boardW, boardH);
+  // Flush against backing (±0.13 backing half-depth + 0.015 clearance)
   const frontPlaque = new THREE.Mesh(plaqueGeo, faceMat);
-  frontPlaque.position.set(0, boardY, 0.28);
+  frontPlaque.position.set(0, boardY, 0.145);
   frontPlaque.userData.signboardIndex = signboardIndex;
   g.add(frontPlaque);
 
   const backPlaque = new THREE.Mesh(plaqueGeo, faceMat);
   backPlaque.rotation.y = Math.PI;
-  backPlaque.position.set(0, boardY, -0.28);
+  backPlaque.position.set(0, boardY, -0.145);
   backPlaque.userData.signboardIndex = signboardIndex;
   g.add(backPlaque);
 
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(boardW + 1.15, 0.26, 1.3), mats.roofMat);
-  cap.position.set(0, boardY + boardH * 0.5 + 0.44, 0);
-  cap.rotation.x = 0.18;
-  g.add(cap);
+  // Symmetric double-slope gable roof so both front & back views read cleanly
+  const roofY = boardY + boardH * 0.5 + 0.46;
+  const frontSlope = new THREE.Mesh(roofSlopeGeo, mats.roofMat);
+  frontSlope.position.set(0, roofY - 0.1, 0.36);
+  frontSlope.rotation.x = 0.34;
+  g.add(frontSlope);
 
-  const emblem = buildRoofEmblem(def.icon, def.accent ?? '#6ee7b7');
-  emblem.position.set(0, boardY + boardH * 0.5 + 0.64, 0);
+  const backSlope = new THREE.Mesh(roofSlopeGeo, mats.roofMat);
+  backSlope.position.set(0, roofY - 0.1, -0.36);
+  backSlope.rotation.x = -0.34;
+  g.add(backSlope);
+
+  const ridge = new THREE.Mesh(ridgeGeo, mats.woodMat);
+  ridge.position.set(0, roofY + 0.1, 0);
+  g.add(ridge);
+
+  const emblem = buildRoofEmblem(def.icon, def.accent ?? '#6ee7b7', disposables);
+  emblem.position.set(0, roofY + 0.28, 0);
   g.add(emblem);
 
   g.scale.setScalar(scale);
-  return { group: g, faceMat, texture: tex, hitMeshes: [backing, frontPlaque, backPlaque] };
+  return {
+    group: g,
+    faceMat,
+    texture: tex,
+    hitMeshes: [backing, frontPlaque, backPlaque],
+    disposables,
+  };
 }

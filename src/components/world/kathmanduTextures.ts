@@ -19,6 +19,24 @@ function seededRand(seed: number) {
   };
 }
 
+function finalizeTexture(
+  tex: THREE.CanvasTexture,
+  isColor: boolean,
+  repeatX: number,
+  repeatY: number,
+  wrapS: THREE.Wrapping = THREE.RepeatWrapping,
+  wrapT: THREE.Wrapping = THREE.RepeatWrapping,
+  anisotropy = 4
+): THREE.CanvasTexture {
+  if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = wrapS;
+  tex.wrapT = wrapT;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Weathered Ma Appa / Dachi Appa Newari terracotta brick (albedo + mortar bump). */
 export function makeBrickTexturePair(): TexturePair {
   const rand = seededRand(101);
@@ -37,34 +55,30 @@ export function makeBrickTexturePair(): TexturePair {
   const tones = ['#963c2b', '#a84733', '#803224', '#b4533c', '#8e3929', '#c06246'];
   const bh = 16;
   const bw = 32;
+  const cols = size / bw;
   for (let row = 0; row < size / bh; row++) {
-    const off = row % 2 === 0 ? 0 : -bw / 2;
-    for (let x = off; x < size; x += bw) {
+    const off = row % 2 === 0 ? 0 : -bw * 0.5;
+    for (let col = -1; col <= cols; col++) {
+      const x = col * bw + off;
+      const y = row * bh;
       const tone = tones[Math.floor(rand() * tones.length)];
       m.fillStyle = tone;
-      m.fillRect(x + 1, row * bh + 1, bw - 2, bh - 2);
-      // subtle mineral speckle
+      m.fillRect(x + 1, y + 1, bw - 2, bh - 2);
       for (let s = 0; s < 6; s++) {
         m.fillStyle = rand() > 0.5 ? 'rgba(255,220,185,0.09)' : 'rgba(30,14,10,0.16)';
-        m.fillRect(x + 2 + rand() * (bw - 5), row * bh + 2 + rand() * (bh - 5), 2 + rand() * 3, 2);
+        m.fillRect(x + 2 + rand() * (bw - 5), y + 2 + rand() * (bh - 5), 2 + rand() * 3, 2);
       }
-      // top bevel highlight
       m.fillStyle = 'rgba(255,210,175,0.1)';
-      m.fillRect(x + 1, row * bh + 1, bw - 2, 2);
+      m.fillRect(x + 1, y + 1, bw - 2, 2);
 
       const elev = 185 + Math.floor(rand() * 55);
       b.fillStyle = `rgb(${elev},${elev},${elev})`;
-      b.fillRect(x + 1, row * bh + 1, bw - 2, bh - 2);
+      b.fillRect(x + 1, y + 1, bw - 2, bh - 2);
     }
   }
 
-  const map = new THREE.CanvasTexture(cMap);
-  const bumpMap = new THREE.CanvasTexture(cBump);
-  map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, bumpMap]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(1.5, 1.5);
-  }
+  const map = finalizeTexture(new THREE.CanvasTexture(cMap), true, 1.5, 1.5);
+  const bumpMap = finalizeTexture(new THREE.CanvasTexture(cBump), false, 1.5, 1.5);
   return { map, bumpMap };
 }
 
@@ -95,12 +109,10 @@ export function makeRoofTileTexturePair(): TexturePair {
       const shade = ['#5c3b2e', '#4c3025', '#6b4535', '#422920'][Math.floor(rand() * 4)];
       m.fillStyle = shade;
       m.fillRect(x + 1, y + 1, cw - 2, rh - 2);
-      // lichen/moss fleck typical of Kathmandu monsoon roofs
       if (rand() > 0.72) {
         m.fillStyle = 'rgba(72,96,54,0.22)';
         m.fillRect(x + 2, y + rh - 5, cw - 4, 3);
       }
-      // overlap shadow
       m.fillStyle = 'rgba(0,0,0,0.34)';
       m.fillRect(x, y + rh - 2.5, cw, 2.5);
 
@@ -113,13 +125,8 @@ export function makeRoofTileTexturePair(): TexturePair {
     }
   }
 
-  const map = new THREE.CanvasTexture(cMap);
-  const bumpMap = new THREE.CanvasTexture(cBump);
-  map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, bumpMap]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2.2, 2.2);
-  }
+  const map = finalizeTexture(new THREE.CanvasTexture(cMap), true, 2.2, 2.2);
+  const bumpMap = finalizeTexture(new THREE.CanvasTexture(cBump), false, 2.2, 2.2);
   return { map, bumpMap };
 }
 
@@ -158,13 +165,8 @@ export function makeStoneTexturePair(): TexturePair {
     }
   }
 
-  const map = new THREE.CanvasTexture(cMap);
-  const bumpMap = new THREE.CanvasTexture(cBump);
-  map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, bumpMap]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(2, 1.5);
-  }
+  const map = finalizeTexture(new THREE.CanvasTexture(cMap), true, 2, 1.5);
+  const bumpMap = finalizeTexture(new THREE.CanvasTexture(cBump), false, 2, 1.5);
   return { map, bumpMap };
 }
 
@@ -176,17 +178,16 @@ export function makeKathmanduGroundTexture(): THREE.CanvasTexture {
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
 
-  ctx.fillStyle = '#dfe5d3';
+  ctx.fillStyle = '#b8c6a6';
   ctx.fillRect(0, 0, size, size);
 
-  // Soft mottled field patches
   for (let i = 0; i < 42; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const rx = 28 + rand() * 76;
     const ry = 20 + rand() * 58;
     const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
-    const tint = rand() > 0.45 ? 'rgba(66,102,48,0.16)' : 'rgba(138,124,78,0.14)';
+    const tint = rand() > 0.45 ? 'rgba(66,102,48,0.18)' : 'rgba(138,124,78,0.16)';
     g.addColorStop(0, tint);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
@@ -195,31 +196,25 @@ export function makeKathmanduGroundTexture(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Subtle stepped terrace contour seams
   for (let y = 0; y < size; y += 16) {
-    ctx.fillStyle = y % 32 === 0 ? 'rgba(42,68,36,0.15)' : 'rgba(255,250,224,0.09)';
+    ctx.fillStyle = y % 32 === 0 ? 'rgba(42,68,36,0.16)' : 'rgba(255,250,224,0.08)';
     ctx.fillRect(0, y, size, 2.5);
   }
 
-  // Fine organic grass blades & loam grain
   for (let i = 0; i < 8500; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const t = rand();
     ctx.fillStyle =
       t < 0.38
-        ? 'rgba(46,78,34,0.2)'
+        ? 'rgba(46,78,34,0.22)'
         : t < 0.72
           ? 'rgba(116,144,78,0.16)'
           : 'rgba(118,92,58,0.14)';
     ctx.fillRect(x, y, 1 + rand() * 2.5, 1 + rand() * 3.5);
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(22, 22);
-  return tex;
+  return finalizeTexture(new THREE.CanvasTexture(c), true, 22, 22, THREE.RepeatWrapping, THREE.RepeatWrapping, 8);
 }
 
 /** High-detail craggy Himalayan cliff & snowfield texture pair. */
@@ -254,7 +249,6 @@ export function makeMountainTexturePair(variant: 'snow' | 'mid' | 'foothill'): T
   b.fillStyle = '#808080';
   b.fillRect(0, 0, size, size);
 
-  // Sculpted diagonal ridge spurs, snow chutes & cliff faces
   for (let i = 0; i < 180; i++) {
     const sx = rand() * size;
     const sy = rand() * size * 0.92;
@@ -285,13 +279,24 @@ export function makeMountainTexturePair(variant: 'snow' | 'mid' | 'foothill'): T
     m.fillRect(x, y, 2 + rand() * 4, 2 + rand() * 2);
   }
 
-  const map = new THREE.CanvasTexture(cMap);
-  const bumpMap = new THREE.CanvasTexture(cBump);
-  map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, bumpMap]) {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.ClampToEdgeWrapping;
-  }
+  const map = finalizeTexture(
+    new THREE.CanvasTexture(cMap),
+    true,
+    1,
+    1,
+    THREE.RepeatWrapping,
+    THREE.ClampToEdgeWrapping,
+    8
+  );
+  const bumpMap = finalizeTexture(
+    new THREE.CanvasTexture(cBump),
+    false,
+    1,
+    1,
+    THREE.RepeatWrapping,
+    THREE.ClampToEdgeWrapping,
+    8
+  );
   return { map, bumpMap };
 }
 
@@ -314,11 +319,7 @@ export function makePrayerFlagTexture(): THREE.CanvasTexture {
     ctx.fillRect(i * seg + 4, 15, seg - 10, 2);
     ctx.fillRect(i * seg + 4, 20, seg - 12, 2);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
+  return finalizeTexture(new THREE.CanvasTexture(c), true, 1, 1, THREE.RepeatWrapping, THREE.ClampToEdgeWrapping, 4);
 }
 
 /** Swayambhunath / Boudhanath gilded Harmika Buddha Eyes. */
@@ -332,12 +333,10 @@ export function makeBuddhaEyesTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#992820';
   ctx.fillRect(0, 0, 192, 20);
   ctx.fillRect(0, 172, 192, 20);
-  // Third eye
   ctx.fillStyle = '#b5241e';
   ctx.beginPath();
   ctx.arc(96, 56, 9, 0, Math.PI * 2);
   ctx.fill();
-  // Calm meditative eyes
   ctx.fillStyle = '#f8f5ef';
   ctx.strokeStyle = '#1b1a1c';
   ctx.lineWidth = 6;
@@ -352,7 +351,6 @@ export function makeBuddhaEyesTexture(): THREE.CanvasTexture {
     ctx.fill();
     ctx.fillStyle = '#f8f5ef';
   }
-  // Nepali numeral "1" unity nose
   ctx.strokeStyle = '#1b1a1c';
   ctx.lineWidth = 7;
   ctx.beginPath();
@@ -361,9 +359,7 @@ export function makeBuddhaEyesTexture(): THREE.CanvasTexture {
   ctx.quadraticCurveTo(96, 162, 112, 152);
   ctx.stroke();
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return finalizeTexture(new THREE.CanvasTexture(c), true, 1, 1, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, 4);
 }
 
 /** Carved wooden Nepali window pane with cross muntins (lights up warm amber at night). */
@@ -374,7 +370,6 @@ export function makeWindowTexture(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#f4ead8';
   ctx.fillRect(0, 0, 64, 64);
-  // Subtle dark carved wooden mullions
   ctx.fillStyle = '#2d1c13';
   ctx.fillRect(0, 0, 64, 6);
   ctx.fillRect(0, 58, 64, 6);
@@ -382,7 +377,5 @@ export function makeWindowTexture(): THREE.CanvasTexture {
   ctx.fillRect(58, 0, 6, 64);
   ctx.fillRect(29, 0, 6, 64);
   ctx.fillRect(0, 29, 64, 6);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return finalizeTexture(new THREE.CanvasTexture(c), true, 1, 1, THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, 4);
 }

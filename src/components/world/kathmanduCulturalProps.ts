@@ -8,7 +8,37 @@ export interface CulturalPropMats {
   roofTileMat: THREE.MeshStandardMaterial;
   brickMat: THREE.MeshStandardMaterial;
   flagMats: THREE.MeshStandardMaterial[];
-  disposables: THREE.Material[];
+  disposables: { dispose: () => void }[];
+}
+
+function trackGeo<T extends THREE.BufferGeometry>(
+  geo: T,
+  disposables: { dispose: () => void }[]
+): T {
+  disposables.push(geo);
+  return geo;
+}
+
+function makeFlaredHipRoofGeo(
+  radius: number,
+  height: number,
+  flare = 0.2,
+  scaleX = 1,
+  scaleZ = 1
+): THREE.BufferGeometry {
+  const steps = 5;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const r = Math.max(0.05, radius * Math.pow(t, 1 - flare));
+    const y = height * (1 - t * t * 0.82 - t * 0.18);
+    pts.push(new THREE.Vector2(r, y));
+  }
+  const geo = new THREE.LatheGeometry(pts, 4);
+  geo.rotateY(Math.PI / 4);
+  geo.scale(scaleX, 1, scaleZ);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function createCulturalPropMats(base: {
@@ -18,16 +48,18 @@ export function createCulturalPropMats(base: {
   darkWoodMat: THREE.MeshStandardMaterial;
   roofTileMat: THREE.MeshStandardMaterial;
   brickMat: THREE.MeshStandardMaterial;
+  disposables?: { dispose: () => void }[];
 }): CulturalPropMats {
   const flagColors = [0x2662b8, 0xf5f5f0, 0xc83a32, 0x2f8a48, 0xe8b92e];
   const flagMats = flagColors.map(
     (c) =>
       new THREE.MeshStandardMaterial({
         color: c,
-        roughness: 0.85,
+        roughness: 0.84,
         side: THREE.DoubleSide,
       })
   );
+  const disposables: { dispose: () => void }[] = [...flagMats];
   return {
     whitewashMat: base.whitewashMat,
     goldMat: base.goldMat,
@@ -36,7 +68,7 @@ export function createCulturalPropMats(base: {
     roofTileMat: base.roofTileMat,
     brickMat: base.brickMat,
     flagMats,
-    disposables: flagMats,
+    disposables,
   };
 }
 
@@ -45,31 +77,37 @@ export function createCulturalPropMats(base: {
  */
 export function buildPrayerFlagPole(mats: CulturalPropMats, height = 7.2): THREE.Group {
   const g = new THREE.Group();
-  const poleGeo = new THREE.CylinderGeometry(0.055, 0.085, height, 6);
+  const poleGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.088, height, 8), mats.disposables);
+  const tipGeo = trackGeo(new THREE.ConeGeometry(0.11, 0.36, 8), mats.disposables);
+  const collarGeo = trackGeo(new THREE.CylinderGeometry(0.1, 0.11, 0.1, 8), mats.disposables);
+  const baseGeo = trackGeo(new THREE.CylinderGeometry(0.28, 0.38, 0.36, 10), mats.disposables);
+
   const pole = new THREE.Mesh(poleGeo, mats.woodMat);
   pole.position.y = height * 0.5;
-  pole.castShadow = false;
   g.add(pole);
 
-  // Small gilded finial tip
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.35, 6), mats.goldMat);
-  tip.position.y = height + 0.16;
+  const collar = new THREE.Mesh(collarGeo, mats.goldMat);
+  collar.position.y = height - 0.04;
+  g.add(collar);
+
+  const tip = new THREE.Mesh(tipGeo, mats.goldMat);
+  tip.position.y = height + 0.18;
   g.add(tip);
 
   // Vertical cascading prayer flag banner (5 traditional colors: blue, white, red, green, yellow)
   const flagCount = 5;
   const bandH = (height * 0.62) / flagCount;
-  const flagGeo = new THREE.PlaneGeometry(0.55, bandH * 0.9);
+  const flagGeo = trackGeo(new THREE.PlaneGeometry(0.56, bandH * 0.9), mats.disposables);
   for (let i = 0; i < flagCount; i++) {
     const fm = mats.flagMats[i % mats.flagMats.length];
     const flag = new THREE.Mesh(flagGeo, fm);
-    flag.position.set(0.32, height * 0.9 - i * bandH - bandH * 0.5, 0);
+    flag.position.set(0.33, height * 0.9 - i * bandH - bandH * 0.5, 0);
     g.add(flag);
   }
 
   // Stone collar base so it anchors cleanly into hillside ground
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.35, 8), mats.stoneMat);
-  base.position.y = 0.08;
+  const base = new THREE.Mesh(baseGeo, mats.stoneMat);
+  base.position.y = 0.06;
   g.add(base);
   return g;
 }
@@ -79,27 +117,39 @@ export function buildPrayerFlagPole(mats: CulturalPropMats, height = 7.2): THREE
  */
 export function buildMiniChaitya(mats: CulturalPropMats, scale = 1.0): THREE.Group {
   const g = new THREE.Group();
-  const base1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, 1.1), mats.stoneMat);
-  base1.position.y = 0.12;
+  const base1Geo = trackGeo(new THREE.BoxGeometry(1.12, 0.34, 1.12), mats.disposables);
+  const base2Geo = trackGeo(new THREE.BoxGeometry(0.84, 0.28, 0.84), mats.disposables);
+  const domeGeo = trackGeo(
+    new THREE.SphereGeometry(0.38, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    mats.disposables
+  );
+  const lotusGeo = trackGeo(new THREE.TorusGeometry(0.37, 0.04, 6, 16), mats.disposables);
+  const harmikaGeo = trackGeo(new THREE.BoxGeometry(0.28, 0.2, 0.28), mats.disposables);
+  const spireGeo = trackGeo(new THREE.ConeGeometry(0.14, 0.54, 10), mats.disposables);
+
+  const base1 = new THREE.Mesh(base1Geo, mats.stoneMat);
+  base1.position.y = 0.08;
   g.add(base1);
 
-  const base2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.28, 0.84), mats.whitewashMat);
-  base2.position.y = 0.4;
+  const base2 = new THREE.Mesh(base2Geo, mats.whitewashMat);
+  base2.position.y = 0.38;
   g.add(base2);
 
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.38, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    mats.whitewashMat
-  );
-  dome.position.y = 0.54;
+  const dome = new THREE.Mesh(domeGeo, mats.whitewashMat);
+  dome.position.y = 0.52;
   g.add(dome);
 
-  const harmika = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.26), mats.goldMat);
-  harmika.position.y = 0.95;
+  const lotus = new THREE.Mesh(lotusGeo, mats.goldMat);
+  lotus.rotation.x = Math.PI / 2;
+  lotus.position.y = 0.82;
+  g.add(lotus);
+
+  const harmika = new THREE.Mesh(harmikaGeo, mats.goldMat);
+  harmika.position.y = 0.96;
   g.add(harmika);
 
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 8), mats.goldMat);
-  spire.position.y = 1.28;
+  const spire = new THREE.Mesh(spireGeo, mats.goldMat);
+  spire.position.y = 1.32;
   g.add(spire);
 
   g.scale.setScalar(scale);
@@ -112,39 +162,43 @@ export function buildMiniChaitya(mats: CulturalPropMats, scale = 1.0): THREE.Gro
 export function buildNewariPati(mats: CulturalPropMats, scale = 1.0): THREE.Group {
   const g = new THREE.Group();
 
-  // Raised brick plinth
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.52, 2.2), mats.brickMat);
-  plinth.position.y = 0.18;
+  const plinthGeo = trackGeo(new THREE.BoxGeometry(3.45, 0.54, 2.25), mats.disposables);
+  const backGeo = trackGeo(new THREE.BoxGeometry(3.12, 1.75, 0.24), mats.disposables);
+  const beamGeo = trackGeo(new THREE.BoxGeometry(3.26, 0.14, 1.82), mats.disposables);
+  const pGeo = trackGeo(new THREE.BoxGeometry(0.18, 1.75, 0.18), mats.disposables);
+  const benchGeo = trackGeo(new THREE.BoxGeometry(2.92, 0.12, 0.48), mats.disposables);
+  const roofGeo = trackGeo(makeFlaredHipRoofGeo(2.58, 1.08, 0.2, 1.24, 0.88), mats.disposables);
+  const capGeo = trackGeo(new THREE.CylinderGeometry(0.08, 0.15, 0.28, 8), mats.disposables);
+
+  const plinth = new THREE.Mesh(plinthGeo, mats.brickMat);
+  plinth.position.y = 0.12;
   g.add(plinth);
 
-  // Back wall
-  const back = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.75, 0.24), mats.brickMat);
-  back.position.set(0, 1.32, -0.82);
+  const back = new THREE.Mesh(backGeo, mats.brickMat);
+  back.position.set(0, 1.32, -0.84);
   g.add(back);
 
-  // Front carved timber pillars
-  const pGeo = new THREE.BoxGeometry(0.18, 1.75, 0.18);
-  for (const px of [-1.35, -0.45, 0.45, 1.35]) {
+  for (const px of [-1.36, -0.45, 0.45, 1.36]) {
     const col = new THREE.Mesh(pGeo, mats.woodMat);
     col.position.set(px, 1.32, 0.78);
     g.add(col);
   }
 
-  // Timber front bench
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.12, 0.46), mats.woodMat);
-  bench.position.set(0, 0.62, 0.46);
+  const beam = new THREE.Mesh(beamGeo, mats.woodMat);
+  beam.position.set(0, 2.22, -0.02);
+  g.add(beam);
+
+  const bench = new THREE.Mesh(benchGeo, mats.woodMat);
+  bench.position.set(0, 0.62, 0.48);
   g.add(bench);
 
-  // Overhanging pitched Jhingati clay tile roof
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.55, 1.05, 4), mats.roofTileMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.25, 1.0, 0.88);
-  roof.position.y = 2.66;
+  const roof = new THREE.Mesh(roofGeo, mats.roofTileMat);
+  roof.position.y = 2.24;
+  roof.castShadow = true;
   g.add(roof);
 
-  // Small gilded roof ridge cap
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.26, 6), mats.goldMat);
-  cap.position.y = 3.2;
+  const cap = new THREE.Mesh(capGeo, mats.goldMat);
+  cap.position.y = 3.36;
   g.add(cap);
 
   g.scale.setScalar(scale);
@@ -156,38 +210,52 @@ export function buildNewariPati(mats: CulturalPropMats, scale = 1.0): THREE.Grou
  */
 export function buildDharaharaTower(mats: CulturalPropMats, height = 16.5): THREE.Group {
   const g = new THREE.Group();
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.3, 1.1, 12), mats.stoneMat);
-  plinth.position.y = 0.4;
+  const plinthGeo = trackGeo(new THREE.CylinderGeometry(1.92, 2.34, 1.15, 14), mats.disposables);
+  const shaftH = height * 0.8;
+  const shaftGeo = trackGeo(new THREE.CylinderGeometry(0.88, 1.48, shaftH, 16), mats.disposables);
+  const balGeo = trackGeo(new THREE.CylinderGeometry(1.42, 1.18, 0.36, 16), mats.disposables);
+  const railGeo = trackGeo(
+    new THREE.CylinderGeometry(1.38, 1.38, 0.48, 16, 1, true),
+    mats.disposables
+  );
+  const domeGeo = trackGeo(
+    new THREE.SphereGeometry(0.82, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    mats.disposables
+  );
+  const spireGeo = trackGeo(new THREE.ConeGeometry(0.16, 1.55, 10), mats.disposables);
+
+  const plinth = new THREE.Mesh(plinthGeo, mats.stoneMat);
+  plinth.position.y = 0.25;
   g.add(plinth);
 
-  const shaftH = height * 0.8;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.48, shaftH, 14), mats.whitewashMat);
-  shaft.position.y = 0.9 + shaftH * 0.5;
+  const shaft = new THREE.Mesh(shaftGeo, mats.whitewashMat);
+  shaft.position.y = 0.85 + shaftH * 0.5;
+  shaft.castShadow = true;
   g.add(shaft);
 
-  // Decorative cornice rings
   for (const frac of [0.22, 0.48, 0.72]) {
     const r = 1.48 - (1.48 - 0.88) * frac + 0.14;
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.22, 14), mats.goldMat);
-    ring.position.y = 0.9 + shaftH * frac;
+    const ringGeo = trackGeo(new THREE.CylinderGeometry(r, r, 0.22, 16), mats.disposables);
+    const ring = new THREE.Mesh(ringGeo, mats.goldMat);
+    ring.position.y = 0.85 + shaftH * frac;
     g.add(ring);
   }
 
-  // Iconic upper observation balcony
-  const balY = 0.9 + shaftH;
-  const bal = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.18, 0.36, 14), mats.whitewashMat);
+  const balY = 0.85 + shaftH;
+  const bal = new THREE.Mesh(balGeo, mats.whitewashMat);
   bal.position.y = balY;
   g.add(bal);
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.36, 0.48, 12, 1, true), mats.goldMat);
+
+  const rail = new THREE.Mesh(railGeo, mats.goldMat);
   rail.position.y = balY + 0.4;
   g.add(rail);
 
-  // Domed top & slender brass finial
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mats.whitewashMat);
-  dome.position.y = balY + 0.85;
+  const dome = new THREE.Mesh(domeGeo, mats.whitewashMat);
+  dome.position.y = balY + 0.82;
   g.add(dome);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.5, 8), mats.goldMat);
-  spire.position.y = balY + 2.15;
+
+  const spire = new THREE.Mesh(spireGeo, mats.goldMat);
+  spire.position.y = balY + 2.12;
   g.add(spire);
 
   return g;
@@ -198,30 +266,40 @@ export function buildDharaharaTower(mats: CulturalPropMats, height = 16.5): THRE
  */
 export function buildChautara(mats: CulturalPropMats, treeMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const base1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.52, 4.2), mats.stoneMat);
-  base1.position.y = 0.2;
+  const base1Geo = trackGeo(new THREE.BoxGeometry(4.25, 0.54, 4.25), mats.disposables);
+  const base2Geo = trackGeo(new THREE.BoxGeometry(3.05, 0.46, 3.05), mats.disposables);
+  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.38, 2.8, 8), mats.disposables);
+  const c1Geo = trackGeo(new THREE.DodecahedronGeometry(1.85, 1), mats.disposables);
+  const c2Geo = trackGeo(new THREE.DodecahedronGeometry(1.25, 1), mats.disposables);
+  const c3Geo = trackGeo(new THREE.DodecahedronGeometry(1.15, 1), mats.disposables);
+
+  const base1 = new THREE.Mesh(base1Geo, mats.stoneMat);
+  base1.position.y = 0.14;
+  base1.receiveShadow = true;
   g.add(base1);
 
-  const base2 = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.44, 3.0), mats.stoneMat);
-  base2.position.y = 0.68;
+  const base2 = new THREE.Mesh(base2Geo, mats.stoneMat);
+  base2.position.y = 0.64;
+  base2.receiveShadow = true;
   g.add(base2);
 
-  // Trunk & lush layered canopy
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.8, 7), mats.woodMat);
+  const trunk = new THREE.Mesh(trunkGeo, mats.woodMat);
   trunk.position.y = 2.1;
+  trunk.castShadow = true;
   g.add(trunk);
 
-  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.85, 0), treeMat);
+  const c1 = new THREE.Mesh(c1Geo, treeMat);
   c1.position.set(0, 3.75, 0);
   c1.scale.set(1.25, 0.78, 1.15);
+  c1.castShadow = true;
   g.add(c1);
 
-  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), treeMat);
+  const c2 = new THREE.Mesh(c2Geo, treeMat);
   c2.position.set(0.85, 4.25, 0.55);
   c2.scale.set(1.1, 0.72, 1.0);
   g.add(c2);
 
-  const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), treeMat);
+  const c3 = new THREE.Mesh(c3Geo, treeMat);
   c3.position.set(-0.8, 4.05, -0.5);
   c3.scale.set(1.05, 0.74, 1.0);
   g.add(c3);
@@ -236,23 +314,29 @@ export function buildNepalFieldPlot(
   width: number,
   depth: number,
   cropMat: THREE.Material,
-  bundMat: THREE.Material
+  bundMat: THREE.Material,
+  disposables?: { dispose: () => void }[]
 ): THREE.Group {
   const g = new THREE.Group();
-  const crop = new THREE.Mesh(new THREE.BoxGeometry(width, 0.16, depth), cropMat);
+  const track = <T extends THREE.BufferGeometry>(geo: T): T => {
+    disposables?.push(geo);
+    return geo;
+  };
+
+  const crop = new THREE.Mesh(track(new THREE.BoxGeometry(width, 0.16, depth)), cropMat);
   crop.position.y = 0.08;
   crop.receiveShadow = true;
   g.add(crop);
 
-  const bh = 0.22;
-  const bt = 0.24;
+  const bh = 0.24;
+  const bt = 0.26;
   for (const [bx, bz, bw, bd] of [
     [0, depth * 0.5, width + bt, bt],
     [0, -depth * 0.5, width + bt, bt],
     [width * 0.5, 0, bt, depth],
     [-width * 0.5, 0, bt, depth],
   ]) {
-    const bund = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bundMat);
+    const bund = new THREE.Mesh(track(new THREE.BoxGeometry(bw, bh, bd)), bundMat);
     bund.position.set(bx, bh * 0.5, bz);
     bund.receiveShadow = true;
     g.add(bund);
