@@ -19,24 +19,46 @@ const MobileLandWorld = dynamic(() => import('@/components/MobileLandWorld'), {
  * '/' ↔ '/login' ↔ '/signup' ↔ '/dashboard' ↔ '/map' ↔ '/list-parcel' ↔ '/inbox'.
  *
  * Strictly splits desktop vs. mobile 3D bundles:
- * - Phones (< 768px) ONLY load MobileLandWorld (zero GLBs, <10 draw calls, 60 fps).
- *   Desktop LandWorld is never imported, downloaded, or executed on phones.
+ * - Phones (< 768px) ONLY load MobileLandWorld (zero desktop LandWorld presence).
  * - Desktop / tablet (>= 768px) ONLY loads DesktopLandWorld.
  *
- * Instant-paint CSS sky gradients eliminate any black screen before first WebGL frame.
+ * Defers WebGL chunk mount until after first paint so the hero H1 (LCP)
+ * renders with zero main-thread contention over the instant-paint CSS sky.
  */
 export default function PersistentWorld() {
   const pathname = usePathname();
   const isLanding = pathname === '/';
   const isAuth = pathname === '/login' || pathname === '/signup';
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
+  const [readyToMount3D, setReadyToMount3D] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
     const sync = () => setIsMobile(mq.matches);
     sync();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+
+    // Let initial HTML/CSS/LCP paint finish before kicking off WebGL + GLB downloads
+    const win = window as typeof window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(() => setReadyToMount3D(true), { timeout: 280 });
+    } else {
+      timerId = setTimeout(() => setReadyToMount3D(true), 120);
+    }
+
+    return () => {
+      mq.removeEventListener('change', sync);
+      if (idleId !== undefined && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== undefined) clearTimeout(timerId);
+    };
   }, []);
 
   return (
@@ -49,9 +71,9 @@ export default function PersistentWorld() {
       }}
       aria-hidden="true"
     >
-      {isMobile === true ? (
+      {readyToMount3D && isMobile === true ? (
         <MobileLandWorld ambient={!isLanding} />
-      ) : isMobile === false ? (
+      ) : readyToMount3D && isMobile === false ? (
         <DesktopLandWorld ambient={!isLanding} />
       ) : null}
 

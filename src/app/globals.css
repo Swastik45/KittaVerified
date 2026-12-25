@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap');
-
 :root {
   --bg: #f5f2ef;
   --bg-soft: #f9f7f5;
@@ -44,7 +42,7 @@ body {
   scroll-behavior: smooth;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-poppins), 'Poppins', system-ui, sans-serif;
 }
 
 * {
@@ -83,7 +81,7 @@ svg {
 }
 
 .font-mono {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
 }
 
 .input-field {
