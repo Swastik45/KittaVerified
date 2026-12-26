@@ -732,11 +732,11 @@ export default function LandWorld({
     walkablePlatforms.push(...endPagBuilt.platforms);
     walkableRamps.push(...endPagBuilt.ramps);
 
-    // Seat Dharahara flush with the south entrance terrain so you walk straight off the grass with ZERO retaining-wall step!
+    // Seat Dharahara at center terrain height so the circular stone base stays cleanly above ground all around
     const dhPt = dhPtPre;
     const dhX = dhXPre;
     const dhZ = dhZPre;
-    const dhY = Math.min(terrainHeight(dhX, dhZ), terrainHeight(dhX, dhZ + 8.0)) - 0.05;
+    const dhY = terrainHeight(dhX, dhZ) + 0.05;
     const dhBuilt = buildPlayerScaledDharahara(dhX, dhY, dhZ, landmarkMats, track);
     scene.add(dhBuilt.group);
     boxColliders.push(...dhBuilt.boxes);
