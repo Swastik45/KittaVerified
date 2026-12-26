@@ -441,14 +441,14 @@ export function buildPlayerScaledDharahara(
   baseCollar.position.y = plazaH + 0.17;
   group.add(baseCollar);
 
-  // Clean wide grounded stone entry steps directly in front of the south doorway (+Z)
-  // extending deep into the downhill slope so there is NEVER a floating edge or vertical wall!
-  const entryStepBase = -2.4;
-  for (let i = 0; i < 6; i++) {
-    const stepTop = plazaH - i * 0.34;
+  // Compact 3-step grounded stone entry right in front of the south doorway (+Z)
+  // extending -4.0m deep into the slope so ZERO step can ever float above ground!
+  const entryStepBase = -4.0;
+  for (let i = 0; i < 3; i++) {
+    const stepTop = plazaH - i * 0.22;
     const stepH = stepTop - entryStepBase;
-    const st = new THREE.Mesh(track(new THREE.BoxGeometry(4.5, stepH, 0.52)), mats.stoneMat);
-    st.position.set(0, entryStepBase + stepH * 0.5, baseOuterR - 0.15 + i * 0.46);
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(4.5, stepH, 0.56)), mats.stoneMat);
+    st.position.set(0, entryStepBase + stepH * 0.5, baseOuterR - 0.1 + i * 0.48);
     st.castShadow = st.receiveShadow = true;
     group.add(st);
   }
@@ -841,11 +841,11 @@ export function buildPlayerScaledDharahara(
   ];
   ramps.push({
     x: worldX,
-    z: worldZ + baseOuterR + 1.05,
+    z: worldZ + baseOuterR + 0.55,
     halfW: 2.35,
-    halfLen: 1.55,
+    halfLen: 0.9,
     rotY: 0,
-    lowY: baseY - 1.7,
+    lowY: baseY - 0.66,
     highY: baseY + plazaH,
   });
 
