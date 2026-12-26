@@ -738,11 +738,17 @@ export default function LandWorld({
     walkablePlatforms.push(...endPagBuilt.platforms);
     walkableRamps.push(...endPagBuilt.ramps);
 
-    // Seat Dharahara at center terrain height so the circular stone base stays cleanly above ground all around
+    // Seat Dharahara at the HIGHEST terrain point around its 6.6m perimeter so zero grass ever
+    // covers the circular stone plinth or gold collar (the 3.8m foundation anchors the downhill side!)
     const dhPt = dhPtPre;
     const dhX = dhXPre;
     const dhZ = dhZPre;
-    const dhY = terrainHeight(dhX, dhZ) + 0.05;
+    let dhMaxGround = terrainHeight(dhX, dhZ);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      dhMaxGround = Math.max(dhMaxGround, terrainHeight(dhX + Math.sin(a) * 6.6, dhZ + Math.cos(a) * 6.6));
+    }
+    const dhY = dhMaxGround + 0.08;
     const dhBuilt = buildPlayerScaledDharahara(dhX, dhY, dhZ, landmarkMats, track);
     scene.add(dhBuilt.group);
     boxColliders.push(...dhBuilt.boxes);
