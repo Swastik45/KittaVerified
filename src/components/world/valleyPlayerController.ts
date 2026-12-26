@@ -738,7 +738,7 @@ export function createPlayerController(
         }
         // Solid outer tower wall (with wide ground-floor south doorway open)
         if (prevDist < indoorZone.innerR) {
-          const maxOuter = indoorZone.innerR - playerRadius;
+          const maxOuter = indoorZone.innerR - 0.58;
           const ang = Math.atan2(ndx, ndz);
           const inDoor =
             position.y < indoorZone.doorMaxY && Math.abs(ang) < indoorZone.doorHalfAng - 0.05;
@@ -897,22 +897,22 @@ export function createPlayerController(
         );
         camera.lookAt(lookTarget);
       } else {
-        // Smart indoor camera: pull camera snugly inside Dharahara AND clamp it strictly
-        // between the central core and the outer white wall so the wall NEVER clips into view!
+        // Smart indoor camera: keeps the avatar CENTERED, level eye-line looking FORWARD
+        // along the spiral staircase, and strictly inside the open corridor between core and wall!
         const insideTower =
           indoorZone !== undefined &&
           Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.innerR + 0.25 &&
           position.y < indoorZone.maxY - 0.35;
-        const dist = insideTower ? 1.85 : 6.8;
-        const camHeight = insideTower ? 1.25 : 1.45 + Math.max(0, -pitch) * 4.2;
+        const dist = insideTower ? 2.65 : 6.8;
+        const camHeight = insideTower ? 0.28 : 1.45 + Math.max(0, -pitch) * 4.2;
         let idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
         let idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
         if (insideTower && indoorZone) {
           const cdx = idealX - indoorZone.x;
           const cdz = idealZ - indoorZone.z;
           const cd = Math.hypot(cdx, cdz);
-          const maxCamR = indoorZone.innerR - 0.65;
-          const minCamR = indoorZone.coreR + 0.4;
+          const maxCamR = indoorZone.innerR - 0.85;
+          const minCamR = indoorZone.coreR + 0.55;
           if (cd > maxCamR && cd > 0.001) {
             idealX = indoorZone.x + (cdx / cd) * maxCamR;
             idealZ = indoorZone.z + (cdz / cd) * maxCamR;
@@ -922,14 +922,24 @@ export function createPlayerController(
           }
         }
         const idealY = insideTower
-          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.75
+          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.45
           : Math.max(
               terrainHeight(idealX, idealZ) + 1.35,
               smoothPivot.y + camHeight - Math.sin(pitch) * 1.9
             );
         camTargetPos.set(idealX, idealY, idealZ);
         camera.position.copy(camTargetPos);
-        camera.lookAt(smoothPivot);
+        if (insideTower) {
+          // Aim slightly ahead of the avatar so the stairs curving upward stay clearly in view
+          lookTarget.set(
+            smoothPivot.x - Math.sin(yaw) * 1.25,
+            smoothPivot.y + 0.12 + Math.sin(pitch) * 0.8,
+            smoothPivot.z - Math.cos(yaw) * 1.25
+          );
+          camera.lookAt(lookTarget);
+        } else {
+          camera.lookAt(smoothPivot);
+        }
       }
 
       // Base elevation displayed in Kathmandu Valley scale (1,350m valley floor + terrain climb)
