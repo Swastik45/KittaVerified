@@ -369,7 +369,6 @@ export function buildPlayerScaledDharahara(
   group.position.set(worldX, baseY, worldZ);
 
   // Authentic real-Dharahara monumental proportions & generous interior headroom (10.5m per turn!)
-  const plazaSz = 16.0;
   const plazaH = 0.22;
   const innerR = 5.4;
   const coreR = 0.85;
@@ -377,22 +376,24 @@ export function buildPlayerScaledDharahara(
   const balconyR = 6.6;
   const balconyLocalY = plazaH + shaftH;
   const doorHalfAng = 0.56;
+  const baseOuterR = 6.55;
 
-  // Deep grounded foundation skirt + low flush stone courtyard plaza (no bulky protruding exterior stairs!)
-  const skirt = new THREE.Mesh(
-    track(new THREE.BoxGeometry(plazaSz + 0.4, 3.6, plazaSz + 0.4)),
+  // Sleek circular stepped Bhimsen-Tower stone base sunk deep into the sloped terrain (zero boxy square corners!)
+  const circularPlinth = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(baseOuterR, baseOuterR + 0.45, 3.8 + plazaH, 40)),
     mats.stoneMat
   );
-  skirt.position.y = -1.8;
-  group.add(skirt);
+  circularPlinth.position.y = plazaH - (3.8 + plazaH) * 0.5;
+  circularPlinth.receiveShadow = circularPlinth.castShadow = true;
+  group.add(circularPlinth);
 
-  const plaza = new THREE.Mesh(
-    track(new THREE.BoxGeometry(plazaSz, plazaH, plazaSz)),
-    mats.stoneMat
+  // Molded white & gold base plinth ring hugging the foot of the white tower shaft
+  const baseCollar = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(innerR + 0.42, innerR + 0.58, 0.36, 40, 1, true)),
+    mats.goldMat
   );
-  plaza.position.y = plazaH * 0.5;
-  plaza.receiveShadow = plaza.castShadow = true;
-  group.add(plaza);
+  baseCollar.position.y = plazaH + 0.18;
+  group.add(baseCollar);
 
   const deckThick = 0.38;
 
@@ -510,20 +511,25 @@ export function buildPlayerScaledDharahara(
     group.add(pil);
   }
 
-  // Grand Mughal arched entrance portal framing the south doorway (+Z)
+  // Grand Mughal arched entrance portal framing the wide open south doorway (+Z)
   const portalArch = new THREE.Mesh(
-    track(new THREE.TorusGeometry(2.15, 0.18, 10, 24, Math.PI)),
+    track(new THREE.TorusGeometry(2.35, 0.18, 10, 24, Math.PI)),
     mats.goldMat
   );
   portalArch.position.set(0, plazaH + lowerH - 0.15, innerR + 0.44);
   group.add(portalArch);
-  for (const sx of [-2.15, 2.15]) {
+  for (const sx of [-2.35, 2.35]) {
     const pCol = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.22, 0.25, lowerH, 10)),
+      track(new THREE.CylinderGeometry(0.22, 0.26, lowerH, 10)),
       mats.whitewashMat
     );
     pCol.position.set(sx, plazaH + lowerH * 0.5, innerR + 0.42);
-    group.add(pCol);
+    const pBase = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 10)),
+      mats.goldMat
+    );
+    pBase.position.set(sx, plazaH + 0.11, innerR + 0.42);
+    group.add(pCol, pBase);
   }
 
   // Clear "E · STAIRS UP ↑" sign above south entrance arch
@@ -763,9 +769,17 @@ export function buildPlayerScaledDharahara(
     hatchMaxAng,
   };
 
-  // Low flush ground plaza (step straight on from grass — zero bulky outside stairs!)
+  // Low flush circular base platform (allowUnder so players walk straight across seamlessly!)
   const platforms: WalkablePlatform[] = [
-    { x: worldX, z: worldZ, halfW: plazaSz * 0.5, halfD: plazaSz * 0.5, rotY: 0, topY: baseY + plazaH },
+    {
+      x: worldX,
+      z: worldZ,
+      halfW: baseOuterR * 0.9,
+      halfD: baseOuterR * 0.9,
+      rotY: 0,
+      topY: baseY + plazaH,
+      allowUnder: true,
+    },
   ];
 
   return {
