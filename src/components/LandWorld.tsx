@@ -40,6 +40,12 @@ import { createPlayerController } from '@/components/world/valleyPlayerControlle
 import { ValleyChunkStreamer } from '@/components/world/valleyChunks';
 import { ValleyAudioEngine } from '@/components/world/valleyAudio';
 import { buildPlayerScaledStupa } from '@/components/world/valleyStupa';
+import {
+  buildPlayerScaledBridge,
+  buildPlayerScaledDharahara,
+  buildPlayerScaledHouse,
+  buildPlayerScaledPati,
+} from '@/components/world/valleyLandmarks';
 import type {
   BoxCollider,
   BridgeDeck,
@@ -450,6 +456,16 @@ export default function LandWorld({
     // ---------------------------------------------------------------
     const ktmMats = createKathmanduMaterials();
     const culturalMats = createCulturalPropMats(ktmMats);
+    const landmarkMats = {
+      brickMat: ktmMats.brickMat,
+      whitewashMat: ktmMats.whitewashMat,
+      roofTileMat: ktmMats.roofTileMat,
+      darkWoodMat: ktmMats.darkWoodMat,
+      stoneMat: ktmMats.stoneMat,
+      goldMat: ktmMats.goldMat,
+      steelMat: ktmMats.steelMat,
+      flagMats: culturalMats.flagMats,
+    };
 
     // Push decorative alpine mountain walls cleanly behind the playable foothill border
     // so players climb solid terrain slopes instead of ever walking inside hollow peak meshes.
@@ -548,8 +564,7 @@ export default function LandWorld({
       });
     };
 
-    // Suspension bridges spanning south, mid, and north Bagmati crossings
-    // Local +X spans the river -> rotation.y = Math.atan2(-right.z, right.x)
+    // Rebuilt wide player-scaled Suspension Bridges spanning Bagmati river bank-to-bank
     for (const bt of [0.16, 0.44, 0.68]) {
       const pt = curve.getPointAt(bt);
       const tan = curve.getTangentAt(bt);
@@ -561,19 +576,9 @@ export default function LandWorld({
       const bankA = terrainHeight(bx - right.x * bridgeSpan * 0.5, bz - right.z * bridgeSpan * 0.5);
       const bankB = terrainHeight(bx + right.x * bridgeSpan * 0.5, bz + right.z * bridgeSpan * 0.5);
       const bridgeBaseY = Math.max(bankA, bankB, terrainHeight(bx, bz)) - 0.1;
-      const bridge = buildSuspensionBridge(ktmMats, bridgeSpan);
-      bridge.position.set(bx, bridgeBaseY, bz);
-      bridge.rotation.y = bridgeRotY;
-      addStreamed(bridge, bx, bz);
-      bridgeDecks.push({
-        x: bx,
-        z: bz,
-        halfLen: bridgeSpan * 0.5,
-        halfWidth: 0.78,
-        rotY: bridgeRotY,
-        baseY: bridgeBaseY,
-        sagDepth: 0.22,
-      });
+      const built = buildPlayerScaledBridge(bx, bridgeBaseY, bz, bridgeRotY, bridgeSpan, landmarkMats, track);
+      addStreamed(built.group, bx, bz);
+      bridgeDecks.push(...built.bridgeDecks);
       addWaypoint(
         bt < 0.25 ? 'south-bridge' : bt < 0.55 ? 'jholunge' : 'bagmati-bridge',
         bt < 0.25
@@ -638,13 +643,12 @@ export default function LandWorld({
       if (!canPlaceSpot(hx, hz, 4.6 * hp.s)) return;
       reserveSpot(hx, hz, 4.6 * hp.s);
       const houseRotY = Math.atan2(-right.x * hp.side, -right.z * hp.side);
-      const hy = sampleBuildingGroundY(hx, hz, 2.6 * hp.s, 2.2 * hp.s);
-      const house = buildKathmanduHouse(ktmMats, hp.v, hp.s);
-      addFoundationSkirt(house, 4.1, 3.2, 2.2);
-      house.position.set(hx, hy, hz);
-      house.rotation.y = houseRotY;
-      addStreamed(house, hx, hz);
-      registerBox(hx, hz, 2.85 * hp.s, 2.35 * hp.s, houseRotY);
+      const hy = sampleBuildingGroundY(hx, hz, 3.1 * hp.s, 2.4 * hp.s);
+      const built = buildPlayerScaledHouse(hx, hy, hz, houseRotY, landmarkMats, track, hp.s * 0.96);
+      addStreamed(built.group, hx, hz);
+      boxColliders.push(...built.boxes);
+      walkablePlatforms.push(...built.platforms);
+      walkableRamps.push(...built.ramps);
       addNightLantern(hx, hy + 2.4, hz, 4.0, 2 + i * 1.4);
     });
 
@@ -745,18 +749,17 @@ export default function LandWorld({
       { x: 18.5, z: -172, halfW: 3.75, halfD: 3.75, rotY: -0.32, topY: endPagY + 1.16 }
     );
 
-    // Dharahara Tower (placed right in its pre-reserved Layer 1 plaza)
+    // Rebuilt player-scaled Dharahara Tower (placed right in its pre-reserved Layer 1 plaza)
     const dhPt = dhPtPre;
     const dhX = dhXPre;
     const dhZ = dhZPre;
-    const dhY = sampleBuildingGroundY(dhX, dhZ, 3.0, 3.0);
-    const dharahara = buildDharaharaTower(culturalMats, 17.5);
-    addFoundationSkirt(dharahara, 6.2, 6.2, 2.8);
-    dharahara.position.set(dhX, dhY, dhZ);
-    scene.add(dharahara);
-    addNightLantern(dhX, dhY + 17.2, dhZ, 3.2, 14.5);
-    registerBox(dhX, dhZ, 3.2, 3.2, 0);
-    registerObstacle(dhX, dhZ, 2.15);
+    const dhY = sampleBuildingGroundY(dhX, dhZ, 4.8, 4.8);
+    const dhBuilt = buildPlayerScaledDharahara(dhX, dhY, dhZ, landmarkMats, track);
+    scene.add(dhBuilt.group);
+    boxColliders.push(...dhBuilt.boxes);
+    walkablePlatforms.push(...dhBuilt.platforms);
+    walkableRamps.push(...dhBuilt.ramps);
+    addNightLantern(dhX, dhY + 17.6, dhZ, 3.2, 14.5);
     addWaypoint(
       'dharahara',
       'Dharahara Tower',
@@ -782,13 +785,12 @@ export default function LandWorld({
       if (!canPlaceSpot(px, pz, 4.4)) continue;
       reserveSpot(px, pz, 4.4);
       const patiRotY = Math.atan2(-right.x * ps.side, -right.z * ps.side);
-      const py = sampleBuildingGroundY(px, pz, 2.8, 2.0);
-      const pati = buildNewariPati(culturalMats, 1.15);
-      addFoundationSkirt(pati, 5.2, 3.6, 2.0);
-      pati.position.set(px, py, pz);
-      pati.rotation.y = patiRotY;
-      addStreamed(pati, px, pz);
-      registerBox(px, pz, 3.25, 2.35, patiRotY);
+      const py = sampleBuildingGroundY(px, pz, 3.2, 2.2);
+      const patiBuilt = buildPlayerScaledPati(px, py, pz, patiRotY, landmarkMats, track);
+      addStreamed(patiBuilt.group, px, pz);
+      boxColliders.push(...patiBuilt.boxes);
+      walkablePlatforms.push(...patiBuilt.platforms);
+      walkableRamps.push(...patiBuilt.ramps);
       addWaypoint(
         ps.id,
         ps.label,

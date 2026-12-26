@@ -114,7 +114,7 @@ check(
   landWorld.includes('buildPlayerScaledStupa(') &&
     landWorld.includes('buildPagodaTemple(') &&
     landWorld.includes('buildHimalayanRange(') &&
-    landWorld.includes('buildSuspensionBridge(') &&
+    landWorld.includes('buildPlayerScaledBridge(') &&
     landWorld.includes('buildInstancedForest(') &&
     valleyForest.includes('InstancedMesh')
 );

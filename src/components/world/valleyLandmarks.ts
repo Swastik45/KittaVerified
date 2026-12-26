@@ -1,0 +1,449 @@
+import * as THREE from 'three';
+import type { BoxCollider, BridgeDeck, WalkablePlatform, WalkableRamp } from './valleyTypes';
+
+type DisposableItem = { dispose: () => void };
+
+export interface LandmarkBuildResult {
+  group: THREE.Group;
+  boxes: BoxCollider[];
+  platforms: WalkablePlatform[];
+  ramps: WalkableRamp[];
+  bridgeDecks: BridgeDeck[];
+}
+
+export interface LandmarkMats {
+  brickMat: THREE.MeshStandardMaterial;
+  whitewashMat: THREE.MeshStandardMaterial;
+  roofTileMat: THREE.MeshStandardMaterial;
+  darkWoodMat: THREE.MeshStandardMaterial;
+  stoneMat: THREE.MeshStandardMaterial;
+  goldMat: THREE.MeshStandardMaterial;
+  steelMat: THREE.MeshStandardMaterial;
+  flagMats: THREE.MeshStandardMaterial[];
+}
+
+/**
+ * Helper: transforms a local box center (lx, lz) by group's world position & rotation.y
+ */
+function localToWorld(
+  ox: number,
+  oz: number,
+  rotY: number,
+  lx: number,
+  lz: number
+): { x: number; z: number } {
+  const cosR = Math.cos(rotY);
+  const sinR = Math.sin(rotY);
+  return {
+    x: ox + lx * cosR + lz * sinR,
+    z: oz - lx * sinR + lz * cosR,
+  };
+}
+
+/**
+ * 1) Walkable open-doorway Newari Brick House:
+ * - Raised stone porch + front steps
+ * - 3 solid brick walls + front wall with real 2.0m doorway you can walk INSIDE
+ * - Interior wooden bench/table + sloped Jhingati tile gable roof
+ */
+export function buildPlayerScaledHouse(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  rotY: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T,
+  scale = 1.0
+): LandmarkBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.rotation.y = rotY;
+  group.scale.setScalar(scale);
+
+  const W = 6.2;
+  const D = 4.8;
+  const plinthH = 0.42;
+  const wallH = 3.1;
+  const t = 0.28; // wall thickness
+
+  // Deep foundation skirt so hillside corners never float
+  const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(W + 0.2, 2.0, D + 0.2)), mats.stoneMat);
+  skirt.position.y = -1.0;
+  group.add(skirt);
+
+  // Solid porch/floor plinth
+  const floor = new THREE.Mesh(track(new THREE.BoxGeometry(W, plinthH, D)), mats.stoneMat);
+  floor.position.y = plinthH * 0.5;
+  floor.receiveShadow = true;
+  floor.castShadow = true;
+  group.add(floor);
+
+  // Front entrance steps facing +Z
+  const stepA = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.22, 0.5)), mats.stoneMat);
+  stepA.position.set(0, 0.11, D * 0.5 + 0.55);
+  group.add(stepA);
+  const stepB = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.42, 0.45)), mats.stoneMat);
+  stepB.position.set(0, 0.21, D * 0.5 + 0.16);
+  group.add(stepB);
+
+  const wallY = plinthH + wallH * 0.5;
+  // Back wall
+  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(W, wallH, t)), mats.brickMat);
+  backW.position.set(0, wallY, -D * 0.5 + t * 0.5);
+  backW.castShadow = backW.receiveShadow = true;
+  group.add(backW);
+
+  // Left & Right walls
+  const sideGeo = track(new THREE.BoxGeometry(t, wallH, D));
+  const leftW = new THREE.Mesh(sideGeo, mats.brickMat);
+  leftW.position.set(-W * 0.5 + t * 0.5, wallY, 0);
+  leftW.castShadow = leftW.receiveShadow = true;
+  const rightW = new THREE.Mesh(sideGeo, mats.brickMat);
+  rightW.position.set(W * 0.5 - t * 0.5, wallY, 0);
+  rightW.castShadow = rightW.receiveShadow = true;
+  group.add(leftW, rightW);
+
+  // Front wall split with a real open 2.0m doorway you can walk inside!
+  const doorW = 2.0;
+  const segW = (W - doorW) * 0.5;
+  const fSegGeo = track(new THREE.BoxGeometry(segW, wallH, t));
+  const fL = new THREE.Mesh(fSegGeo, mats.brickMat);
+  fL.position.set(-(doorW * 0.5 + segW * 0.5), wallY, D * 0.5 - t * 0.5);
+  fL.castShadow = true;
+  const fR = new THREE.Mesh(fSegGeo, mats.brickMat);
+  fR.position.set(doorW * 0.5 + segW * 0.5, wallY, D * 0.5 - t * 0.5);
+  fR.castShadow = true;
+  group.add(fL, fR);
+
+  // Carved dark timber doorway lintel & header wall
+  const header = new THREE.Mesh(track(new THREE.BoxGeometry(doorW + 0.16, 0.72, t + 0.04)), mats.darkWoodMat);
+  header.position.set(0, plinthH + wallH - 0.36, D * 0.5 - t * 0.5);
+  group.add(header);
+
+  // Interior wooden bench & small tea table
+  const bench = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.45, 0.55)), mats.darkWoodMat);
+  bench.position.set(0, plinthH + 0.225, -D * 0.5 + 0.9);
+  group.add(bench);
+  const table = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.58, 0.72)), mats.darkWoodMat);
+  table.position.set(1.6, plinthH + 0.29, 0.2);
+  group.add(table);
+
+  // Sloped Jhingati tile gable roof
+  const roofY = plinthH + wallH + 0.1;
+  const slopeGeo = track(new THREE.BoxGeometry(W + 1.2, 0.2, D * 0.68));
+  const rFront = new THREE.Mesh(slopeGeo, mats.roofTileMat);
+  rFront.position.set(0, roofY + 0.72, D * 0.24);
+  rFront.rotation.x = 0.46;
+  rFront.castShadow = true;
+  const rBack = new THREE.Mesh(slopeGeo, mats.roofTileMat);
+  rBack.position.set(0, roofY + 0.72, -D * 0.24);
+  rBack.rotation.x = -0.46;
+  rBack.castShadow = true;
+  const ridge = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.28, 0.24, 0.28)), mats.darkWoodMat);
+  ridge.position.set(0, roofY + 1.48, 0);
+  group.add(rFront, rBack, ridge);
+
+  // Exact physics derived from the SAME scaled constants
+  const boxes: BoxCollider[] = [];
+  const addBox = (lx: number, lz: number, hw: number, hd: number) => {
+    const wp = localToWorld(worldX, worldZ, rotY, lx * scale, lz * scale);
+    boxes.push({ x: wp.x, z: wp.z, halfW: hw * scale, halfD: hd * scale, rotY });
+  };
+  addBox(0, -D * 0.5 + t * 0.5, W * 0.5, t * 0.55); // back
+  addBox(-W * 0.5 + t * 0.5, 0, t * 0.55, D * 0.5); // left
+  addBox(W * 0.5 - t * 0.5, 0, t * 0.55, D * 0.5); // right
+  addBox(-(doorW * 0.5 + segW * 0.5), D * 0.5 - t * 0.5, segW * 0.5, t * 0.55); // front L
+  addBox(doorW * 0.5 + segW * 0.5, D * 0.5 - t * 0.5, segW * 0.5, t * 0.55); // front R
+
+  const platforms: WalkablePlatform[] = [
+    {
+      x: worldX,
+      z: worldZ,
+      halfW: W * 0.5 * scale,
+      halfD: D * 0.5 * scale,
+      rotY,
+      topY: baseY + plinthH * scale,
+    },
+  ];
+
+  const stairWorld = localToWorld(worldX, worldZ, rotY, 0, (D * 0.5 + 0.45) * scale);
+  const ramps: WalkableRamp[] = [
+    {
+      x: stairWorld.x,
+      z: stairWorld.z,
+      halfW: 1.2 * scale,
+      halfLen: 0.65 * scale,
+      rotY,
+      lowY: baseY,
+      highY: baseY + plinthH * scale,
+    },
+  ];
+
+  return { group, boxes, platforms, ramps, bridgeDecks: [] };
+}
+
+/**
+ * 2) Open-air Newari Pati (community rest pavilion):
+ * - Walk right inside from front or sides, rest on timber seats beneath carved tile roof
+ */
+export function buildPlayerScaledPati(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  rotY: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T
+): LandmarkBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.rotation.y = rotY;
+
+  const W = 6.4;
+  const D = 4.2;
+  const deckH = 0.5;
+
+  const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(W + 0.2, 2.0, D + 0.2)), mats.stoneMat);
+  skirt.position.y = -1.0;
+  group.add(skirt);
+
+  const deck = new THREE.Mesh(track(new THREE.BoxGeometry(W, deckH, D)), mats.brickMat);
+  deck.position.y = deckH * 0.5;
+  deck.receiveShadow = true;
+  deck.castShadow = true;
+  group.add(deck);
+
+  // Back brick wall + interior resting bench
+  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(W, 2.8, 0.28)), mats.brickMat);
+  backW.position.set(0, deckH + 1.4, -D * 0.5 + 0.14);
+  backW.castShadow = true;
+  group.add(backW);
+
+  const seat = new THREE.Mesh(track(new THREE.BoxGeometry(W - 0.8, 0.42, 0.62)), mats.darkWoodMat);
+  seat.position.set(0, deckH + 0.21, -D * 0.5 + 0.65);
+  group.add(seat);
+
+  // 4 carved front/side timber pillars
+  const colGeo = track(new THREE.CylinderGeometry(0.14, 0.16, 2.8, 10));
+  for (const cx of [-W * 0.5 + 0.35, -1.0, 1.0, W * 0.5 - 0.35]) {
+    const col = new THREE.Mesh(colGeo, mats.darkWoodMat);
+    col.position.set(cx, deckH + 1.4, D * 0.5 - 0.32);
+    col.castShadow = true;
+    group.add(col);
+  }
+
+  // Wide sloped Newari tile roof
+  const rFront = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.4, 0.18, D * 0.72)), mats.roofTileMat);
+  rFront.position.set(0, deckH + 3.25, D * 0.25);
+  rFront.rotation.x = 0.42;
+  rFront.castShadow = true;
+  const rBack = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.4, 0.18, D * 0.72)), mats.roofTileMat);
+  rBack.position.set(0, deckH + 3.25, -D * 0.25);
+  rBack.rotation.x = -0.42;
+  group.add(rFront, rBack);
+
+  const backWorld = localToWorld(worldX, worldZ, rotY, 0, -D * 0.5 + 0.14);
+  const boxes: BoxCollider[] = [
+    { x: backWorld.x, z: backWorld.z, halfW: W * 0.5, halfD: 0.2, rotY },
+  ];
+  const platforms: WalkablePlatform[] = [
+    { x: worldX, z: worldZ, halfW: W * 0.5, halfD: D * 0.5, rotY, topY: baseY + deckH },
+  ];
+  const ramps: WalkableRamp[] = [
+    {
+      ...localToWorld(worldX, worldZ, rotY, 0, D * 0.5 + 0.4),
+      halfW: W * 0.42,
+      halfLen: 0.65,
+      rotY,
+      lowY: baseY,
+      highY: baseY + deckH,
+    },
+  ];
+  return { group, boxes, platforms, ramps, bridgeDecks: [] };
+}
+
+/**
+ * 3) Player-scaled Dharahara Watchtower:
+ * - Solid stepped square stone plaza with front steps
+ * - Tapered whitewashed shaft (18m tall) + golden balcony ring + gilded gajur finial
+ */
+export function buildPlayerScaledDharahara(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T
+): LandmarkBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+
+  const plazaSz = 9.6;
+  const plazaH = 0.72;
+
+  const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz + 0.4, 2.8, plazaSz + 0.4)), mats.stoneMat);
+  skirt.position.y = -1.4;
+  group.add(skirt);
+
+  const plaza = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz, plazaH, plazaSz)), mats.stoneMat);
+  plaza.position.y = plazaH * 0.5;
+  plaza.receiveShadow = plaza.castShadow = true;
+  group.add(plaza);
+
+  // Clean wide front steps facing south (+Z)
+  for (let i = 0; i < 4; i++) {
+    const h = (i + 1) * (plazaH / 4);
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, h, 0.42)), mats.stoneMat);
+    st.position.set(0, h * 0.5, plazaSz * 0.5 + (3 - i) * 0.4 + 0.21);
+    group.add(st);
+  }
+
+  // Tapered whitewashed shaft
+  const shaftH = 16.5;
+  const shaft = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(1.45, 2.35, shaftH, 20)),
+    mats.whitewashMat
+  );
+  shaft.position.y = plazaH + shaftH * 0.5;
+  shaft.castShadow = shaft.receiveShadow = true;
+  group.add(shaft);
+
+  // Gold horizontal cornice bands + upper viewing balcony
+  for (const [by, br] of [
+    [plazaH + 5.2, 2.12],
+    [plazaH + 10.6, 1.84],
+    [plazaH + 15.2, 1.98],
+  ]) {
+    const band = new THREE.Mesh(track(new THREE.CylinderGeometry(br, br, 0.28, 20)), mats.goldMat);
+    band.position.y = by;
+    group.add(band);
+  }
+
+  // Balcony railing + domed golden finial
+  const rail = new THREE.Mesh(
+    track(new THREE.TorusGeometry(1.88, 0.08, 8, 24)),
+    mats.goldMat
+  );
+  rail.rotation.x = Math.PI * 0.5;
+  rail.position.y = plazaH + 15.9;
+  group.add(rail);
+
+  const dome = new THREE.Mesh(
+    track(new THREE.SphereGeometry(1.32, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+    mats.whitewashMat
+  );
+  dome.position.y = plazaH + shaftH;
+  group.add(dome);
+
+  const finial = new THREE.Mesh(track(new THREE.ConeGeometry(0.24, 1.8, 12)), mats.goldMat);
+  finial.position.y = plazaH + shaftH + 2.05;
+  group.add(finial);
+
+  const boxes: BoxCollider[] = [
+    { x: worldX, z: worldZ, halfW: 2.35, halfD: 2.35, rotY: 0 },
+  ];
+  const platforms: WalkablePlatform[] = [
+    { x: worldX, z: worldZ, halfW: plazaSz * 0.5, halfD: plazaSz * 0.5, rotY: 0, topY: baseY + plazaH },
+  ];
+  const ramps: WalkableRamp[] = [
+    {
+      x: worldX,
+      z: worldZ + plazaSz * 0.5 + 0.85,
+      halfW: 1.7,
+      halfLen: 0.9,
+      rotY: 0,
+      lowY: baseY,
+      highY: baseY + plazaH,
+    },
+  ];
+  return { group, boxes, platforms, ramps, bridgeDecks: [] };
+}
+
+/**
+ * 4) Wide player-scaled Suspension Bridge:
+ * - Local +X spans bank-to-bank cleanly
+ * - Wide 2.1m wooden deck with exact matching BridgeDeck catenary physics
+ * - Steel portal towers, hanging cables, Tibetan prayer flags, deep stone piers
+ */
+export function buildPlayerScaledBridge(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  rotY: number,
+  span: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T
+): LandmarkBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.rotation.y = rotY;
+
+  const half = span * 0.5;
+  const deckW = 2.1;
+  const towerH = 3.5;
+  const sag = 0.22;
+
+  // Deep stone abutment piers + steel portal towers
+  const pierGeo = track(new THREE.BoxGeometry(1.6, 3.2, deckW + 0.9));
+  const towerGeo = track(new THREE.BoxGeometry(0.28, towerH, 0.28));
+  const crossGeo = track(new THREE.BoxGeometry(0.26, 0.26, deckW + 0.45));
+  for (const sx of [-half, half]) {
+    const pier = new THREE.Mesh(pierGeo, mats.stoneMat);
+    pier.position.set(sx, -1.0, 0);
+    pier.receiveShadow = true;
+    group.add(pier);
+    for (const sz of [-deckW * 0.5 - 0.1, deckW * 0.5 + 0.1]) {
+      const tw = new THREE.Mesh(towerGeo, mats.steelMat);
+      tw.position.set(sx, towerH * 0.5, sz);
+      tw.castShadow = true;
+      group.add(tw);
+    }
+    const cross = new THREE.Mesh(crossGeo, mats.steelMat);
+    cross.position.set(sx, towerH - 0.16, 0);
+    group.add(cross);
+  }
+
+  // Exact wooden-slat catenary deck
+  const slats = Math.max(16, Math.floor(span * 2.5));
+  const slatGeo = track(new THREE.BoxGeometry(span / slats + 0.04, 0.12, deckW));
+  for (let i = 0; i <= slats; i++) {
+    const t = i / slats;
+    const lx = THREE.MathUtils.lerp(-half, half, t);
+    const ly = 0.55 - Math.sin(t * Math.PI) * sag;
+    const slat = new THREE.Mesh(slatGeo, mats.darkWoodMat);
+    slat.position.set(lx, ly, 0);
+    slat.receiveShadow = true;
+    group.add(slat);
+  }
+
+  // Handrails + steel catenary cables + colorful prayer flags
+  const railGeo = track(new THREE.BoxGeometry(span, 0.07, 0.07));
+  for (const sz of [-deckW * 0.5 + 0.05, deckW * 0.5 - 0.05]) {
+    const rail = new THREE.Mesh(railGeo, mats.steelMat);
+    rail.position.set(0, 1.25, sz);
+    group.add(rail);
+  }
+  const flagGeo = track(new THREE.PlaneGeometry(0.42, 0.34));
+  for (let i = 1; i < 12; i++) {
+    const u = i / 12;
+    const lx = THREE.MathUtils.lerp(-half, half, u);
+    const ly = towerH - 0.35 - Math.sin(u * Math.PI) * 1.1;
+    for (const sz of [-deckW * 0.5 - 0.1, deckW * 0.5 + 0.1]) {
+      const fMat = mats.flagMats[i % mats.flagMats.length];
+      const flag = new THREE.Mesh(flagGeo, fMat);
+      flag.position.set(lx, ly, sz);
+      group.add(flag);
+    }
+  }
+
+  const bridgeDecks: BridgeDeck[] = [
+    {
+      x: worldX,
+      z: worldZ,
+      halfLen: half,
+      halfWidth: deckW * 0.46,
+      rotY,
+      baseY,
+      sagDepth: sag,
+    },
+  ];
+  return { group, boxes: [], platforms: [], ramps: [], bridgeDecks };
+}
