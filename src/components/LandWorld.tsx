@@ -705,8 +705,8 @@ export default function LandWorld({
     stupa.position.set(0, stupaY, stupaZ);
     scene.add(stupa);
 
-    // Solid whitewashed inner dome blocks walking through the stupa body
-    registerObstacle(0, stupaZ, 4.48 * stupaScale);
+    // Solid whitewashed inner dome blocks walking through/under the stupa dome
+    registerObstacle(0, stupaZ, 4.7 * stupaScale);
 
     // 3 exact walkable stepped plinth terraces (matched to gold-trim top heights + bevel)
     walkablePlatforms.push(

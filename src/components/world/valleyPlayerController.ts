@@ -658,9 +658,10 @@ export function createPlayerController(
         nextZ = res.z;
       }
       // 1b) Treat every WalkablePlatform wall as a SOLID box collider whenever the player's
-      // feet are BELOW that terrace's climbable top (unless standing on a staircase ramp).
-      // This completely eliminates walking inside Swayambhunath Stupa or Pagoda plinth walls!
-      let onAnyRamp = false;
+      // feet are BELOW that terrace's climbable top.
+      // Only skip the specific lower platform that a staircase ramp is actively climbing onto —
+      // NEVER disable upper white stupa Tier 3 / dome walls!
+      let activeRampTopY: number | null = null;
       for (let i = 0; i < ramps.length; i++) {
         const r = ramps[i];
         const dx = nextX - r.x;
@@ -669,19 +670,21 @@ export function createPlayerController(
         const sinR = Math.sin(r.rotY);
         const lx = dx * cosR - dz * sinR;
         const lz = dx * sinR + dz * cosR;
-        if (Math.abs(lx) <= r.halfW + 0.35 && Math.abs(lz) <= r.halfLen + 0.85) {
-          onAnyRamp = true;
+        if (Math.abs(lx) <= r.halfW - 0.1 && Math.abs(lz) <= r.halfLen + 0.3) {
+          activeRampTopY = r.highY;
           break;
         }
       }
-      if (!onAnyRamp) {
-        for (let i = 0; i < platforms.length; i++) {
-          const p = platforms[i];
-          if (position.y < p.topY - 0.58) {
-            const res = resolveBoxCollider(nextX, nextZ, playerRadius, p);
-            nextX = res.x;
-            nextZ = res.z;
-          }
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        const isRampTarget =
+          activeRampTopY !== null && Math.abs(activeRampTopY - p.topY) < 0.25;
+        const isBelowRampTarget =
+          activeRampTopY !== null && p.topY <= activeRampTopY + 0.1;
+        if (position.y < p.topY - 0.58 && !isRampTarget && !isBelowRampTarget) {
+          const res = resolveBoxCollider(nextX, nextZ, playerRadius, p);
+          nextX = res.x;
+          nextZ = res.z;
         }
       }
       // 2) Resolve circle colliders (trees, lamps, pillars, chaityas)
