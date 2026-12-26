@@ -1192,7 +1192,7 @@ export default function LandWorld({
       new THREE.MeshBasicMaterial({ color: 0xf5cf6e, transparent: true, opacity: 0.72 })
     );
     const groundLiftPad = new THREE.Mesh(liftPadGeo, liftPadMat);
-    groundLiftPad.position.set(dhX, dhY + 0.78, dhZ + 0.45);
+    groundLiftPad.position.set(dhX, dhY + 0.78, dhZ + 1.05);
     scene.add(groundLiftPad);
     const balconyLiftPad = new THREE.Mesh(liftPadGeo, liftPadMat);
     balconyLiftPad.position.set(dhX, dhBuilt.balconyY + 0.05, dhZ + 2.35);
@@ -1236,13 +1236,13 @@ export default function LandWorld({
       }
 
       // Smooth animated Dharahara Tower elevator ride (up to 360° balcony / back down to plaza)
-      const distGroundPad = Math.hypot(player.position.x - dhX, player.position.z - (dhZ + 0.45));
+      const distGroundPad = Math.hypot(player.position.x - dhX, player.position.z - (dhZ + 1.05));
       const distBalconyPad = Math.hypot(player.position.x - dhX, player.position.z - (dhZ + 2.35));
       if (dhLiftMode === 'up') {
         dhLiftT = Math.min(1, dhLiftT + delta / 2.4);
         const eased = dhLiftT * dhLiftT * (3 - 2 * dhLiftT);
         player.position.y = THREE.MathUtils.lerp(dhY + 0.72, dhBuilt.balconyY, eased);
-        player.position.z = THREE.MathUtils.lerp(dhZ + 0.45, dhZ + 2.35, eased);
+        player.position.z = THREE.MathUtils.lerp(dhZ + 1.05, dhZ + 2.35, eased);
         if (dhLiftT >= 1) {
           dhLiftMode = 'idle';
           dhLiftCooldown = 2.8;

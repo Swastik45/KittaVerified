@@ -375,8 +375,8 @@ export function buildPlayerScaledDharahara(
   const rWall = new THREE.Mesh(sGeo, mats.whitewashMat);
   rWall.position.set(roomR - wallT * 0.5, plazaH + roomH * 0.5, 0);
   group.add(lWall, rWall);
-  // Front wall split around wide 2.2m open doorway (dark interior floor clearly visible!)
-  const doorW = 2.2;
+  // Front wall split around wide 2.6m open doorway (completely clear view straight to the golden lift pad!)
+  const doorW = 2.6;
   const segW = (roomR * 2 - doorW) * 0.5;
   const fGeo = track(new THREE.BoxGeometry(segW, roomH, wallT));
   const fL = new THREE.Mesh(fGeo, mats.whitewashMat);
@@ -385,11 +385,7 @@ export function buildPlayerScaledDharahara(
   fR.position.set(doorW * 0.5 + segW * 0.5, plazaH + roomH * 0.5, roomR - wallT * 0.5);
   const lintel = new THREE.Mesh(track(new THREE.BoxGeometry(doorW + 0.24, 0.72, wallT + 0.1)), mats.goldMat);
   lintel.position.set(0, plazaH + roomH - 0.36, roomR - wallT * 0.5);
-  // Subtle dark interior backdrop inside the open doorway so depth reads unmistakably
-  const darkMat = track(new THREE.MeshBasicMaterial({ color: 0x161412 }));
-  const innerShade = new THREE.Mesh(track(new THREE.PlaneGeometry(doorW - 0.1, roomH - 0.72)), darkMat);
-  innerShade.position.set(0, plazaH + (roomH - 0.72) * 0.5, roomR - wallT - 1.2);
-  group.add(fL, fR, lintel, innerShade);
+  group.add(fL, fR, lintel);
 
   // Upper tapered whitewashed shaft rising above the entry chamber
   const shaftStart = plazaH + roomH;
