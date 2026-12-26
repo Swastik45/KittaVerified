@@ -653,11 +653,12 @@ export function buildStupa(
   const stepCount = 9;
   const plinthEdgeZ = 6.55;
   const stepDepth = 0.34;
-  const riserH = 2.05 / stepCount;
+  // Rise exactly to Tier 2 top (y = 1.49) so every step matches walkable ramp physics 1:1
+  const riseY = 1.49;
+  const riserH = riseY / stepCount;
   const stepGeo = ctx.geo(new THREE.BoxGeometry(2.9, riserH, stepDepth + 0.08));
 
   const runZ = stepCount * stepDepth;
-  const riseY = stepCount * riserH;
   const slopeLen = Math.hypot(runZ, riseY);
   const slopeAngle = Math.atan2(riseY, runZ);
   const cheekGeo = ctx.geo(new THREE.BoxGeometry(0.32, 0.42, slopeLen));
@@ -754,7 +755,8 @@ export function buildPagodaTemple(mats: ArchMaterials, scale = 1): THREE.Group {
 
   const stepGeo = ctx.geo(new THREE.BoxGeometry(3.0, 0.22, 0.42));
   for (let i = 0; i < 5; i++) {
-    ctx.mesh(stepGeo, mats.stoneMat, { pos: [0, 0.11 + i * 0.22, 4.75 + i * 0.34] });
+    // Bottom step (i=0) sits farthest out (z=6.11), climbing inward to the plinth (z=4.75)
+    ctx.mesh(stepGeo, mats.stoneMat, { pos: [0, 0.11 + i * 0.22, 6.11 - i * 0.34] });
   }
 
   ctx.mesh(ctx.geo(roundedSlabGeo(4.8, 4.8, 2.65, 0.12, 0.04)), mats.brickMat, { pos: [0, 1.35, 0] });

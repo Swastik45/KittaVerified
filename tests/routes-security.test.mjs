@@ -96,10 +96,11 @@ test('buyers can view /map in both map page and AppHeader', () => {
   assert.match(headerSrc, /isOwner \|\| isAdmin \|\| isBuyer/);
 });
 
-test('3D LandWorld uses module-level GLB cache, InstancedMesh, and no forceContextLoss', () => {
+test('3D LandWorld uses modular InstancedMesh forest and no forceContextLoss', () => {
   const src = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
-  assert.match(src, /const sharedGlbCache = new Map/);
-  assert.match(src, /new THREE\.InstancedMesh/);
+  const forest = readFileSync(join(ROOT, 'src/components/world/valleyForest.ts'), 'utf8');
+  assert.match(src, /buildInstancedForest/);
+  assert.match(forest, /new THREE\.InstancedMesh/);
   assert.doesNotMatch(src, /forceContextLoss\(/);
 });
 

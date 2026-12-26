@@ -1,0 +1,772 @@
+import * as THREE from 'three';
+import type {
+  BoxCollider,
+  BridgeDeck,
+  CameraMode,
+  CorridorSample,
+  TouchInputState,
+  ValleyWaypoint,
+  WalkablePlatform,
+  WalkableRamp,
+  WorldObstacle,
+} from './valleyTypes';
+import {
+  VALLEY_WORLD_BOUNDS,
+  isInRiverWater,
+  sampleBridgeDeckHeight,
+  sampleWalkableSurface,
+  terrainHeight,
+} from './valleyTerrain';
+
+type DisposableItem = { dispose: () => void };
+
+function makeDhakaTopiTexture(track: <T extends DisposableItem>(x: T) => T): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  // Rich crimson-maroon Dhaka weave base
+  ctx.fillStyle = '#8b1e2d';
+  ctx.fillRect(0, 0, 128, 64);
+  // Traditional diamond / chevron Dhaka motif stripes in gold, ivory & emerald
+  for (let x = 0; x < 128; x += 16) {
+    ctx.fillStyle = '#f2c14e';
+    ctx.beginPath();
+    ctx.moveTo(x + 8, 6);
+    ctx.lineTo(x + 15, 32);
+    ctx.lineTo(x + 8, 58);
+    ctx.lineTo(x + 1, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#185436';
+    ctx.beginPath();
+    ctx.moveTo(x + 8, 16);
+    ctx.lineTo(x + 12, 32);
+    ctx.lineTo(x + 8, 48);
+    ctx.lineTo(x + 4, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(x + 7, 29, 2, 6);
+  }
+  ctx.fillStyle = '#1a1f24';
+  ctx.fillRect(0, 0, 128, 5);
+  ctx.fillRect(0, 59, 128, 5);
+  const tex = track(new THREE.CanvasTexture(c));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
+function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
+  root: THREE.Group;
+  body: THREE.Group;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
+  armL: THREE.Mesh;
+  armR: THREE.Mesh;
+} {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  // Traditional Nepali Daura-Suruwal + Istakot + Patuka + Dhaka Topi palette
+  const dauraMat = track(new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.85 }));
+  const istakotMat = track(new THREE.MeshStandardMaterial({ color: 0x7c1d28, roughness: 0.78 }));
+  const patukaMat = track(new THREE.MeshStandardMaterial({ color: 0xd9a134, roughness: 0.82 }));
+  const suruwalMat = track(new THREE.MeshStandardMaterial({ color: 0xeae2d2, roughness: 0.88 }));
+  const shoeMat = track(new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.85 }));
+  const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xd9a982, roughness: 0.7 }));
+  const topiTex = makeDhakaTopiTexture(track);
+  const topiMat = track(new THREE.MeshStandardMaterial({ map: topiTex, roughness: 0.78 }));
+  const topiTopMat = track(new THREE.MeshStandardMaterial({ color: 0x6b1522, roughness: 0.82 }));
+
+  // Tapered Suruwal legs + dark shoes
+  const legGeo = track(new THREE.BoxGeometry(0.21, 0.74, 0.21));
+  legGeo.translate(0, -0.37, 0);
+  const shoeGeo = track(new THREE.BoxGeometry(0.22, 0.12, 0.3));
+  shoeGeo.translate(0, -0.71, -0.04);
+
+  const legL = new THREE.Mesh(legGeo, suruwalMat);
+  legL.position.set(-0.13, 0.78, 0);
+  legL.castShadow = true;
+  const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+  legL.add(shoeL);
+
+  const legR = new THREE.Mesh(legGeo, suruwalMat);
+  legR.position.set(0.13, 0.78, 0);
+  legR.castShadow = true;
+  const shoeR = new THREE.Mesh(shoeGeo, shoeMat);
+  legR.add(shoeR);
+
+  // Daura tunic (lower flared hem + upper body)
+  const tunicSkirtGeo = track(new THREE.BoxGeometry(0.58, 0.34, 0.34));
+  const tunicSkirt = new THREE.Mesh(tunicSkirtGeo, dauraMat);
+  tunicSkirt.position.set(0, 0.84, 0);
+  tunicSkirt.castShadow = true;
+
+  const torsoGeo = track(new THREE.BoxGeometry(0.54, 0.56, 0.3));
+  const torso = new THREE.Mesh(torsoGeo, dauraMat);
+  torso.position.set(0, 1.2, 0);
+  torso.castShadow = true;
+
+  // Traditional crimson Istakot (Nepali waistcoat) layered over the Daura
+  const vestGeo = track(new THREE.BoxGeometry(0.56, 0.48, 0.33));
+  const vest = new THREE.Mesh(vestGeo, istakotMat);
+  vest.position.set(0, 1.22, 0);
+  vest.castShadow = true;
+
+  // Golden Patuka waist sash
+  const patukaGeo = track(new THREE.BoxGeometry(0.59, 0.12, 0.35));
+  const patuka = new THREE.Mesh(patukaGeo, patukaMat);
+  patuka.position.set(0, 0.96, 0);
+  patuka.castShadow = true;
+
+  // White Daura sleeves with hands
+  const armGeo = track(new THREE.BoxGeometry(0.16, 0.58, 0.16));
+  armGeo.translate(0, -0.25, 0);
+  const handGeo = track(new THREE.BoxGeometry(0.13, 0.12, 0.13));
+  handGeo.translate(0, -0.54, 0);
+
+  const armL = new THREE.Mesh(armGeo, dauraMat);
+  armL.position.set(-0.37, 1.4, 0);
+  armL.castShadow = true;
+  armL.add(new THREE.Mesh(handGeo, skinMat));
+
+  const armR = new THREE.Mesh(armGeo, dauraMat);
+  armR.position.set(0.37, 1.4, 0);
+  armR.castShadow = true;
+  armR.add(new THREE.Mesh(handGeo, skinMat));
+
+  // Head
+  const headGeo = track(new THREE.SphereGeometry(0.21, 14, 12));
+  const head = new THREE.Mesh(headGeo, skinMat);
+  head.position.set(0, 1.68, 0);
+  head.castShadow = true;
+
+  // Iconic angled Nepali Dhaka Topi
+  const topiGeo = track(new THREE.BoxGeometry(0.38, 0.21, 0.44));
+  const topi = new THREE.Mesh(topiGeo, [topiMat, topiMat, topiTopMat, topiTopMat, topiMat, topiMat]);
+  topi.position.set(0, 1.9, 0.02);
+  topi.rotation.x = -0.18;
+  topi.castShadow = true;
+
+  body.add(legL, legR, tunicSkirt, torso, vest, patuka, armL, armR, head, topi);
+  return { root, body, legL, legR, armL, armR };
+}
+
+/**
+ * Resolves circle-vs-oriented-box collision in the collider's local space.
+ * Gives crisp, solid walls on temples, Swayambhunath Stupa plinth, Patis, and houses.
+ */
+function resolveBoxCollider(
+  x: number,
+  z: number,
+  radius: number,
+  b: BoxCollider
+): { x: number; z: number } {
+  const dx = x - b.x;
+  const dz = z - b.z;
+  const cosR = Math.cos(b.rotY);
+  const sinR = Math.sin(b.rotY);
+  // Inverse of Three.js rotation.y: world -> local
+  const lx = dx * cosR - dz * sinR;
+  const lz = dx * sinR + dz * cosR;
+
+  const clampedX = Math.max(-b.halfW, Math.min(b.halfW, lx));
+  const clampedZ = Math.max(-b.halfD, Math.min(b.halfD, lz));
+  const diffX = lx - clampedX;
+  const diffZ = lz - clampedZ;
+  const distSq = diffX * diffX + diffZ * diffZ;
+
+  if (distSq >= radius * radius) return { x, z };
+
+  let pushLX = 0;
+  let pushLZ = 0;
+  if (distSq > 0.00001) {
+    const dist = Math.sqrt(distSq);
+    const pen = radius - dist;
+    pushLX = (diffX / dist) * pen;
+    pushLZ = (diffZ / dist) * pen;
+  } else {
+    const overlapX = b.halfW + radius - Math.abs(lx);
+    const overlapZ = b.halfD + radius - Math.abs(lz);
+    if (overlapX < overlapZ) {
+      pushLX = lx >= 0 ? overlapX : -overlapX;
+    } else {
+      pushLZ = lz >= 0 ? overlapZ : -overlapZ;
+    }
+  }
+
+  // Forward Three.js rotation.y: local -> world
+  return {
+    x: x + pushLX * cosR + pushLZ * sinR,
+    z: z - pushLX * sinR + pushLZ * cosR,
+  };
+}
+
+export interface PlayerController {
+  position: THREE.Vector3;
+  getYaw: () => number;
+  getCameraMode: () => CameraMode;
+  setCameraMode: (mode: CameraMode) => void;
+  setTouchInput: (input: Partial<TouchInputState>) => void;
+  triggerJump: () => void;
+  inspectNearby: () => void;
+  isPointerLocked: () => boolean;
+  requestPointerLock: () => void;
+  teleportTo: (x: number, z: number, lookX?: number, lookZ?: number) => void;
+  resetSpawn: () => void;
+  update: (
+    delta: number,
+    t: number,
+    motion: number
+  ) => { speed: number; grounded: boolean; isSwimming: boolean; onBridge: boolean; elevationM: number };
+  dispose: () => void;
+}
+
+export function createPlayerController(
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  domElement: HTMLElement,
+  obstacles: WorldObstacle[],
+  boxColliders: BoxCollider[],
+  bridges: BridgeDeck[],
+  platforms: WalkablePlatform[],
+  ramps: WalkableRamp[],
+  corridorSamples: CorridorSample[],
+  waypoints: ValleyWaypoint[],
+  reducedMotion: boolean,
+  track: <T extends DisposableItem>(x: T) => T,
+  onInspectWaypoint?: (wp: ValleyWaypoint | null) => void,
+  onModeToggle?: (mode: CameraMode) => void,
+  onJump?: () => void
+): PlayerController {
+  const spawnX = 0;
+  const spawnZ = 34;
+  const position = new THREE.Vector3(spawnX, terrainHeight(spawnX, spawnZ), spawnZ);
+
+  const baseFov = 60;
+  let currentFov = baseFov;
+  let yaw = 0;
+  let pitch = -0.1;
+  let verticalVel = 0;
+  let grounded = true;
+  let coyoteTimer = 0;
+  let jumpsUsed = 0;
+  let isSwimming = false;
+  let onBridge = false;
+  let cameraMode: CameraMode = 'third';
+  let stridePhase = 0;
+  let speed = 0;
+  let pointerLocked = false;
+  let dragging = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
+
+  let lookTouchId: number | null = null;
+  let lastTouchX = 0;
+  let lastTouchY = 0;
+
+  const touchInput: TouchInputState = {
+    moveX: 0,
+    moveY: 0,
+    sprinting: false,
+    jumpRequested: false,
+  };
+
+  const keys = new Set<string>();
+  const avatar = buildExplorerAvatar(track);
+  avatar.root.position.copy(position);
+  scene.add(avatar.root);
+
+  const forward = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const moveDir = new THREE.Vector3();
+  const camTargetPos = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
+  const smoothPivot = new THREE.Vector3(position.x, position.y + 1.65, position.z);
+
+  const updatePointerState = () => {
+    pointerLocked = document.pointerLockElement === domElement;
+  };
+
+  const findNearestWaypoint = (): ValleyWaypoint | null => {
+    let best: ValleyWaypoint | null = null;
+    let bestD = 14.0;
+    for (const wp of waypoints) {
+      const d = Math.hypot(wp.x - position.x, wp.z - position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = wp;
+      }
+    }
+    return best;
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    keys.add(code);
+
+    if (code === 'KeyV') {
+      cameraMode = cameraMode === 'third' ? 'first' : 'third';
+      avatar.root.visible = cameraMode === 'third';
+      onModeToggle?.(cameraMode);
+    }
+    if (code === 'KeyE') {
+      const near = findNearestWaypoint();
+      if (near) onInspectWaypoint?.(near);
+    }
+  };
+
+  const onKeyUp = (e: KeyboardEvent) => {
+    keys.delete(e.code);
+  };
+
+  const onMouseDown = (e: MouseEvent) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  };
+
+  const onMouseUp = () => {
+    dragging = false;
+  };
+
+  const onMouseMove = (e: MouseEvent) => {
+    if (pointerLocked) {
+      yaw -= e.movementX * 0.0024;
+      pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -0.85, 0.65);
+    } else if (dragging) {
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      yaw -= dx * 0.0044;
+      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0038, -0.85, 0.65);
+    }
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
+    if (lookTouchId !== null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      lookTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+      break;
+    }
+  };
+
+  const onTouchMove = (e: TouchEvent) => {
+    if (lookTouchId === null) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastTouchX;
+        const dy = t.clientY - lastTouchY;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+        yaw -= dx * 0.0062;
+        pitch = THREE.MathUtils.clamp(pitch - dy * 0.0052, -0.85, 0.65);
+        break;
+      }
+    }
+  };
+
+  const onTouchEnd = (e: TouchEvent) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === lookTouchId) {
+        lookTouchId = null;
+        break;
+      }
+    }
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (Math.abs(e.deltaY) < 4) return;
+    pitch = THREE.MathUtils.clamp(pitch + e.deltaY * 0.0005, -0.85, 0.65);
+  };
+
+  const onBlur = () => {
+    keys.clear();
+    dragging = false;
+    lookTouchId = null;
+    touchInput.moveX = 0;
+    touchInput.moveY = 0;
+    touchInput.sprinting = false;
+  };
+
+  const onDblClick = () => {
+    if (domElement.requestPointerLock && document.pointerLockElement !== domElement) {
+      try {
+        domElement.requestPointerLock();
+      } catch {
+        // Ignore embedded frame blocks
+      }
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown, { passive: false });
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  domElement.addEventListener('mousedown', onMouseDown);
+  domElement.addEventListener('dblclick', onDblClick);
+  domElement.addEventListener('touchstart', onTouchStart, { passive: true });
+  domElement.addEventListener('touchmove', onTouchMove, { passive: true });
+  domElement.addEventListener('touchend', onTouchEnd, { passive: true });
+  domElement.addEventListener('touchcancel', onTouchEnd, { passive: true });
+  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('mousemove', onMouseMove);
+  domElement.addEventListener('wheel', onWheel, { passive: true });
+  document.addEventListener('pointerlockchange', updatePointerState);
+
+  const teleportTo = (x: number, z: number, lookX?: number, lookZ?: number) => {
+    const cx = THREE.MathUtils.clamp(x, VALLEY_WORLD_BOUNDS.minX, VALLEY_WORLD_BOUNDS.maxX);
+    const cz = THREE.MathUtils.clamp(z, VALLEY_WORLD_BOUNDS.minZ, VALLEY_WORLD_BOUNDS.maxZ);
+    const br = sampleBridgeDeckHeight(bridges, cx, cz);
+    const bridgeY = br ? br.y : null;
+    position.set(cx, bridgeY ?? terrainHeight(cx, cz), cz);
+    verticalVel = 0;
+    grounded = true;
+    coyoteTimer = 0.14;
+    jumpsUsed = 0;
+    isSwimming = false;
+    onBridge = bridgeY !== null;
+    speed = 0;
+    if (lookX !== undefined && lookZ !== undefined) {
+      yaw = Math.atan2(-(lookX - cx), -(lookZ - cz));
+      pitch = -0.1;
+    }
+    avatar.root.position.copy(position);
+    avatar.root.rotation.y = yaw;
+    avatar.body.rotation.x = 0;
+    smoothPivot.set(position.x, position.y + 1.65, position.z);
+    if (cameraMode === 'first') {
+      camera.position.set(position.x, position.y + 1.88, position.z);
+      const cosP = Math.cos(pitch);
+      camera.lookAt(
+        camera.position.x - Math.sin(yaw) * cosP * 10,
+        camera.position.y + Math.sin(pitch) * 10,
+        camera.position.z - Math.cos(yaw) * cosP * 10
+      );
+    } else {
+      const dist = 6.8;
+      const idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
+      const idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+      const idealY = Math.max(terrainHeight(idealX, idealZ) + 1.35, smoothPivot.y + 1.55);
+      camera.position.set(idealX, idealY, idealZ);
+      camera.lookAt(smoothPivot);
+    }
+  };
+
+  return {
+    position,
+    getYaw: () => yaw,
+    getCameraMode: () => cameraMode,
+    setCameraMode: (mode: CameraMode) => {
+      cameraMode = mode;
+      avatar.root.visible = mode === 'third';
+    },
+    setTouchInput: (input) => {
+      if (input.moveX !== undefined) touchInput.moveX = THREE.MathUtils.clamp(input.moveX, -1, 1);
+      if (input.moveY !== undefined) touchInput.moveY = THREE.MathUtils.clamp(input.moveY, -1, 1);
+      if (input.sprinting !== undefined) touchInput.sprinting = input.sprinting;
+      if (input.jumpRequested !== undefined) touchInput.jumpRequested = input.jumpRequested;
+    },
+    triggerJump: () => {
+      touchInput.jumpRequested = true;
+    },
+    inspectNearby: () => {
+      const near = findNearestWaypoint();
+      if (near) onInspectWaypoint?.(near);
+    },
+    isPointerLocked: () => pointerLocked,
+    requestPointerLock: () => {
+      if (domElement.requestPointerLock) {
+        try {
+          domElement.requestPointerLock();
+        } catch {
+          // Ignore embedded frame blocks
+        }
+      }
+    },
+    teleportTo,
+    resetSpawn: () => teleportTo(spawnX, spawnZ, 0, -20),
+    update(delta, t, motion) {
+      const kbForward =
+        (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+        (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+      const kbStrafe =
+        (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+        (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+
+      const forwardInput = Math.abs(touchInput.moveY) > 0.05 ? touchInput.moveY : kbForward;
+      const strafeInput = Math.abs(touchInput.moveX) > 0.05 ? touchInput.moveX : kbStrafe;
+      const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight') || touchInput.sprinting;
+
+      forward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      moveDir.set(0, 0, 0);
+      moveDir.addScaledVector(forward, forwardInput);
+      moveDir.addScaledVector(right, strafeInput);
+      const inputMag = Math.min(1, moveDir.length());
+      const moving = inputMag > 0.02;
+      if (moving) moveDir.normalize();
+
+      // Check slope grade ahead for realistic Himalayan climbing pace
+      const currGround = terrainHeight(position.x, position.z);
+      const aheadGround = moving
+        ? terrainHeight(position.x + moveDir.x * 1.2, position.z + moveDir.z * 1.2)
+        : currGround;
+      const slopeGrade = (aheadGround - currGround) / 1.2;
+      const climbFactor =
+        slopeGrade > 0.25 ? THREE.MathUtils.clamp(1 - (slopeGrade - 0.25) * 0.48, 0.52, 1) : 1.0;
+
+      const baseMax = isSwimming ? (sprinting ? 8.2 : 5.4) : sprinting ? 15.8 : 8.8;
+      const targetSpeed = moving ? baseMax * inputMag * climbFactor : 0;
+      speed = THREE.MathUtils.damp(speed, targetSpeed, isSwimming ? 7 : 11, delta);
+
+      const targetFov = baseFov + (moving && sprinting && !isSwimming ? 7.0 : 0);
+      currentFov = THREE.MathUtils.damp(currentFov, targetFov, 7, delta);
+      if (Math.abs(camera.fov - currentFov) > 0.05) {
+        camera.fov = currentFov;
+        camera.updateProjectionMatrix();
+      }
+
+      let nextX = position.x + moveDir.x * speed * delta;
+      let nextZ = position.z + moveDir.z * speed * delta;
+
+      nextX = THREE.MathUtils.clamp(nextX, VALLEY_WORLD_BOUNDS.minX, VALLEY_WORLD_BOUNDS.maxX);
+      nextZ = THREE.MathUtils.clamp(nextZ, VALLEY_WORLD_BOUNDS.minZ, VALLEY_WORLD_BOUNDS.maxZ);
+
+      const playerRadius = 0.65;
+      // 1) Resolve oriented solid box colliders (houses, Patis, Chautaras, Dharahara, inner shrines)
+      for (let i = 0; i < boxColliders.length; i++) {
+        const res = resolveBoxCollider(nextX, nextZ, playerRadius, boxColliders[i]);
+        nextX = res.x;
+        nextZ = res.z;
+      }
+      // 1b) Treat every WalkablePlatform wall as a SOLID box collider whenever the player's
+      // feet are BELOW that terrace's climbable top (unless standing on a staircase ramp).
+      // This completely eliminates walking inside Swayambhunath Stupa or Pagoda plinth walls!
+      let onAnyRamp = false;
+      for (let i = 0; i < ramps.length; i++) {
+        const r = ramps[i];
+        const dx = nextX - r.x;
+        const dz = nextZ - r.z;
+        const cosR = Math.cos(r.rotY);
+        const sinR = Math.sin(r.rotY);
+        const lx = dx * cosR - dz * sinR;
+        const lz = dx * sinR + dz * cosR;
+        if (Math.abs(lx) <= r.halfW + 0.35 && Math.abs(lz) <= r.halfLen + 0.85) {
+          onAnyRamp = true;
+          break;
+        }
+      }
+      if (!onAnyRamp) {
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (position.y < p.topY - 0.58) {
+            const res = resolveBoxCollider(nextX, nextZ, playerRadius, p);
+            nextX = res.x;
+            nextZ = res.z;
+          }
+        }
+      }
+      // 2) Resolve circle colliders (trees, lamps, pillars, chaityas)
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        const dx = nextX - obs.x;
+        const dz = nextZ - obs.z;
+        const d = Math.hypot(dx, dz);
+        const minClear = obs.r + playerRadius;
+        if (d > 0.0001 && d < minClear) {
+          const push = minClear - d;
+          nextX += (dx / d) * push;
+          nextZ += (dz / d) * push;
+        }
+      }
+
+      // Unified walkable height: suspension bridges + stupa staircases + monument terraces + terrain
+      const groundY = terrainHeight(nextX, nextZ);
+      const walkable = sampleWalkableSurface(
+        groundY,
+        position.y,
+        nextX,
+        nextZ,
+        bridges,
+        platforms,
+        ramps,
+        0.95
+      );
+      onBridge = walkable.onBridge;
+
+      // Solid bridge side-railing constraint when walking on a bridge span
+      // (lets you cross safely without walking through the steel cables; jump to dive off)
+      if (walkable.activeBridge && walkable.activeBridge.onSpan && grounded) {
+        const ab = walkable.activeBridge;
+        const maxSide = 0.48;
+        if (Math.abs(ab.lz) > maxSide) {
+          const clampedLZ = THREE.MathUtils.clamp(ab.lz, -maxSide, maxSide);
+          const cosR = Math.cos(ab.bridge.rotY);
+          const sinR = Math.sin(ab.bridge.rotY);
+          nextX = ab.bridge.x + ab.lx * cosR + clampedLZ * sinR;
+          nextZ = ab.bridge.z - ab.lx * sinR + clampedLZ * cosR;
+        }
+      }
+
+      // Water swimming detection (only when NOT standing dry on a bridge deck or monument!)
+      const inRiver = !onBridge && !walkable.onMonument && isInRiverWater(corridorSamples, nextX, nextZ);
+      isSwimming = inRiver;
+
+      const surfaceY = inRiver ? groundY - 0.55 : walkable.y;
+      const wantsJump = keys.has('Space') || touchInput.jumpRequested;
+      touchInput.jumpRequested = false;
+
+      if (isSwimming) {
+        const waterBob = Math.sin(t * 2.8) * 0.08 * motion;
+        if (wantsJump) {
+          verticalVel = 8.4;
+          grounded = false;
+          jumpsUsed = 1;
+          coyoteTimer = 0;
+          onJump?.();
+        }
+        position.y = THREE.MathUtils.damp(position.y, surfaceY + waterBob, 9, delta);
+        grounded = true;
+        coyoteTimer = 0.12;
+        jumpsUsed = 0;
+      } else {
+        if (grounded) {
+          coyoteTimer = 0.13;
+          jumpsUsed = 0;
+        } else {
+          coyoteTimer = Math.max(0, coyoteTimer - delta);
+        }
+
+        // Responsive jump + coyote time + mid-air double jump
+        if (wantsJump && (coyoteTimer > 0 || jumpsUsed < 2)) {
+          verticalVel = jumpsUsed === 0 ? 8.3 : 7.6;
+          grounded = false;
+          coyoteTimer = 0;
+          jumpsUsed++;
+          onJump?.();
+        }
+
+        if (!grounded || position.y > surfaceY + 0.58) {
+          grounded = false;
+          verticalVel -= 20.5 * delta;
+          position.y += verticalVel * delta;
+          if (position.y <= surfaceY) {
+            position.y = surfaceY;
+            verticalVel = 0;
+            grounded = true;
+            jumpsUsed = 0;
+          }
+        } else if (surfaceY >= position.y) {
+          // Instant upward snap on stairs/ramps/slopes prevents legs slicing inside steps
+          position.y = surfaceY;
+        } else {
+          position.y = THREE.MathUtils.damp(position.y, surfaceY, 26, delta);
+        }
+      }
+
+      position.x = nextX;
+      position.z = nextZ;
+
+      avatar.root.position.copy(position);
+      if (moving) {
+        const faceYaw = Math.atan2(-moveDir.x, -moveDir.z);
+        let diff = faceYaw - avatar.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        avatar.root.rotation.y += diff * Math.min(1, delta * 12);
+        stridePhase += delta * (isSwimming ? 7.5 : sprinting ? 14.0 : 9.2) * (reducedMotion ? 0 : 1);
+      } else {
+        stridePhase = THREE.MathUtils.damp(stridePhase, 0, 6, delta);
+      }
+
+      // Swimming posture vs. climbing lean vs. upright walk
+      const targetBodyPitch = isSwimming
+        ? moving
+          ? -1.15
+          : -0.65
+        : moving && slopeGrade > 0.22
+          ? -0.2
+          : 0;
+      avatar.body.rotation.x = THREE.MathUtils.damp(avatar.body.rotation.x, targetBodyPitch, 10, delta);
+
+      const swing = moving && !reducedMotion ? Math.sin(stridePhase) * (isSwimming ? 0.85 : sprinting ? 0.65 : 0.42) : 0;
+      avatar.legL.rotation.x = swing;
+      avatar.legR.rotation.x = -swing;
+      avatar.armL.rotation.x = isSwimming ? -swing * 1.1 - 0.5 : -swing * 0.7;
+      avatar.armR.rotation.x = isSwimming ? swing * 1.1 - 0.5 : swing * 0.7;
+
+      const bob =
+        cameraMode === 'first' && moving && grounded && !isSwimming && motion > 0
+          ? Math.sin(stridePhase * 2) * 0.018
+          : 0;
+
+      const pivotLambda = cameraMode === 'first' ? 28 : 16;
+      smoothPivot.x = THREE.MathUtils.damp(smoothPivot.x, position.x, pivotLambda, delta);
+      smoothPivot.y = THREE.MathUtils.damp(smoothPivot.y, position.y + (isSwimming ? 1.1 : 1.65), 14, delta);
+      smoothPivot.z = THREE.MathUtils.damp(smoothPivot.z, position.z, pivotLambda, delta);
+
+      if (cameraMode === 'first') {
+        camera.position.set(
+          position.x,
+          position.y + (isSwimming ? 1.35 : 1.88) + bob,
+          position.z
+        );
+        const cosP = Math.cos(pitch);
+        lookTarget.set(
+          camera.position.x - Math.sin(yaw) * cosP * 10,
+          camera.position.y + Math.sin(pitch) * 10,
+          camera.position.z - Math.cos(yaw) * cosP * 10
+        );
+        camera.lookAt(lookTarget);
+      } else {
+        const dist = 6.8;
+        const camHeight = 1.45 + Math.max(0, -pitch) * 4.2;
+        const idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
+        const idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+        const idealY = Math.max(
+          terrainHeight(idealX, idealZ) + 1.35,
+          smoothPivot.y + camHeight - Math.sin(pitch) * 1.9
+        );
+        camTargetPos.set(idealX, idealY, idealZ);
+        camera.position.copy(camTargetPos);
+        camera.lookAt(smoothPivot);
+      }
+
+      // Base elevation displayed in Kathmandu Valley scale (1,350m valley floor + terrain climb)
+      const elevationM = Math.round(1350 + Math.max(0, position.y) * 18);
+      return { speed, grounded, isSwimming, onBridge, elevationM };
+    },
+    dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      domElement.removeEventListener('mousedown', onMouseDown);
+      domElement.removeEventListener('dblclick', onDblClick);
+      domElement.removeEventListener('touchstart', onTouchStart);
+      domElement.removeEventListener('touchmove', onTouchMove);
+      domElement.removeEventListener('touchend', onTouchEnd);
+      domElement.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mousemove', onMouseMove);
+      domElement.removeEventListener('wheel', onWheel);
+      document.removeEventListener('pointerlockchange', updatePointerState);
+      scene.remove(avatar.root);
+    },
+  };
+}

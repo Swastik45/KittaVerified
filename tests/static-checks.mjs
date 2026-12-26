@@ -100,25 +100,28 @@ check('no getPublicUrl usage in uploads', uploadSources.every((s) => !s.includes
 const landing = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8');
 check('landing sections use stable 100svh (not 100dvh/100vh)', landing.includes('100svh') && !landing.includes('[100dvh]'));
 const valley = readFileSync(join(ROOT, 'src/app/valley/page.tsx'), 'utf8');
-check('3D valley demo sections are tagged for camera anchors', valley.includes('data-world-section'));
+check('3D valley demo mounts open-world HUD and minimap', valley.includes('ValleyMinimap') && valley.includes('waypoints'));
 check('landing has no hard opacity clamps (no scroll pops)', !landing.includes('opacity = 1;'));
 
-// 9. LandWorld scene regressions
+// 9. LandWorld open-world scene regressions
 const landWorld = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
-check('camera progress is anchored to landing sections', landWorld.includes("querySelectorAll<HTMLElement>('[data-world-section]')"));
+const valleyEnv = readFileSync(join(ROOT, 'src/components/world/valleyEnvironment.ts'), 'utf8');
+const valleyForest = readFileSync(join(ROOT, 'src/components/world/valleyForest.ts'), 'utf8');
+check('LandWorld uses modular free-roam player controller', landWorld.includes('createPlayerController('));
 check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
 check(
-  'LandWorld uses Kathmandu Valley landmarks and nature GLBs',
+  'LandWorld uses Kathmandu Valley landmarks and instanced forest',
   landWorld.includes('buildStupa(') &&
     landWorld.includes('buildPagodaTemple(') &&
     landWorld.includes('buildHimalayanRange(') &&
     landWorld.includes('buildSuspensionBridge(') &&
-    landWorld.includes('/models/CommonTree_1.glb') &&
-    landWorld.includes('/models/PineTree_1.glb') &&
-    landWorld.includes('/models/Rock_1.glb') &&
-    landWorld.includes('/models/Bush_1.glb')
+    landWorld.includes('buildInstancedForest(') &&
+    valleyForest.includes('InstancedMesh')
 );
-check('portrait FOV widening present', landWorld.includes('computeBaseFov'));
+check(
+  'valley renderer enables PMREM IBL and atmospheric distance fog',
+  valleyEnv.includes('PMREMGenerator') && valleyEnv.includes('FogExp2')
+);
 
 // 10. Session resolution lazily imports Prisma (logged-out requests / 401s
 //     must not pay the Prisma client cold-start cost) and only selects safe columns
@@ -182,8 +185,8 @@ check(
   !persistentWorld.includes('LandWorld') && valley.includes('LandWorld')
 );
 check(
-  'LandWorld uses ambientRef so toggling ambient never rebuilds WebGL',
-  landWorld.includes('ambientRef.current = ambient') && landWorld.includes('}, []);')
+  'LandWorld uses refs for callbacks so prop updates never rebuild WebGL',
+  landWorld.includes('onTelemetryRef.current = onTelemetry') && landWorld.includes('}, []);')
 );
 check(
   'landing page delegates LandWorld to RootLayout PersistentWorld',
