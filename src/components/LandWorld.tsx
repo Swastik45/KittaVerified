@@ -732,11 +732,11 @@ export default function LandWorld({
     walkablePlatforms.push(...endPagBuilt.platforms);
     walkableRamps.push(...endPagBuilt.ramps);
 
-    // Rebuilt player-scaled Dharahara Tower (seated flush on terrain so stairs meet grass cleanly)
+    // Seat Dharahara flush with the south entrance terrain so you walk straight off the grass with ZERO retaining-wall step!
     const dhPt = dhPtPre;
     const dhX = dhXPre;
     const dhZ = dhZPre;
-    const dhY = terrainHeight(dhX, dhZ) - 0.1;
+    const dhY = Math.min(terrainHeight(dhX, dhZ), terrainHeight(dhX, dhZ + 8.0)) - 0.05;
     const dhBuilt = buildPlayerScaledDharahara(dhX, dhY, dhZ, landmarkMats, track);
     scene.add(dhBuilt.group);
     boxColliders.push(...dhBuilt.boxes);
