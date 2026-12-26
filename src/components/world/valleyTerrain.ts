@@ -20,6 +20,29 @@ export function cellHash(cx: number, cz: number): number {
   return v - Math.floor(v);
 }
 
+interface FlatPad {
+  x: number;
+  z: number;
+  innerR: number;
+  outerR: number;
+  y: number;
+}
+
+const terrainFlatPads: FlatPad[] = [];
+
+export function clearTerrainFlatPads() {
+  terrainFlatPads.length = 0;
+}
+
+/**
+ * Flattens the valley heightfield smoothly inside [innerR, outerR] around a major monument
+ * (just like Swayambhunath's plateau) so zero uphill grass clips walls and zero stairs float!
+ */
+export function registerTerrainFlatPad(x: number, z: number, innerR: number, outerR: number) {
+  const y = terrainHeight(x, z);
+  terrainFlatPads.push({ x, z, innerR, outerR, y });
+}
+
 /**
  * Huge continuous heightfield for the Kathmandu Valley floor, rolling foothills,
  * 360° perimeter mountain rim, and the elevated Swayambhunath Stupa plateau.
@@ -33,15 +56,25 @@ export function terrainHeight(x: number, z: number): number {
   const ridge = Math.pow(north, 1.9) * (6.2 + Math.cos(x * 0.035) * 1.2);
   let h = rolling * 0.7 + hills + ridge + sideBowl + southRim - 0.35;
 
-  // Gently terrace the central valley corridor so roadside houses, pagodas & patis
-  // sit on level ground without sinking into slopes or tilting awkwardly.
+  // Strongly terrace the central valley corridor so roadside houses, pagodas, patis, hitis & stalls
+  // sit naturally on level ground without sinking into slopes or floating on downhill edges.
   const corridorBlend = (1 - THREE.MathUtils.smoothstep(Math.abs(x), 14, 34)) * (1 - north * 0.85);
   const terraceH = hills + ridge * 0.45 + 0.25;
-  h = h * (1 - corridorBlend * 0.65) + terraceH * (corridorBlend * 0.65);
+  h = h * (1 - corridorBlend * 0.88) + terraceH * (corridorBlend * 0.88);
 
   const stupaDist = Math.hypot(x * 0.78, z + 176);
   const plateauBlend = 1 - THREE.MathUtils.smoothstep(stupaDist, 16, 40);
   h = h * (1 - plateauBlend) + 10.6 * plateauBlend;
+
+  // Monument flat pads (e.g., Dharahara courtyard)
+  for (let i = 0; i < terrainFlatPads.length; i++) {
+    const pad = terrainFlatPads[i];
+    const d = Math.hypot(x - pad.x, z - pad.z);
+    if (d < pad.outerR) {
+      const blend = 1 - THREE.MathUtils.smoothstep(d, pad.innerR, pad.outerR);
+      h = h * (1 - blend) + pad.y * blend;
+    }
+  }
   return h;
 }
 

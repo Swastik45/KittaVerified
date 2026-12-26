@@ -28,8 +28,10 @@ import {
   VALLEY_UP,
   buildCorridorRibbon,
   buildValleyGroundMesh,
+  clearTerrainFlatPads,
   createValleyCurve,
   isNearCorridor,
+  registerTerrainFlatPad,
   sampleBuildingGroundY,
   sampleCorridor,
   terrainHeight,
@@ -370,12 +372,22 @@ export default function LandWorld({
     // ---------------------------------------------------------------
     // Huge border-to-border terrain, road & Bagmati river
     // ---------------------------------------------------------------
+    // Compute road curve & flatten terrain pad under Dharahara BEFORE building the ground mesh
+    // so Dharahara's entire circular base & entrance sit 100% mathematically level on flat ground!
+    clearTerrainFlatPads();
+    const curve = createValleyCurve();
+    const dhPadPt = curve.getPointAt(0.76);
+    const dhPadTan = curve.getTangentAt(0.76);
+    const dhPadRight = new THREE.Vector3().crossVectors(dhPadTan, VALLEY_UP).normalize();
+    const dhPadX = dhPadPt.x - dhPadRight.x * 23.5;
+    const dhPadZ = dhPadPt.z - dhPadRight.z * 23.5;
+    registerTerrainFlatPad(dhPadX, dhPadZ, 12.0, 24.0);
+
     const grassTex = makeRichGrassTexture(maxAniso, track);
     const grassNormal = makeNormalFromHeight(maxAniso, track);
     const ground = buildValleyGroundMesh(grassTex, grassNormal, isCoarsePointer, track);
     scene.add(ground);
 
-    const curve = createValleyCurve();
     const samples = sampleCorridor(curve, 180);
     const worldObstacles: WorldObstacle[] = [];
     const boxColliders: BoxCollider[] = [];
