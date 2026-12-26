@@ -56,11 +56,10 @@ export function terrainHeight(x: number, z: number): number {
   const ridge = Math.pow(north, 1.9) * (6.2 + Math.cos(x * 0.035) * 1.2);
   let h = rolling * 0.7 + hills + ridge + sideBowl + southRim - 0.35;
 
-  // Strongly terrace the central valley corridor so roadside houses, pagodas, patis, hitis & stalls
-  // sit naturally on level ground without sinking into slopes or floating on downhill edges.
+  // Keep the natural rolling valley hills everywhere; individual flat pads handle buildings directly!
   const corridorBlend = (1 - THREE.MathUtils.smoothstep(Math.abs(x), 14, 34)) * (1 - north * 0.85);
   const terraceH = hills + ridge * 0.45 + 0.25;
-  h = h * (1 - corridorBlend * 0.88) + terraceH * (corridorBlend * 0.88);
+  h = h * (1 - corridorBlend * 0.55) + terraceH * (corridorBlend * 0.55);
 
   const stupaDist = Math.hypot(x * 0.78, z + 176);
   const plateauBlend = 1 - THREE.MathUtils.smoothstep(stupaDist, 16, 40);

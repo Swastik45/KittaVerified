@@ -372,16 +372,34 @@ export default function LandWorld({
     // ---------------------------------------------------------------
     // Huge border-to-border terrain, road & Bagmati river
     // ---------------------------------------------------------------
-    // Compute road curve & flatten terrain pad under Dharahara BEFORE building the ground mesh
-    // so Dharahara's entire circular base & entrance sit 100% mathematically level on flat ground!
+    // Flatten terrain pads STRICTLY underneath each major asset & roadside structure
+    // (keeping rolling natural Kathmandu hills everywhere else!)
     clearTerrainFlatPads();
     const curve = createValleyCurve();
-    const dhPadPt = curve.getPointAt(0.76);
-    const dhPadTan = curve.getTangentAt(0.76);
-    const dhPadRight = new THREE.Vector3().crossVectors(dhPadTan, VALLEY_UP).normalize();
-    const dhPadX = dhPadPt.x - dhPadRight.x * 23.5;
-    const dhPadZ = dhPadPt.z - dhPadRight.z * 23.5;
-    registerTerrainFlatPad(dhPadX, dhPadZ, 12.0, 24.0);
+    const registerRoadPad = (tVal: number, side: number, off: number, innerR: number, outerR: number) => {
+      const pt = curve.getPointAt(tVal);
+      const tan = curve.getTangentAt(tVal);
+      const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
+      registerTerrainFlatPad(pt.x + right.x * off * side, pt.z + right.z * off * side, innerR, outerR);
+    };
+    // Dharahara Tower
+    registerRoadPad(0.76, -1, 23.5, 11.5, 22.0);
+    // Sanctuary Pagoda
+    registerTerrainFlatPad(19.5, -172, 7.2, 13.5);
+    // Newari Heritage Torana Gate
+    registerRoadPad(0.41, 1, 0, 5.5, 10.5);
+    // Patis
+    registerRoadPad(0.47, 1, 9.2, 4.8, 9.5);
+    registerRoadPad(0.65, 1, 9.2, 4.8, 9.5);
+    // Stone Hitis
+    registerRoadPad(0.34, 1, 7.8, 3.6, 7.5);
+    registerRoadPad(0.58, 1, 7.8, 3.6, 7.5);
+    // Mani Prayer Wheel Walls
+    registerRoadPad(0.69, 1, 6.8, 3.8, 7.8);
+    registerRoadPad(0.77, 1, 6.8, 3.8, 7.8);
+    // Chiya Stalls
+    registerRoadPad(0.27, 1, 8.2, 3.4, 7.2);
+    registerRoadPad(0.52, 1, 8.2, 3.4, 7.2);
 
     const grassTex = makeRichGrassTexture(maxAniso, track);
     const grassNormal = makeNormalFromHeight(maxAniso, track);
