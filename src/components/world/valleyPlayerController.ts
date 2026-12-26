@@ -700,19 +700,30 @@ export function createPlayerController(
 
       if (autoClimbCooldown > 0) autoClimbCooldown -= delta;
 
-      // Auto-trigger smooth animated spiral climb UP on BOTH PC & mobile when walking inside the south doorway!
-      if (
-        autoClimbDir === 0 &&
-        autoClimbCooldown <= 0 &&
-        moving &&
-        spiralStair &&
-        indoorZone &&
-        position.y < indoorZone.baseY + 2.2
-      ) {
-        const enterDist = Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z);
-        if (enterDist < indoorZone.innerR - 0.8 && enterDist > indoorZone.coreR + 0.35) {
+      // Auto-trigger smooth animated spiral climb UP (ground doorway) OR DOWN (top balcony hatch)
+      // on BOTH PC & mobile — zero manual stairwell wrestling!
+      if (autoClimbDir === 0 && autoClimbCooldown <= 0 && moving && spiralStair && indoorZone) {
+        const dx = position.x - indoorZone.x;
+        const dz = position.z - indoorZone.z;
+        const enterDist = Math.hypot(dx, dz);
+        if (
+          position.y < indoorZone.baseY + 2.2 &&
+          enterDist < indoorZone.innerR - 0.8 &&
+          enterDist > indoorZone.coreR + 0.35
+        ) {
           autoClimbDir = 1;
           autoClimbU = 0;
+          autoClimbGrace = 0.5;
+        } else if (
+          roundBalcony &&
+          position.y >= indoorZone.maxY - 1.2 &&
+          dx > roundBalcony.hatchMinX - 0.1 &&
+          dx < roundBalcony.hatchMaxX + 0.25 &&
+          dz > roundBalcony.hatchMinZ - 0.1 &&
+          dz < roundBalcony.hatchMaxZ + 0.1
+        ) {
+          autoClimbDir = -1;
+          autoClimbU = 1;
           autoClimbGrace = 0.5;
         }
       }
@@ -777,12 +788,13 @@ export function createPlayerController(
               camera.position.set(px, py + 1.88, pz);
               camera.lookAt(px + tX * 6, py + 1.88 + autoClimbDir * 1.1, pz + tZ * 6);
             } else {
-              const camAng = ang - autoClimbDir * 0.72;
-              const camX = spiralStair.x + Math.sin(camAng) * midR;
-              const camZ = spiralStair.z + Math.cos(camAng) * midR;
-              const camY = py + 1.95 - autoClimbDir * 0.25;
+              const camAng = ang - autoClimbDir * 0.48;
+              const camR = Math.min(spiralStair.outerR - 0.65, midR + 0.45);
+              const camX = spiralStair.x + Math.sin(camAng) * camR;
+              const camZ = spiralStair.z + Math.cos(camAng) * camR;
+              const camY = py + (autoClimbDir > 0 ? 1.75 : 2.05);
               camera.position.set(camX, camY, camZ);
-              camera.lookAt(px + tX * 1.1, py + 1.45, pz + tZ * 1.1);
+              camera.lookAt(px + tX * 1.25, py + 1.48, pz + tZ * 1.25);
             }
             const elevationM = Math.round(1350 + Math.max(0, position.y) * 18);
             return { speed: 7.5, grounded: true, isSwimming: false, onBridge: false, elevationM };

@@ -368,11 +368,11 @@ export function buildPlayerScaledDharahara(
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
 
-  // Authentic real-Dharahara monumental proportions & generous interior space
+  // Authentic real-Dharahara monumental proportions & generous interior headroom (8.8m per turn!)
   const plazaSz = 15.6;
   const plazaH = 0.78;
   const innerR = 5.4;
-  const coreR = 1.0;
+  const coreR = 0.85;
   const shaftH = 17.6;
   const balconyR = 6.5;
   const balconyLocalY = plazaH + shaftH;
@@ -519,10 +519,10 @@ export function buildPlayerScaledDharahara(
   upSign.position.set(0, plazaH + lowerH + 0.18, innerR + 0.48);
   group.add(upSign);
 
-  // Real walkable spiral staircase: 3 full turns, 72 wide solid stone treads
-  // backed by an exact continuous analytic SpiralStair surface (ZERO gaps!)
-  const totalTurns = 3;
-  const treadCount = 72;
+  // Real walkable spiral staircase: 2 spacious turns (8.8m headroom!), 64 wide solid stone treads
+  // backed by an exact continuous analytic SpiralStair surface (ZERO gaps, ZERO head-clipping!)
+  const totalTurns = 2;
+  const treadCount = 64;
   const startAngle = 0.0;
   const stairInner = coreR + 0.04;
   const stairOuter = innerR - 0.04;
