@@ -440,6 +440,7 @@ export function buildPlayerScaledDharahara(
   }
 
   // Real walkable spiral staircase (2 full turns, 16 smooth ramp segments, 32 stone treads)
+  // Plus soft warm stairwell lanterns so steps are crystal clear going UP or DOWN!
   const totalTurns = 2;
   const segments = 16;
   const startAngle = 0.55; // begins just inside the open south doorway
@@ -448,6 +449,8 @@ export function buildPlayerScaledDharahara(
   const stairW = stairOuter - stairInner;
   const midR = (stairInner + stairOuter) * 0.5;
   const ramps: WalkableRamp[] = [];
+  const stairLampMat = track(new THREE.MeshBasicMaterial({ color: 0xffdc85 }));
+  const stairLampGeo = track(new THREE.SphereGeometry(0.14, 8, 8));
 
   for (let i = 0; i < segments; i++) {
     const a0 = startAngle + (i / segments) * Math.PI * 2 * totalTurns;
@@ -455,43 +458,63 @@ export function buildPlayerScaledDharahara(
     const aMid = (a0 + a1) * 0.5;
     const y0 = plazaH + (i / segments) * shaftH;
     const y1 = plazaH + ((i + 1) / segments) * shaftH;
-    const yMid = (y0 + y1) * 0.5;
     const arcLen = ((Math.PI * 2 * totalTurns) / segments) * midR;
+    // rotY = aMid - PI/2 aligns local +Z to -tangent (lowY) and local -Z to +tangent (highY)
+    const rampRotY = aMid - Math.PI * 0.5;
 
     // 2 solid stone treads per segment for crisp visual staircase
     for (let s = 0; s < 2; s++) {
       const sa = THREE.MathUtils.lerp(a0, a1, (s + 0.5) / 2);
       const sy = THREE.MathUtils.lerp(y0, y1, (s + 0.5) / 2);
       const tread = new THREE.Mesh(
-        track(new THREE.BoxGeometry(stairW, 0.22, arcLen * 0.55)),
+        track(new THREE.BoxGeometry(stairW, 0.24, arcLen * 0.58)),
         mats.stoneMat
       );
-      tread.position.set(Math.sin(sa) * midR, sy - 0.11, Math.cos(sa) * midR);
-      tread.rotation.y = sa + Math.PI * 0.5;
+      tread.position.set(Math.sin(sa) * midR, sy - 0.12, Math.cos(sa) * midR);
+      tread.rotation.y = sa - Math.PI * 0.5;
       tread.castShadow = tread.receiveShadow = true;
       group.add(tread);
+    }
+
+    if (i % 3 === 0) {
+      const lamp = new THREE.Mesh(stairLampGeo, stairLampMat);
+      lamp.position.set(Math.sin(aMid) * (coreR + 0.3), (y0 + y1) * 0.5 + 1.1, Math.cos(aMid) * (coreR + 0.3));
+      group.add(lamp);
     }
 
     // Exact matching WalkableRamp derived from the SAME spiral geometry
     ramps.push({
       x: worldX + Math.sin(aMid) * midR,
       z: worldZ + Math.cos(aMid) * midR,
-      halfW: stairW * 0.55,
-      halfLen: arcLen * 0.56,
-      rotY: aMid + Math.PI * 0.5,
+      halfW: stairW * 0.62,
+      halfLen: arcLen * 0.62,
+      rotY: rampRotY,
       lowY: baseY + y0,
       highY: baseY + y1,
     });
   }
 
-  // Wide walkable 360° upper viewing balcony ring + golden railing
-  const balconyDeck = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(4.35, 3.6, 0.5, 24)),
+  // Hollow ring viewing balcony deck leaving a wide open stairwell hatch at the top step!
+  const endAngle = startAngle + Math.PI * 2 * totalTurns;
+  const balconyRingGeo = track(
+    new THREE.RingGeometry(coreR + 0.1, 4.35, 28, 1, endAngle + 0.55, Math.PI * 2 - 0.85)
+  );
+  balconyRingGeo.rotateX(-Math.PI * 0.5);
+  const balconyDeckMat = mats.stoneMat.clone();
+  balconyDeckMat.side = THREE.DoubleSide;
+  track(balconyDeckMat);
+  const balconyDeck = new THREE.Mesh(balconyRingGeo, balconyDeckMat);
+  balconyDeck.position.y = balconyLocalY;
+  balconyDeck.receiveShadow = true;
+  group.add(balconyDeck);
+
+  // Outer balcony apron skirt for crisp solid silhouette from below
+  const outerApron = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(4.35, 3.6, 0.52, 24, 1, true)),
     mats.stoneMat
   );
-  balconyDeck.position.y = balconyLocalY - 0.25;
-  balconyDeck.receiveShadow = balconyDeck.castShadow = true;
-  group.add(balconyDeck);
+  outerApron.position.y = balconyLocalY - 0.26;
+  group.add(outerApron);
 
   const rail = new THREE.Mesh(
     track(new THREE.TorusGeometry(4.2, 0.09, 8, 28)),
