@@ -290,7 +290,7 @@ export function buildPlayerScaledPati(
     group.add(col);
   }
 
-  // Wide sloped Newari tile roof
+  // Wide sloped Newari tile roof with gilded ridge beam & twin gajur finials
   const rFront = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.4, 0.18, D * 0.72)), mats.roofTileMat);
   rFront.position.set(0, deckH + 3.25, D * 0.25);
   rFront.rotation.x = 0.42;
@@ -298,7 +298,42 @@ export function buildPlayerScaledPati(
   const rBack = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.4, 0.18, D * 0.72)), mats.roofTileMat);
   rBack.position.set(0, deckH + 3.25, -D * 0.25);
   rBack.rotation.x = -0.42;
-  group.add(rFront, rBack);
+  const ridge = new THREE.Mesh(track(new THREE.BoxGeometry(W + 1.5, 0.16, 0.2)), mats.goldMat);
+  ridge.position.set(0, deckH + 3.92, 0);
+  group.add(rFront, rBack, ridge);
+
+  for (const fx of [-W * 0.32, W * 0.32]) {
+    const fin = new THREE.Mesh(track(new THREE.ConeGeometry(0.14, 0.62, 10)), mats.goldMat);
+    fin.position.set(fx, deckH + 4.3, 0);
+    group.add(fin);
+  }
+
+  // Angled carved Newari tundal roof struts
+  const strutGeo = track(new THREE.BoxGeometry(0.12, 1.05, 0.14));
+  for (const sx of [-W * 0.5 + 0.35, -1.0, 1.0, W * 0.5 - 0.35]) {
+    const strut = new THREE.Mesh(strutGeo, mats.darkWoodMat);
+    strut.position.set(sx, deckH + 2.45, D * 0.5 - 0.08);
+    strut.rotation.x = -0.52;
+    group.add(strut);
+  }
+
+  // Warm hanging brass panas lantern & woven crimson cushion mat on bench
+  const lanternGlow = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.16, 10, 8)),
+    track(new THREE.MeshBasicMaterial({ color: 0xffd166 }))
+  );
+  lanternGlow.position.set(0, deckH + 2.65, 0.15);
+  const lanternCord = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6)),
+    mats.goldMat
+  );
+  lanternCord.position.set(0, deckH + 3.1, 0.15);
+  const mat = new THREE.Mesh(
+    track(new THREE.BoxGeometry(W - 1.2, 0.05, 0.52)),
+    track(new THREE.MeshStandardMaterial({ color: 0x9b2226, roughness: 0.9 }))
+  );
+  mat.position.set(0, deckH + 0.44, -D * 0.5 + 0.65);
+  group.add(lanternGlow, lanternCord, mat);
 
   const backWorld = localToWorld(worldX, worldZ, rotY, 0, -D * 0.5 + 0.14);
   const boxes: BoxCollider[] = [
@@ -914,12 +949,47 @@ export function buildPlayerScaledPagoda(
     group.add(flame);
   }
 
-  // 3 classic flared Jhingati tile pagoda roofs + gilded gajur spire
+  // Twin carved stone guardian lions flanking the entrance stairs
+  for (const lx of [-2.25, 2.25]) {
+    const lionBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.45, 1.0)), mats.stoneMat);
+    lionBase.position.set(lx, plinthH * 0.5, plinthW * 0.5 + 0.55);
+    const lionBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.54, 0.58, 0.72)), mats.whitewashMat);
+    lionBody.position.set(lx, plinthH * 0.5 + 0.52, plinthW * 0.5 + 0.55);
+    const lionHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.26, 10, 10)), mats.goldMat);
+    lionHead.position.set(lx, plinthH * 0.5 + 0.92, plinthW * 0.5 + 0.72);
+    group.add(lionBase, lionBody, lionHead);
+  }
+
+  // Ornate gilded temple bell hanging in its timber frame beside the sanctum entrance
+  const bellPostGeo = track(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 6));
+  const bx = -2.85;
+  const bz = plinthW * 0.5 - 0.85;
+  for (const ox of [-0.42, 0.42]) {
+    const bp = new THREE.Mesh(bellPostGeo, mats.darkWoodMat);
+    bp.position.set(bx + ox, plinthH + 0.95, bz);
+    group.add(bp);
+  }
+  const bellBeam = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.14, 0.16)), mats.darkWoodMat);
+  bellBeam.position.set(bx, plinthH + 1.88, bz);
+  const bell = new THREE.Mesh(track(new THREE.CylinderGeometry(0.14, 0.28, 0.48, 12)), mats.goldMat);
+  bell.position.set(bx, plinthH + 1.48, bz);
+  group.add(bellBeam, bell);
+
+  // Carved gilded torana arch crowning the open 2.2m sanctum doorway
+  const torana = new THREE.Mesh(
+    track(new THREE.TorusGeometry(1.12, 0.11, 8, 18, Math.PI)),
+    mats.goldMat
+  );
+  torana.position.set(0, plinthH + wallH - 0.12, roomD * 0.5 + 0.04);
+  group.add(torana);
+
+  // 3 classic flared Jhingati tile pagoda roofs + gilded eave trim + corner bells + gajur spire
   const tiers = [
     { y: plinthH + wallH + 0.35, span: 8.6, h: 1.55 },
     { y: plinthH + wallH + 2.35, span: 6.2, h: 1.35 },
     { y: plinthH + wallH + 4.15, span: 4.1, h: 1.15 },
   ];
+  const cornerBellGeo = track(new THREE.ConeGeometry(0.08, 0.2, 6));
   tiers.forEach((tr, i) => {
     if (i > 0) {
       const core = new THREE.Mesh(
@@ -935,6 +1005,22 @@ export function buildPlayerScaledPagoda(
     roof.position.y = tr.y + tr.h * 0.45;
     roof.castShadow = true;
     group.add(roof);
+
+    // Gilded eave cornice band & hanging corner wind-bells
+    const eave = new THREE.Mesh(
+      track(new THREE.BoxGeometry(tr.span * 0.96, 0.1, tr.span * 0.96)),
+      mats.goldMat
+    );
+    eave.position.y = tr.y - 0.12;
+    group.add(eave);
+    for (const cx of [-1, 1]) {
+      for (const cz of [-1, 1]) {
+        const cb = new THREE.Mesh(cornerBellGeo, mats.goldMat);
+        cb.position.set(cx * tr.span * 0.48, tr.y - 0.28, cz * tr.span * 0.48);
+        cb.rotation.x = Math.PI;
+        group.add(cb);
+      }
+    }
   });
 
   const gajur = new THREE.Mesh(

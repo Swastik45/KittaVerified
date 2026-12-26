@@ -41,6 +41,12 @@ import { ValleyChunkStreamer } from '@/components/world/valleyChunks';
 import { ValleyAudioEngine } from '@/components/world/valleyAudio';
 import { buildPlayerScaledStupa } from '@/components/world/valleyStupa';
 import {
+  buildChiyaStall,
+  buildHeritageToranaGate,
+  buildManiPrayerWheelWall,
+  buildStoneHiti,
+} from '@/components/world/valleyProps';
+import {
   buildPlayerScaledBridge,
   buildPlayerScaledDharahara,
   buildPlayerScaledHouse,
@@ -767,6 +773,62 @@ export default function LandWorld({
       dhZ - 4.0,
       '#fde047'
     );
+
+    // Authentic Kathmandu Valley streetlife & heritage props (zero overlap via reserveSpot)
+    // 1) Ornate Newari Torana Archway spanning the valley road approaching Dharahara
+    {
+      const gPt = curve.getPointAt(0.41);
+      const gTan = curve.getTangentAt(0.41);
+      const gRot = Math.atan2(gTan.x, gTan.z);
+      const gate = buildHeritageToranaGate(gPt.x, terrainHeight(gPt.x, gPt.z), gPt.z, gRot, landmarkMats, track);
+      addStreamed(gate.group, gPt.x, gPt.z);
+      boxColliders.push(...gate.boxes);
+    }
+    // 2) Traditional Dhunge Dhara (Stone Hiti water spout) on the roadside
+    for (const ht of [0.34, 0.58]) {
+      const pt = curve.getPointAt(ht);
+      const tan = curve.getTangentAt(ht);
+      const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
+      const hx = pt.x + right.x * 7.8;
+      const hz = pt.z + right.z * 7.8;
+      if (canPlaceSpot(hx, hz, 3.2)) {
+        reserveSpot(hx, hz, 3.2);
+        const hRot = Math.atan2(-right.x, -right.z);
+        const hiti = buildStoneHiti(hx, terrainHeight(hx, hz) - 0.05, hz, hRot, landmarkMats, track);
+        addStreamed(hiti.group, hx, hz);
+        boxColliders.push(...hiti.boxes);
+      }
+    }
+    // 3) Sacred Buddhist Mani Prayer Wheel Walls leading toward Swayambhunath
+    for (const mt of [0.69, 0.77]) {
+      const pt = curve.getPointAt(mt);
+      const tan = curve.getTangentAt(mt);
+      const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
+      const mx = pt.x + right.x * 6.8;
+      const mz = pt.z + right.z * 6.8;
+      if (canPlaceSpot(mx, mz, 3.4)) {
+        reserveSpot(mx, mz, 3.4);
+        const mRot = Math.atan2(-right.x, -right.z);
+        const mani = buildManiPrayerWheelWall(mx, terrainHeight(mx, mz) - 0.05, mz, mRot, landmarkMats, track);
+        addStreamed(mani.group, mx, mz);
+        boxColliders.push(...mani.boxes);
+      }
+    }
+    // 4) Roadside Nepali Chiya Pasal (Tea Stalls)
+    for (const ct of [0.27, 0.52]) {
+      const pt = curve.getPointAt(ct);
+      const tan = curve.getTangentAt(ct);
+      const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
+      const cx = pt.x + right.x * 8.2;
+      const cz = pt.z + right.z * 8.2;
+      if (canPlaceSpot(cx, cz, 3.0)) {
+        reserveSpot(cx, cz, 3.0);
+        const cRot = Math.atan2(-right.x, -right.z);
+        const stall = buildChiyaStall(cx, terrainHeight(cx, cz) - 0.05, cz, cRot, landmarkMats, track);
+        addStreamed(stall.group, cx, cz);
+        boxColliders.push(...stall.boxes);
+      }
+    }
 
     // Patis & Chautaras
     for (const ps of [
