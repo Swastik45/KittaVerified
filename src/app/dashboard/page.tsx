@@ -37,16 +37,18 @@ export default function DashboardPage() {
         fetch('/api/auth/me', { cache: 'no-store' }),
         fetch('/api/listings', { cache: 'no-store' }),
       ]);
-      const userData = await userRes.json();
+      const userData = await userRes.json().catch(() => ({}));
 
-      if (!userRes.ok || !userData.authenticated) {
+      if (userRes.status === 401 || userRes.status === 403) {
         clearSessionCache();
         router.replace('/login');
         return;
       }
 
-      setUser(userData.user as UserProfile);
-      writeSessionCache(SESSION_USER_CACHE_KEY, userData.user);
+      if (userRes.ok && userData?.authenticated && userData?.user) {
+        setUser(userData.user as UserProfile);
+        writeSessionCache(SESSION_USER_CACHE_KEY, userData.user);
+      }
 
       if (listingsRes.ok) {
         const listingsData = await listingsRes.json();
@@ -56,7 +58,7 @@ export default function DashboardPage() {
       }
     } catch (err) {
       console.error('Error loading dashboard data:', err);
-      router.replace('/login');
+      // Do not force logout on transient network hiccups
     } finally {
       setListReady(true);
     }
@@ -167,48 +169,58 @@ export default function DashboardPage() {
           },
         ];
 
-  const kicker = isAdmin ? '[ ADMIN VERIFICATION ]' : isBuyer ? '[ MARKETPLACE ]' : '[ LANDOWNER ]';
-  const heading = isAdmin
-    ? 'Clear the docket.'
-    : isBuyer
-      ? 'Checked land.\nReady to inquire.'
-      : 'Your land,\non record.';
-  const subheading = isAdmin
-    ? 'Inspect private lalpurja records, sign the four-point checklist, and publish cleared parcels.'
-    : isBuyer
-      ? 'Every parcel below passed document verification before going live.'
-      : 'Track document verification status or file a new lalpurja-first listing.';
+  const kicker = !user
+    ? '[ LOADING SESSION ]'
+    : isAdmin
+      ? '[ ADMIN VERIFICATION ]'
+      : isBuyer
+        ? '[ MARKETPLACE ]'
+        : '[ LANDOWNER ]';
+  const heading = !user
+    ? 'Loading dashboard…'
+    : isAdmin
+      ? 'Clear the docket.'
+      : isBuyer
+        ? 'Checked land.\nReady to inquire.'
+        : 'Your land,\non record.';
+  const subheading = !user
+    ? 'Checking your verified session and role permissions.'
+    : isAdmin
+      ? 'Inspect private lalpurja records, sign the four-point checklist, and publish cleared parcels.'
+      : isBuyer
+        ? 'Every parcel below passed document verification before going live.'
+        : 'Track document verification status or file a new lalpurja-first listing.';
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#f4efe4] dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] font-sans relative overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 flex flex-col flex-1">
       <AppHeader user={user} subtitle="Overview" />
 
       <main className="max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-10">
         <Toast message={message} onDismiss={() => setMessage(null)} />
 
-        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 bg-[#060a08]/72 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8">
+        <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 p-6 sm:p-8 rounded-sm">
           <div className="space-y-4 max-w-2xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#a83228] dark:text-[#e6b35a]">
               {kicker}
             </p>
-            <h1 className="text-4xl sm:text-5xl font-extrabold leading-[1.04] tracking-tight whitespace-pre-line">
+            <h1 className="text-4xl sm:text-5xl font-extrabold leading-[1.04] tracking-tight whitespace-pre-line text-[#0e2418] dark:text-[#f5f0e6]">
               {heading}
             </h1>
-            <p className="text-sm sm:text-base text-neutral-400 max-w-xl leading-relaxed">
+            <p className="text-sm sm:text-base text-[#0e2418]/80 dark:text-[#d5cec0] max-w-xl leading-relaxed">
               {subheading}
             </p>
           </div>
 
           {(isBuyer || isAdmin) && (
             <div className="relative w-full lg:w-80 shrink-0">
-              <Search className="w-4 h-4 text-neutral-500 absolute left-0 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0e2418]/50 dark:text-[#b8b09f] absolute left-0 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isBuyer ? 'Search location, use, title…' : 'Search parcel ID, owner…'}
-                className="w-full pl-7 pr-2 py-2.5 bg-transparent border-b border-white/[0.2] text-sm text-white placeholder-neutral-500 focus:border-emerald-400 focus:outline-none transition-colors"
+                className="w-full pl-7 pr-2 py-2.5 bg-transparent border-b border-[#0e2418]/30 dark:border-[#f5f0e6]/25 text-sm text-[#0e2418] dark:text-[#f5f0e6] placeholder-[#0e2418]/45 dark:placeholder-[#b8b09f] focus:border-[#a83228] dark:focus:border-[#e6b35a] focus:outline-none transition-colors"
               />
             </div>
           )}
@@ -218,7 +230,7 @@ export default function DashboardPage() {
 
         {isAdmin && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-6 border-b border-white/[0.12] font-mono text-xs uppercase tracking-[0.16em]">
+            <div className="flex flex-wrap items-center gap-6 border-b border-[#0e2418]/20 dark:border-[#f5f0e6]/15 font-mono text-xs uppercase tracking-[0.14em]">
               {(
                 [
                   ['PENDING', `Pending (${pendingListings.length})`],
@@ -232,8 +244,8 @@ export default function DashboardPage() {
                   onClick={() => setAdminTab(tab)}
                   className={`pb-3 border-b-2 transition-colors ${
                     adminTab === tab
-                      ? 'border-emerald-400 text-white'
-                      : 'border-transparent text-neutral-400 hover:text-white'
+                      ? 'border-[#a83228] dark:border-[#e6b35a] text-[#0e2418] dark:text-[#f5f0e6] font-bold'
+                      : 'border-transparent text-[#0e2418]/65 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
                   }`}
                 >
                   {label}

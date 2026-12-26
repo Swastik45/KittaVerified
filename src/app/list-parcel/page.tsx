@@ -29,9 +29,9 @@ const DOCUMENT_FIELDS: readonly [LandDocumentKey, string][] = [
 ];
 
 const inputClass =
-  'w-full bg-white/[0.03] border-b border-white/[0.22] px-2 py-2.5 text-sm text-white placeholder:text-neutral-500/80 placeholder:italic focus:border-emerald-400 focus:bg-white/[0.06] focus:outline-none transition-colors';
+  'w-full rounded-sm bg-white dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 px-3 py-2.5 text-sm text-[#0e2418] dark:text-[#f5f0e6] placeholder:text-[#0e2418]/45 dark:placeholder:text-[#b8b09f] focus:border-[#a83228] dark:focus:border-[#e6b35a] focus:outline-none transition-colors';
 
-const labelClass = 'block font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-300 mb-1.5';
+const labelClass = 'block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#0e2418]/75 dark:text-[#d5cec0] mb-1.5';
 
 export default function ListParcelPage() {
   const router = useRouter();
@@ -300,23 +300,23 @@ export default function ListParcelPage() {
   const perimeterM = polygonPerimeterMeters(boundaryGeoJson);
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent text-white font-sans relative overflow-x-clip">
+    <div className="min-h-screen flex flex-col bg-[#f4efe4] dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] font-sans relative overflow-x-clip transition-colors duration-200">
       <div className="relative z-10 flex flex-col flex-1">
       <AppHeader user={user} backHref="/dashboard" backLabel="Overview" subtitle="New filing" />
 
       <main className="max-w-5xl w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1 space-y-12">
-        <section className="space-y-3 bg-[#060a08]/72 backdrop-blur-md border border-white/[0.08] p-6 sm:p-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300">
+        <section className="space-y-3 bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-6 sm:p-8">
+          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#a83228] dark:text-[#e6b35a]">
             [ NEW PARCEL FILING ]
           </p>
           <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.05] tracking-tight">
             Start with your lalpurja.
           </h1>
-          <p className="text-sm text-neutral-300 max-w-xl leading-relaxed">
+          <p className="text-sm text-[#0e2418]/75 dark:text-[#d5cec0] max-w-xl leading-relaxed">
             Upload the four registry documents first, then trace the boundary inside your declared district.
           </p>
-          <div className="pt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-400">
-            <span className="text-emerald-300">Uploaded</span>
+          <div className="pt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/65 dark:text-[#b8b09f]">
+            <span className="text-[#a83228] dark:text-[#e6b35a]">Uploaded</span>
             <span>→</span>
             <span>Under review</span>
             <span>→</span>
@@ -328,15 +328,15 @@ export default function ListParcelPage() {
 
         <form onSubmit={handleSubmitPlot} className="space-y-14">
           {/* Step 01 */}
-          <section className="bg-[#060a08]/82 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8 space-y-8">
+          <section className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-6 sm:p-8 space-y-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">01</span>
-                <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
+                <span className="font-mono text-[11px] text-[#a83228] dark:text-[#e6b35a] tracking-[0.2em]">01</span>
+                <h2 className="text-2xl font-bold tracking-tight text-[#0e2418] dark:text-[#f5f0e6] mt-1">
                   Parcel record &amp; documents
                 </h2>
               </div>
-              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-neutral-300">
+              <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#0e2418]/75 dark:text-[#d5cec0]">
                 {uploadedCount} / 4 files uploaded
               </span>
             </div>
@@ -355,7 +355,7 @@ export default function ListParcelPage() {
               </div>
 
               <div>
-                <label className={`${labelClass} text-emerald-300`}>District *</label>
+                <label className={`${labelClass} text-[#a83228] dark:text-[#e6b35a]`}>District *</label>
                 <input
                   required
                   maxLength={100}
@@ -366,7 +366,7 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className={`${labelClass} text-emerald-300`}>Municipality *</label>
+                <label className={`${labelClass} text-[#a83228] dark:text-[#e6b35a]`}>Municipality *</label>
                 <input
                   required
                   maxLength={100}
@@ -377,7 +377,7 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className={`${labelClass} text-emerald-300`}>Ward number *</label>
+                <label className={`${labelClass} text-[#a83228] dark:text-[#e6b35a]`}>Ward number *</label>
                 <input
                   required
                   inputMode="numeric"
@@ -390,7 +390,7 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className={`${labelClass} text-emerald-300`}>Kitta number *</label>
+                <label className={`${labelClass} text-[#a83228] dark:text-[#e6b35a]`}>Kitta number *</label>
                 <input
                   required
                   maxLength={64}
@@ -410,7 +410,7 @@ export default function ListParcelPage() {
                 />
               </div>
               <div>
-                <label className={`${labelClass} text-emerald-300`}>Owner citizenship no. *</label>
+                <label className={`${labelClass} text-[#a83228] dark:text-[#e6b35a]`}>Owner citizenship no. *</label>
                 <input
                   required
                   maxLength={64}
@@ -435,7 +435,7 @@ export default function ListParcelPage() {
                 <label className={labelClass}>
                   Area (ha) *{' '}
                   {measuredAreaHa != null && (
-                    <span className="text-emerald-300">· measured</span>
+                    <span className="text-[#a83228] dark:text-[#e6b35a]">· measured</span>
                   )}
                 </label>
                 <input
@@ -474,7 +474,7 @@ export default function ListParcelPage() {
                 <div className={`${labelClass} mb-2`}>
                   Required documents · private vault · max 8 MB each
                 </div>
-                <p className="text-[11px] text-neutral-400 leading-relaxed mb-3">
+                <p className="text-[11px] text-[#0e2418]/65 dark:text-[#b8b09f] leading-relaxed mb-3">
                   Stored privately in an encrypted bucket — only you and assigned admins can open them via 60-second signed links. You may add a subtle <strong className="text-neutral-200">&ldquo;For KittaVerified verification only&rdquo;</strong> watermark and redact unrelated family IDs before uploading.
                 </p>
                 <div className="border-t border-white/[0.1]">
@@ -484,12 +484,12 @@ export default function ListParcelPage() {
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 border-b border-white/[0.1]"
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <span className="font-mono text-[10px] text-neutral-500">
+                        <span className="font-mono text-[10px] text-[#0e2418]/55 dark:text-[#b8b09f]">
                           0{idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-white">{label} *</div>
-                          <div className="font-mono text-[11px] text-neutral-400 truncate mt-0.5">
+                          <div className="text-sm font-semibold text-[#0e2418] dark:text-[#f5f0e6]">{label} *</div>
+                          <div className="font-mono text-[11px] text-[#0e2418]/65 dark:text-[#b8b09f] truncate mt-0.5">
                             {documents[docType].uploading
                               ? 'Uploading…'
                               : documents[docType].fileKey
@@ -498,7 +498,7 @@ export default function ListParcelPage() {
                           </div>
                         </div>
                       </div>
-                      <label className="inline-flex items-center justify-center px-4 py-2 border border-white/[0.2] hover:border-emerald-400 font-mono text-[10px] uppercase tracking-[0.16em] text-white hover:text-emerald-300 cursor-pointer transition-colors shrink-0">
+                      <label className="inline-flex items-center justify-center px-4 py-2 border border-white/[0.2] hover:border-emerald-400 font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418] dark:text-[#f5f0e6] hover:text-[#a83228] dark:text-[#e6b35a] cursor-pointer transition-colors shrink-0">
                         <input
                           type="file"
                           accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
@@ -532,40 +532,40 @@ export default function ListParcelPage() {
                 type="button"
                 onClick={handleLocateDeclaredArea}
                 disabled={locating}
-                className="inline-flex items-center gap-2 bg-white text-black font-bold px-5 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#0e2418] dark:bg-[#f5f0e6] text-[#f4efe4] dark:text-[#08130e] font-bold px-5 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-[#193d29] dark:hover:bg-[#e6b35a] transition-colors disabled:opacity-40"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 {locating ? 'Locating…' : 'Centre map on declared area'}
               </button>
-              <span className="font-mono text-[11px] text-neutral-500">
+              <span className="font-mono text-[11px] text-[#0e2418]/55 dark:text-[#b8b09f]">
                 Server rejects boundaries outside the declared district.
               </span>
             </div>
           </section>
 
           {/* Step 02 */}
-          <section className="bg-[#060a08]/82 backdrop-blur-md border border-white/[0.1] p-6 sm:p-8 space-y-6">
+          <section className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-6 sm:p-8 space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <span className="font-mono text-[11px] text-emerald-300 tracking-[0.2em]">02</span>
-                <h2 className="text-2xl font-bold tracking-tight text-white mt-1">
+                <span className="font-mono text-[11px] text-[#a83228] dark:text-[#e6b35a] tracking-[0.2em]">02</span>
+                <h2 className="text-2xl font-bold tracking-tight text-[#0e2418] dark:text-[#f5f0e6] mt-1">
                   Trace parcel boundary
                 </h2>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em]">
                 {districtCheck.state === 'checking' && (
-                  <span className="text-amber-300">Checking district…</span>
+                  <span className="text-amber-800 dark:text-amber-300">Checking district…</span>
                 )}
                 {districtCheck.state === 'match' && (
-                  <span className="text-emerald-300">✓ District match: {districtCheck.detected}</span>
+                  <span className="text-[#a83228] dark:text-[#e6b35a]">✓ District match: {districtCheck.detected}</span>
                 )}
                 {districtCheck.state === 'mismatch' && (
-                  <span className="text-red-300">
+                  <span className="text-[#a83228] dark:text-red-300">
                     ✕ Drawn in {districtCheck.detected} (declared {district.trim()})
                   </span>
                 )}
                 {(districtCheck.state === 'idle' || districtCheck.state === 'unknown') && (
-                  <span className="text-neutral-300">
+                  <span className="text-[#0e2418]/75 dark:text-[#d5cec0]">
                     {district.trim()
                       ? `Declared district: ${district.trim()}`
                       : 'Enter district in Step 01 first'}
@@ -574,7 +574,7 @@ export default function ListParcelPage() {
               </span>
             </div>
 
-            <div className="border border-white/[0.12] bg-[#0a0e0d] p-2">
+            <div className="border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 bg-[#f4efe4] dark:bg-[#08130e] rounded-sm p-3 sm:p-4">
               <PlotBoundaryDrawer
                 onBoundaryChange={handleBoundaryChange}
                 onGpsFix={handleGpsFix}
@@ -583,34 +583,34 @@ export default function ListParcelPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/[0.1] pt-4 font-mono text-[11px]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-[#0e2418]/15 dark:border-[#f5f0e6]/15 pt-4 font-mono text-[11px]">
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Centroid</span>
-                <strong className="text-white">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/65 dark:text-[#b8b09f]">Centroid</span>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">
                   {latitude && longitude ? `${Number(latitude).toFixed(4)}°, ${Number(longitude).toFixed(4)}°` : '—'}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Area / Perimeter</span>
-                <strong className="text-emerald-300">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/65 dark:text-[#b8b09f]">Area / Perimeter</span>
+                <strong className="text-[#a83228] dark:text-[#e6b35a]">
                   {activeAreaHa != null ? `${activeAreaHa} ha` : 'draw first'}
                   {perimeterM != null ? ` · ${perimeterM.toLocaleString()} m` : ''}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Hill (approx.)</span>
-                <strong className="text-neutral-200">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/65 dark:text-[#b8b09f]">Hill (approx.)</span>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">
                   {activeAreaHa != null ? formatRopani(activeAreaHa) : '—'}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">Terai (approx.)</span>
-                <strong className="text-neutral-200">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/65 dark:text-[#b8b09f]">Terai (approx.)</span>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">
                   {activeAreaHa != null ? formatBigha(activeAreaHa) : '—'}
                 </strong>
               </div>
             </div>
-            <p className="text-[11px] text-neutral-400">
+            <p className="text-[11px] text-[#0e2418]/65 dark:text-[#b8b09f]">
               {areaDiffPct != null && (
                 <span
                   className={`mr-2 font-mono ${
@@ -618,7 +618,7 @@ export default function ListParcelPage() {
                       ? 'text-red-300'
                       : Math.abs(areaDiffPct) > 15
                         ? 'text-amber-300'
-                        : 'text-emerald-300'
+                        : 'text-[#a83228] dark:text-[#e6b35a]'
                   }`}
                 >
                   Deed vs map variance: {areaDiffPct > 0 ? '+' : ''}
@@ -629,17 +629,17 @@ export default function ListParcelPage() {
             </p>
           </section>
 
-          <div className="border-t border-white/[0.14] pt-8 flex flex-wrap items-center gap-6">
+          <div className="border-t border-[#0e2418]/20 dark:border-[#f5f0e6]/15 pt-8 flex flex-wrap items-center gap-6">
             <button
               type="submit"
               disabled={submitting || !boundaryGeoJson || !latitude || !longitude}
-              className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-7 py-3.5 text-xs uppercase tracking-[0.14em] hover:bg-emerald-300 transition-colors disabled:opacity-35"
+              className="inline-flex items-center gap-2 rounded-sm bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] font-bold px-7 py-3.5 text-xs uppercase tracking-[0.14em] hover:bg-[#193d29] dark:hover:bg-[#f5f0e6] transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <span>{submitting ? 'Submitting…' : 'Submit for verification'}</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
             {!boundaryGeoJson && (
-              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-amber-300">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#a83228] dark:text-[#e6b35a]">
                 Trace the boundary in Step 02 before submitting.
               </p>
             )}

@@ -39,21 +39,24 @@ export function clearSessionCache(): void {
 }
 
 export function isAdminRole(role?: string): boolean {
-  return role === 'ADMIN';
+  return (role || '').toUpperCase() === 'ADMIN';
 }
 
 export function isOwnerRole(role?: string): boolean {
-  return role === 'OWNER' || role === 'USER';
+  const r = (role || '').toUpperCase();
+  return r === 'OWNER' || r === 'USER';
 }
 
 export function isBuyerRole(role?: string): boolean {
-  return role === 'BUYER' || role === 'COMPANY';
+  const r = (role || '').toUpperCase();
+  return r === 'BUYER' || r === 'COMPANY';
 }
 
 export function formatRoleLabel(role?: string): string {
   if (isAdminRole(role)) return 'Admin';
   if (isBuyerRole(role)) return 'Buyer';
-  return 'Landowner';
+  if (isOwnerRole(role)) return 'Landowner';
+  return 'Account';
 }
 
 export function useSession(options?: { redirectToLogin?: boolean }) {
@@ -72,18 +75,22 @@ export function useSession(options?: { redirectToLogin?: boolean }) {
     (async () => {
       try {
         const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (cancelled) return;
-        if (!res.ok || !data.authenticated) {
-          clearSessionCache();
-          setUser(null);
-          if (redirectToLogin) router.replace('/login');
+        if (res.status === 401 || res.status === 403 || data?.authenticated === false) {
+          if (res.status === 401 || res.status === 403) {
+            clearSessionCache();
+            setUser(null);
+            if (redirectToLogin) router.replace('/login');
+          }
           return;
         }
-        setUser(data.user as UserProfile);
-        writeSessionCache(SESSION_USER_CACHE_KEY, data.user);
+        if (res.ok && data?.user) {
+          setUser(data.user as UserProfile);
+          writeSessionCache(SESSION_USER_CACHE_KEY, data.user);
+        }
       } catch {
-        if (!cancelled && redirectToLogin) router.replace('/login');
+        // Keep cached session on transient network errors instead of forcing logout
       } finally {
         if (!cancelled) setLoading(false);
       }

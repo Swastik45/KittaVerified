@@ -474,9 +474,9 @@ export default function PlotBoundaryDrawer({
   };
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-        Search any place, switch <strong>Satellite / Street</strong> view, then draw the boundary.
+    <div className="space-y-3.5">
+      <p className="text-sm text-[#0e2418]/80 dark:text-[#d5cec0] leading-relaxed">
+        Search any place, switch <strong className="text-[#0e2418] dark:text-[#f5f0e6]">Satellite / Street</strong> view, then draw the boundary.
         GPS waits for a precise fix and rejects coarse Wi‑Fi guesses (best on a phone outdoors).
       </p>
 
@@ -492,31 +492,31 @@ export default function PlotBoundaryDrawer({
             }
           }}
           placeholder="Search any place (city, village, Nepal)"
-          className="flex-1 input-field text-sm py-3"
+          className="flex-1 rounded-sm border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] px-3.5 py-2.5 text-sm text-[#0e2418] dark:text-[#f5f0e6] placeholder:text-[#0e2418]/45 dark:placeholder:text-[#b8b09f] focus:border-[#a83228] dark:focus:border-[#e6b35a] focus:outline-none"
         />
         <button
           type="button"
           onClick={() => void searchPlace()}
           disabled={searching || !ready}
-          className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-300 dark:border-gray-700 text-sm font-bold disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-sm bg-[#0e2418] dark:bg-[#f5f0e6] text-[#f4efe4] dark:text-[#08130e] text-xs font-mono font-bold uppercase tracking-[0.12em] hover:bg-[#193d29] dark:hover:bg-[#e6b35a] transition-colors disabled:opacity-50"
         >
-          <Search className="w-4 h-4 text-[#34d399]" />
+          <Search className="w-4 h-4" />
           {searching ? 'Searching…' : 'Search'}
         </button>
       </div>
-      {searchError && <p className="text-sm font-semibold text-red-600">{searchError}</p>}
+      {searchError && <p className="text-sm font-semibold text-[#a83228] dark:text-red-300">{searchError}</p>}
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          <div className="inline-flex items-center p-1 rounded-xl bg-gray-200 dark:bg-[#07122a] border border-slate-300 dark:border-gray-700 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center p-0.5 rounded-sm bg-[#f4efe4] dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/20 font-mono text-[11px] font-bold uppercase tracking-[0.1em]">
             <button
               type="button"
               onClick={() => setViewMode('SATELLITE')}
               disabled={!ready}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-sm transition-colors disabled:opacity-50 ${
                 mapTileType === 'SATELLITE'
-                  ? 'bg-emerald-400 text-black'
-                  : 'text-black dark:text-white hover:text-[#34d399]'
+                  ? 'bg-[#0e2418] text-[#f4efe4] dark:bg-[#e6b35a] dark:text-[#08130e]'
+                  : 'text-[#0e2418]/75 dark:text-[#d5cec0] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -526,10 +526,10 @@ export default function PlotBoundaryDrawer({
               type="button"
               onClick={() => setViewMode('STREET')}
               disabled={!ready}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors disabled:opacity-50 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-sm transition-colors disabled:opacity-50 ${
                 mapTileType === 'STREET'
-                  ? 'bg-emerald-400 text-black'
-                  : 'text-black dark:text-white hover:text-[#34d399]'
+                  ? 'bg-[#0e2418] text-[#f4efe4] dark:bg-[#e6b35a] dark:text-[#08130e]'
+                  : 'text-[#0e2418]/75 dark:text-[#d5cec0] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
               }`}
             >
               Street
@@ -540,16 +540,16 @@ export default function PlotBoundaryDrawer({
             type="button"
             onClick={useMyLocation}
             disabled={gpsLocking}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0a0e0d] border border-white/[0.15] text-sm font-semibold text-white hover:border-emerald-400 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 text-xs font-mono font-bold uppercase tracking-[0.1em] text-[#0e2418] dark:text-[#f5f0e6] hover:border-[#a83228] dark:hover:border-[#e6b35a] transition-colors disabled:opacity-50"
           >
-            <Crosshair className="w-4 h-4 text-[#34d399]" />
+            <Crosshair className="w-3.5 h-3.5 text-[#a83228] dark:text-[#e6b35a]" />
             {gpsLocking ? 'Locking GPS…' : 'Use my GPS'}
           </button>
           {gpsLocking && (
             <button
               type="button"
               onClick={stopGpsWatch}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-red-400 text-sm font-bold text-red-600"
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-sm border border-[#a83228] text-xs font-mono font-bold uppercase text-[#a83228] dark:text-red-300"
             >
               Cancel GPS
             </button>
@@ -558,42 +558,44 @@ export default function PlotBoundaryDrawer({
             type="button"
             onClick={zoomCloser}
             disabled={!ready}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#0a0e0d] border border-white/[0.15] text-sm font-semibold text-white hover:border-emerald-400 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 text-xs font-mono font-bold uppercase tracking-[0.1em] text-[#0e2418] dark:text-[#f5f0e6] hover:border-[#a83228] dark:hover:border-[#e6b35a] transition-colors disabled:opacity-50"
           >
-            <ZoomIn className="w-4 h-4 text-[#34d399]" />
+            <ZoomIn className="w-3.5 h-3.5 text-[#a83228] dark:text-[#e6b35a]" />
             Zoom in
           </button>
           <button
             type="button"
             onClick={startDrawPolygon}
             disabled={!ready}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-[#34d399] text-white hover:brightness-110 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm text-xs font-mono font-bold uppercase tracking-[0.1em] bg-[#a83228] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] hover:opacity-90 transition-opacity disabled:opacity-50"
           >
-            <Pentagon className="w-4 h-4" />
+            <Pentagon className="w-3.5 h-3.5" />
             {drawing ? 'Tap field corners…' : 'Draw plot boundary'}
           </button>
           <button
             type="button"
             onClick={clearBoundary}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white dark:bg-[#0b1630] border border-slate-300 dark:border-gray-700 text-sm font-bold text-black dark:text-white hover:border-red-400 transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-sm bg-white dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 text-xs font-mono font-bold uppercase tracking-[0.1em] text-[#0e2418] dark:text-[#f5f0e6] hover:border-[#a83228] transition-colors"
           >
-            <Trash2 className="w-4 h-4 text-red-500" />
+            <Trash2 className="w-3.5 h-3.5 text-[#a83228] dark:text-red-400" />
             Clear
           </button>
         </div>
 
-        <div className="text-sm font-semibold text-black dark:text-slate-200">
+        <div className="font-mono text-xs font-bold text-[#0e2418] dark:text-[#f5f0e6]">
           {measuredHa != null ? (
-            <span className="text-emerald-700 dark:text-emerald-400">Measured · {measuredHa} ha</span>
+            <span className="text-[#a83228] dark:text-[#e6b35a]">Measured · {measuredHa} ha</span>
           ) : (
-            <span className="opacity-70">Double‑tap / double‑click to finish polygon</span>
+            <span className="text-[#0e2418]/65 dark:text-[#b8b09f]">
+              Double‑tap / double‑click to finish polygon
+            </span>
           )}
         </div>
       </div>
 
-      {mapError && <p className="text-sm font-semibold text-red-600">{mapError}</p>}
+      {mapError && <p className="text-sm font-semibold text-[#a83228] dark:text-red-300">{mapError}</p>}
       {gpsStatus && (
-        <p className="text-sm font-semibold text-[#34d399] leading-relaxed whitespace-pre-wrap">{gpsStatus}</p>
+        <p className="text-sm font-semibold text-[#0e2418] dark:text-[#e6b35a] leading-relaxed whitespace-pre-wrap">{gpsStatus}</p>
       )}
 
       <div className="relative">

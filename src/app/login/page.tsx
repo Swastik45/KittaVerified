@@ -2,29 +2,41 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import KittaLogo from '@/components/ui/KittaLogo';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, Eye, EyeOff, KeyRound, AlertCircle, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+} from 'lucide-react';
+import KittaLogo from '@/components/ui/KittaLogo';
+import { LandingThemeToggle } from '@/components/landing/LandingClient';
+import {
+  clearSessionCache,
+  SESSION_USER_CACHE_KEY,
+  writeSessionCache,
+} from '@/hooks/useSession';
 
 export default function LoginPage() {
   const router = useRouter();
 
-  // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Status & OTP Modal states
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // OTP Modal State
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpEmail, setOtpEmail] = useState('');
 
-  // Forgot Password Modal State
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotOtp, setForgotOtp] = useState('');
@@ -58,10 +70,12 @@ export default function LoginPage() {
         return;
       }
 
+      clearSessionCache();
+      if (data.user) writeSessionCache(SESSION_USER_CACHE_KEY, data.user);
       setSuccess('Successfully signed in! Redirecting to dashboard...');
       setTimeout(() => {
-        router.push('/dashboard');
-      }, 1000);
+        router.replace('/dashboard');
+      }, 600);
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred.');
     } finally {
@@ -89,11 +103,13 @@ export default function LoginPage() {
         return;
       }
 
+      clearSessionCache();
+      if (data.user) writeSessionCache(SESSION_USER_CACHE_KEY, data.user);
       setSuccess('Account verified! Redirecting to dashboard...');
       setShowOtpModal(false);
       setTimeout(() => {
-        router.push('/dashboard');
-      }, 1000);
+        router.replace('/dashboard');
+      }, 600);
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred.');
     } finally {
@@ -166,178 +182,210 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="auth-world-root min-h-screen text-white flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden selection:bg-emerald-500 selection:text-black">
+    <div className="relative z-10 min-h-[100svh] bg-[#f4efe4] dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] flex flex-col justify-between font-sans transition-colors duration-200 selection:bg-[#0e2418] selection:text-[#f4efe4] dark:selection:bg-[#e6b35a] dark:selection:text-[#08130e]">
+      {/* Sticky archival header */}
+      <header className="w-full bg-[#f4efe4]/95 dark:bg-[#08130e]/95 border-b border-[#0e2418]/20 dark:border-[#f5f0e6]/15">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+          <div className="flex items-center gap-4 min-w-0">
+            <Link href="/" className="shrink-0">
+              <KittaLogo
+                size={22}
+                markClassName="text-[#0e2418] dark:text-[#f5f0e6] shrink-0"
+                kittaClassName="font-extrabold text-[#0e2418] dark:text-[#f5f0e6]"
+                accentClassName="font-semibold text-[#a83228] dark:text-[#e6b35a]"
+                accentColor="#a83228"
+                textClassName="text-xs sm:text-sm uppercase tracking-[0.14em] whitespace-nowrap leading-none"
+              />
+            </Link>
+            <span className="hidden sm:block h-4 w-px bg-[#0e2418]/20 dark:bg-[#f5f0e6]/20" />
+            <Link
+              href="/"
+              className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#0e2418]/75 dark:text-[#d5cec0] hover:text-[#a83228] dark:hover:text-[#e6b35a] transition-colors"
+            >
+              <ArrowLeft size={13} />
+              Back to home
+            </Link>
+          </div>
 
-      {/* Top Header Navigation aligned with landing page */}
-      <header className="w-full flex items-center justify-between px-1 sm:px-8 py-2 z-20 pb-4">
-        <Link
-          href="/"
-          className="auth-back-link"
-        >
-          <ArrowLeft className="w-4 h-4 text-emerald-300" />
-          <span>Back to home</span>
-        </Link>
-
-        <Link href="/" className="flex items-center shrink-0">
-          <KittaLogo
-            size={22}
-            textClassName="text-sm font-semibold tracking-wider uppercase text-white [text-shadow:0_2px_16px_rgba(0,0,0,0.95)]"
-          />
-        </Link>
+          <div className="flex items-center gap-3">
+            <LandingThemeToggle />
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-1.5 border border-[#0e2418] dark:border-[#f5f0e6]/45 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#0e2418] dark:text-[#f5f0e6] hover:bg-[#0e2418] hover:text-[#f4efe4] dark:hover:bg-[#f5f0e6] dark:hover:text-[#08130e] transition-colors rounded-sm whitespace-nowrap"
+            >
+              Create account
+            </Link>
+          </div>
+        </div>
       </header>
 
-      {/* Card Form */}
-      <div className="auth-form-stage max-w-md w-full mx-auto p-8 z-10 relative">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h2 className="text-2xl font-extrabold text-white mt-1">Sign in</h2>
-          <p className="text-xs text-neutral-300 mt-1">Verified land parcel listings for Nepal</p>
-        </div>
-
-        {/* Global Notifications */}
-        {error && (
-          <div className="mb-6 p-4 rounded-2xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs flex items-start gap-3">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <span>{error}</span>
+      {/* Sign In Card */}
+      <main className="flex-1 flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-md border border-[#0e2418]/25 dark:border-[#f5f0e6]/20 bg-[#faf7f0] dark:bg-[#0d1d16] rounded-sm p-7 sm:p-9">
+          <div className="mb-8 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/15 pb-5">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#a83228] dark:text-[#e6b35a]">
+              Account Access
+            </p>
+            <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0e2418] dark:text-[#f5f0e6]">
+              Sign in
+            </h1>
+            <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0] mt-1">
+              Verified land parcel listings for Nepal
+            </p>
           </div>
-        )}
 
-        {success && (
-          <div className="mb-6 p-4 rounded-2xl bg-emerald-950/80 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-3">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span>{success}</span>
-          </div>
-        )}
-
-        {/* Sign In Form */}
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="block text-xs font-bold text-carbon-300 uppercase tracking-wider mb-2">
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail className="w-5 h-5 text-emerald-400/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 rounded-xl input-field text-sm font-medium"
-              />
+          {error && (
+            <div className="mb-5 p-3.5 rounded-sm bg-[#a83228]/10 border border-[#a83228]/45 text-[#a83228] dark:text-[#fca5a5] text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
-          </div>
+          )}
 
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="block text-xs font-bold text-carbon-300 uppercase tracking-wider">
-                Password
+          {success && (
+            <div className="mb-5 p-3.5 rounded-sm bg-emerald-600/10 border border-emerald-600/40 text-emerald-900 dark:text-emerald-200 text-xs flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{success}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-5">
+            <div>
+              <label className="block font-mono text-[10px] font-bold text-[#0e2418]/75 dark:text-[#d5cec0] uppercase tracking-[0.14em] mb-1.5">
+                Email Address
               </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setForgotEmail(email);
-                  setShowForgotModal(true);
-                }}
-                className="text-xs text-emerald-400 hover:underline font-semibold"
-              >
-                Forgot password?
-              </button>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#0e2418]/45 dark:text-[#b8b09f] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-sm font-medium text-[#0e2418] dark:text-[#f5f0e6] focus:outline-none focus:border-[#a83228] dark:focus:border-[#e6b35a]"
+                />
+              </div>
             </div>
-            <div className="relative">
-              <Lock className="w-5 h-5 text-emerald-400/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-11 pr-11 py-3 rounded-xl input-field text-sm font-medium"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-carbon-400 hover:text-white"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block font-mono text-[10px] font-bold text-[#0e2418]/75 dark:text-[#d5cec0] uppercase tracking-[0.14em]">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotEmail(email);
+                    setShowForgotModal(true);
+                  }}
+                  className="font-mono text-[10px] uppercase tracking-wider text-[#a83228] dark:text-[#e6b35a] hover:underline font-bold"
+                >
+                  Forgot password?
+                </button>
+              </div>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#0e2418]/45 dark:text-[#b8b09f] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2.5 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-sm font-medium text-[#0e2418] dark:text-[#f5f0e6] focus:outline-none focus:border-[#a83228] dark:focus:border-[#e6b35a]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label="Toggle password visibility"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0e2418]/50 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 px-4 rounded-sm font-bold bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] text-sm hover:bg-[#193d29] dark:hover:bg-[#f5f0e6] flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+            >
+              {loading ? (
+                <span>Authenticating…</span>
+              ) : (
+                <>
+                  <span>Sign In to Dashboard</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="mt-7 pt-5 border-t border-[#0e2418]/15 dark:border-[#f5f0e6]/15 text-center text-xs text-[#0e2418]/75 dark:text-[#d5cec0]">
+            Don&apos;t have an account?{' '}
+            <Link
+              href="/signup"
+              className="text-[#a83228] dark:text-[#e6b35a] font-bold hover:underline"
+            >
+              Create an account
+            </Link>
           </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 px-4 rounded-xl font-bold gradient-btn text-sm shadow-xl flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {loading ? (
-              <span>Authenticating...</span>
-            ) : (
-              <>
-                <span>Sign In to Dashboard</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
-        </form>
-
-        {/* Footer info */}
-        <div className="mt-8 pt-6 border-t border-carbon-900 text-center text-xs text-carbon-300">
-          Don&apos;t have an account?{' '}
-          <Link href="/signup" className="text-emerald-400 font-bold hover:underline">
-            Create an account
-          </Link>
         </div>
-      </div>
+      </main>
 
-      <footer className="py-4 text-center text-xs text-carbon-400/60">
-        <Link href="/" className="hover:underline">KittaVerified Home</Link>
+      <footer className="py-5 border-t border-[#0e2418]/15 dark:border-[#f5f0e6]/15 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
+        <Link href="/" className="hover:text-[#a83228] dark:hover:text-[#e6b35a]">
+          KittaVerified Home
+        </Link>
+        {' · '}
+        <Link href="/legal" className="hover:text-[#a83228] dark:hover:text-[#e6b35a]">
+          Legal &amp; Privacy
+        </Link>
       </footer>
 
       {/* OTP Verification Modal */}
       {showOtpModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="auth-modal-stage max-w-sm w-full p-6 relative">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-sm w-full p-6 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-[#faf7f0] dark:bg-[#0d1d16] relative">
             <div className="text-center mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/40 mx-auto flex items-center justify-center text-emerald-400 mb-3">
-                <KeyRound className="w-6 h-6" />
+              <div className="w-11 h-11 rounded-sm border border-[#a83228]/40 dark:border-[#e6b35a]/40 bg-[#a83228]/10 dark:bg-[#e6b35a]/10 mx-auto flex items-center justify-center text-[#a83228] dark:text-[#e6b35a] mb-3">
+                <KeyRound className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-bold text-white">Enter Verification Code</h3>
-              <p className="text-xs text-carbon-300 mt-1">
-                We sent a 6-digit code to <span className="text-emerald-400 font-bold">{otpEmail}</span>
+              <h3 className="text-lg font-bold text-[#0e2418] dark:text-[#f5f0e6]">
+                Enter Verification Code
+              </h3>
+              <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0] mt-1">
+                We sent a 6-digit code to{' '}
+                <span className="text-[#a83228] dark:text-[#e6b35a] font-bold">{otpEmail}</span>
               </p>
             </div>
 
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                  className="w-full tracking-widest text-center text-xl py-3 rounded-xl input-field font-mono font-bold"
-                />
-              </div>
+              <input
+                type="text"
+                maxLength={6}
+                required
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value)}
+                className="w-full tracking-widest text-center text-xl py-3 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] font-mono font-bold focus:outline-none focus:border-[#a83228] dark:focus:border-[#e6b35a]"
+              />
 
               <button
                 type="submit"
                 disabled={loading || otpCode.length < 6}
-                className="w-full py-3 rounded-xl font-bold gradient-btn text-sm disabled:opacity-50"
+                className="w-full py-3 rounded-sm font-bold bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] text-sm disabled:opacity-50"
               >
-                {loading ? 'Verifying...' : 'Verify & Continue'}
+                {loading ? 'Verifying…' : 'Verify & Continue'}
               </button>
 
               <div className="flex items-center justify-between text-xs pt-2">
                 <button
                   type="button"
                   onClick={handleResendOtp}
-                  className="text-emerald-400 hover:underline font-semibold"
+                  className="text-[#a83228] dark:text-[#e6b35a] hover:underline font-bold"
                 >
                   Resend Code
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setShowOtpModal(false)}
-                  className="text-carbon-400 hover:text-white"
+                  className="text-[#0e2418]/65 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]"
                 >
                   Cancel
                 </button>
@@ -349,12 +397,14 @@ export default function LoginPage() {
 
       {/* Forgot Password Modal */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="auth-modal-stage max-w-sm w-full p-6 relative">
-            <h3 className="text-lg font-bold text-white mb-2">Reset Password</h3>
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-sm w-full p-6 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-[#faf7f0] dark:bg-[#0d1d16] relative">
+            <h3 className="text-lg font-bold text-[#0e2418] dark:text-[#f5f0e6] mb-2">
+              Reset Password
+            </h3>
             {forgotStep === 'request' ? (
               <form onSubmit={handleForgotRequest} className="space-y-4">
-                <p className="text-xs text-carbon-300">
+                <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0]">
                   Enter your email address to receive a 6-digit password reset code.
                 </p>
                 <input
@@ -362,20 +412,22 @@ export default function LoginPage() {
                   required
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl input-field text-sm font-medium"
+                  className="w-full px-4 py-2.5 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] text-sm font-medium focus:outline-none focus:border-[#a83228] dark:focus:border-[#e6b35a]"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl font-bold gradient-btn text-sm"
+                  className="w-full py-2.5 rounded-sm font-bold bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] text-sm"
                 >
-                  {loading ? 'Sending Code...' : 'Send Reset Code'}
+                  {loading ? 'Sending Code…' : 'Send Reset Code'}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleResetPassword} className="space-y-4">
-                <p className="text-xs text-carbon-300">
-                  Enter the code sent to <span className="text-emerald-400 font-bold">{forgotEmail}</span> and choose a new password.
+                <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0]">
+                  Enter the code sent to{' '}
+                  <span className="text-[#a83228] dark:text-[#e6b35a] font-bold">{forgotEmail}</span>{' '}
+                  and choose a new password.
                 </p>
                 <input
                   type="text"
@@ -383,21 +435,21 @@ export default function LoginPage() {
                   required
                   value={forgotOtp}
                   onChange={(e) => setForgotOtp(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl input-field text-sm tracking-wider text-center font-mono font-bold"
+                  className="w-full px-4 py-2.5 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] text-sm tracking-wider text-center font-mono font-bold"
                 />
                 <input
                   type="password"
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl input-field text-sm font-medium"
+                  className="w-full px-4 py-2.5 rounded-sm border border-[#0e2418]/30 dark:border-[#f5f0e6]/25 bg-white dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] text-sm font-medium"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 rounded-xl font-bold gradient-btn text-sm"
+                  className="w-full py-2.5 rounded-sm font-bold bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] text-sm"
                 >
-                  {loading ? 'Updating...' : 'Update Password'}
+                  {loading ? 'Updating…' : 'Update Password'}
                 </button>
               </form>
             )}
@@ -408,7 +460,7 @@ export default function LoginPage() {
                 setShowForgotModal(false);
                 setForgotStep('request');
               }}
-              className="mt-4 text-xs text-carbon-400 hover:text-white block mx-auto font-medium"
+              className="mt-4 text-xs text-[#0e2418]/65 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6] block mx-auto font-medium"
             >
               Close
             </button>

@@ -23,8 +23,50 @@ import {
 } from '@/components/world/kathmanduCulturalProps';
 
 interface LandWorldProps {
+  active?: boolean;
   ambient?: boolean;
   enableAtmosphericFog?: boolean;
+}
+
+// Module-level GLTF cache so parsed templates survive remounts and StrictMode
+const sharedGlbLoader = new GLTFLoader();
+const sharedGlbCache = new Map<string, Promise<THREE.Group>>();
+const sharedGlbResources = new Set<DisposableItem>();
+
+function loadGlbTemplate(url: string): Promise<THREE.Group> {
+  const cached = sharedGlbCache.get(url);
+  if (cached) return cached;
+  const promise = new Promise<THREE.Group>((resolve, reject) => {
+    sharedGlbLoader.load(
+      url,
+      (gltf) => {
+        const template = gltf.scene;
+        template.updateMatrixWorld(true);
+        template.traverse((part) => {
+          const mesh = part as THREE.Mesh;
+          if (mesh.isMesh) {
+            if (mesh.geometry) sharedGlbResources.add(mesh.geometry);
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              if (m) sharedGlbResources.add(m);
+              const std = m as THREE.MeshStandardMaterial | undefined;
+              if (std && 'roughness' in std) {
+                std.roughness = Math.min(Math.max(std.roughness, 0.65), 0.96);
+              }
+            }
+          }
+        });
+        resolve(template);
+      },
+      undefined,
+      (err) => {
+        sharedGlbCache.delete(url);
+        reject(err);
+      }
+    );
+  });
+  sharedGlbCache.set(url, promise);
+  return promise;
 }
 
 interface CorridorSample {
@@ -192,12 +234,12 @@ function makeRoadTexture(anisotropy: number, sink: DisposableSink) {
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#3d4147';
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < 900; i++) {
     const px = Math.random() * 256;
     const py = Math.random() * 256;
     ctx.fillStyle = Math.random() > 0.5 ? '#525760' : '#2b2e33';
-    ctx.globalAlpha = 0.35 + Math.random() * 0.35;
-    ctx.fillRect(px, py, 2, 2);
+    ctx.globalAlpha = 0.38 + Math.random() * 0.32;
+    ctx.fillRect(px, py, 3, 3);
   }
   ctx.globalAlpha = 1;
   const shTop = ctx.createLinearGradient(0, 0, 0, 32);
@@ -227,14 +269,24 @@ function makeRoadTexture(anisotropy: number, sink: DisposableSink) {
 }
 
 export default function LandWorld({
+  active = true,
   ambient = false,
   enableAtmosphericFog = false,
 }: LandWorldProps = {}) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const ambientRef = useRef(ambient);
   ambientRef.current = ambient;
   const fogEnabledRef = useRef(enableAtmosphericFog);
   fogEnabledRef.current = enableAtmosphericFog;
+  const wakeLoopRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (active && wakeLoopRef.current) {
+      wakeLoopRef.current();
+    }
+  }, [active]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -662,7 +714,7 @@ export default function LandWorld({
     const HILL_EARTH = new THREE.Color(0x888169);
 
     const groundGeo = track(
-      new THREE.PlaneGeometry(320, 420, isCoarsePointer ? 72 : 96, isCoarsePointer ? 88 : 120)
+      new THREE.PlaneGeometry(320, 420, isCoarsePointer ? 56 : 72, isCoarsePointer ? 68 : 88)
     );
     const groundPos = groundGeo.attributes.position;
     const colors = new Float32Array(groundPos.count * 3);
@@ -841,7 +893,7 @@ export default function LandWorld({
       return mesh;
     };
 
-    const bankTex = makeNoiseTexture('#7e7869', '#9a927f', '#5f5b4f', 2600, maxAniso, disposablesSet);
+    const bankTex = makeNoiseTexture('#7e7869', '#9a927f', '#5f5b4f', 750, maxAniso, disposablesSet);
     const bankMat = track(
       new THREE.MeshStandardMaterial({
         map: bankTex,
@@ -961,55 +1013,102 @@ export default function LandWorld({
     };
 
     const glbLoadTimers: ReturnType<typeof setTimeout>[] = [];
-    let glbQueueDelay = 0;
-    const envLoader = new GLTFLoader();
+    let disposed = false;
+    const pendingGlbBatches: Promise<void>[] = [];
+    let loadedGlbCount = 0;
+    let totalGlbCount = 0;
+    const emitProgress = (progress: number, label: string) => {
+      if (disposed) return;
+      window.dispatchEvent(
+        new CustomEvent('kitta:world-progress', { detail: { progress, label } })
+      );
+    };
     const placedHouses: { x: number; z: number }[] = [];
     const placedTrees: { x: number; z: number }[] = [];
 
+    const tmpMatrix = new THREE.Matrix4();
+    const tmpLocalMatrix = new THREE.Matrix4();
+    const tmpInstanceMatrix = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpScale = new THREE.Vector3();
+    const yAxis = new THREE.Vector3(0, 1, 0);
+
     const placeGlbGroup = (url: string, positions: GlbPlacement[]) => {
       if (positions.length === 0) return;
-      const delay = glbQueueDelay;
-      glbQueueDelay += 55;
-      glbLoadTimers.push(
-        setTimeout(() => {
-          envLoader.load(
-            url,
-            (gltf) => {
-              const template = gltf.scene;
-              const rawBox = new THREE.Box3().setFromObject(template);
-              const rawSize = new THREE.Vector3();
-              rawBox.getSize(rawSize);
-              const rawHeight = Math.max(rawSize.y, 0.001);
-              const rawMinY = rawBox.min.y;
+      totalGlbCount += 1;
 
-              template.traverse((part) => {
-                const mesh = part as THREE.Mesh;
-                if (mesh.isMesh) {
-                  mesh.castShadow = !isCoarsePointer;
-                  mesh.receiveShadow = true;
-                  const mat = mesh.material as THREE.MeshStandardMaterial | undefined;
-                  if (mat && 'roughness' in mat) {
-                    mat.roughness = Math.min(Math.max(mat.roughness, 0.65), 0.96);
-                  }
-                }
-              });
+      const batchPromise = loadGlbTemplate(url)
+        .then((template) => {
+          if (disposed) return;
+          const rawBox = new THREE.Box3().setFromObject(template);
+          const rawSize = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          const rawHeight = Math.max(rawSize.y, 0.001);
+          const rawMinY = rawBox.min.y;
 
-              for (const p of positions) {
-                const instance = template.clone(true);
-                const scale = p.targetHeight / rawHeight;
-                instance.scale.setScalar(scale);
-                instance.rotation.y = p.yaw;
-                const y = terrainHeight(p.x, p.z) - rawMinY * scale - (p.sink ?? 0.1);
-                instance.position.set(p.x, y, p.z);
-                scene.add(instance);
+          const subMeshes: { mesh: THREE.Mesh; localMatrix: THREE.Matrix4 }[] = [];
+          template.traverse((part) => {
+            const mesh = part as THREE.Mesh;
+            if (mesh.isMesh && mesh.geometry) {
+              const localMatrix = new THREE.Matrix4().copy(mesh.matrixWorld);
+              subMeshes.push({ mesh, localMatrix });
+            }
+          });
+
+          if (positions.length === 1) {
+            const p = positions[0];
+            const instance = template.clone(true);
+            const scale = p.targetHeight / rawHeight;
+            instance.scale.setScalar(scale);
+            instance.rotation.y = p.yaw;
+            const y = terrainHeight(p.x, p.z) - rawMinY * scale - (p.sink ?? 0.1);
+            instance.position.set(p.x, y, p.z);
+            instance.traverse((part) => {
+              const mesh = part as THREE.Mesh;
+              if (mesh.isMesh) {
+                mesh.castShadow = !isCoarsePointer;
+                mesh.receiveShadow = true;
               }
-            },
-            undefined,
-            () => undefined
-          );
-        }, delay)
-      );
+            });
+            scene.add(instance);
+            return;
+          }
+
+          // Batch multiple placements with InstancedMesh to slash draw calls
+          for (const { mesh, localMatrix } of subMeshes) {
+            const instanced = new THREE.InstancedMesh(mesh.geometry, mesh.material, positions.length);
+            instanced.castShadow = !isCoarsePointer;
+            instanced.receiveShadow = true;
+            tmpLocalMatrix.copy(localMatrix);
+
+            for (let i = 0; i < positions.length; i++) {
+              const p = positions[i];
+              const scale = p.targetHeight / rawHeight;
+              const y = terrainHeight(p.x, p.z) - rawMinY * scale - (p.sink ?? 0.1);
+              tmpPos.set(p.x, y, p.z);
+              tmpQuat.setFromAxisAngle(yAxis, p.yaw);
+              tmpScale.setScalar(scale);
+              tmpInstanceMatrix.compose(tmpPos, tmpQuat, tmpScale);
+              tmpMatrix.multiplyMatrices(tmpInstanceMatrix, tmpLocalMatrix);
+              instanced.setMatrixAt(i, tmpMatrix);
+            }
+            instanced.instanceMatrix.needsUpdate = true;
+            instanced.computeBoundingSphere();
+            scene.add(instanced);
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          loadedGlbCount += 1;
+          const pct = 30 + Math.round((loadedGlbCount / Math.max(totalGlbCount, 1)) * 65);
+          emitProgress(Math.min(95, pct), 'Loading valley models…');
+        });
+
+      pendingGlbBatches.push(batchPromise);
     };
+
+    emitProgress(25, 'Raising Himalayan ridge & landmarks…');
 
     const sampleAlongValley = (
       count: number,
@@ -1076,12 +1175,7 @@ export default function LandWorld({
       return list;
     };
 
-    glbLoadTimers.push(
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('kitta:world-progress', { detail: { progress: 100, label: 'Entering valley...' } }));
-        window.dispatchEvent(new CustomEvent('kitta:world-ready'));
-      }, 60)
-    );
+    // World-ready event fires after all queued GLB batches settle (see below)
 
     // Shoreline rocks, benches & suspension bridges
     placeGlbGroup(
@@ -1400,19 +1494,19 @@ export default function LandWorld({
 
     const addLandmarkPlaque = (label: string, x: number, z: number, faceX: number, faceZ: number, scale = 1.0) => {
       const c = document.createElement('canvas');
-      c.width = 768;
-      c.height = 168;
+      c.width = 512;
+      c.height = 112;
       const ctx = c.getContext('2d')!;
       ctx.fillStyle = '#06180f';
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.strokeStyle = '#f0ca69';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(12, 12, c.width - 24, c.height - 24);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 56px system-ui, -apple-system, sans-serif';
+      ctx.font = '800 37px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, c.width / 2, c.height / 2 + 2);
+      ctx.fillText(label, c.width / 2, c.height / 2 + 1);
       const tex = track(new THREE.CanvasTexture(c));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = maxAniso;
@@ -1505,6 +1599,34 @@ export default function LandWorld({
     placeGlbGroup('/models/BirchTree_1.glb', endBirches);
     placeGlbGroup('/models/Bush_1.glb', endBushes);
     placeGlbGroup('/models/Rock_3.glb', endRocks);
+
+    const captureSnapshotNow = () => {
+      if (disposed || pageHidden || !activeRef.current) return;
+      try {
+        renderer.render(scene, camera);
+        const quality = isCoarsePointer ? 0.42 : 0.52;
+        const snap = renderer.domElement.toDataURL('image/jpeg', quality);
+        if (snap.length < 260_000) {
+          window.sessionStorage.setItem('kitta:valley-snapshot', snap);
+        }
+      } catch {
+        // Ignore quota or canvas taint errors
+      }
+    };
+
+    void Promise.allSettled(pendingGlbBatches).then(() => {
+      if (disposed) return;
+      window.dispatchEvent(
+        new CustomEvent('kitta:world-progress', { detail: { progress: 100, label: 'Entering valley...' } })
+      );
+      window.dispatchEvent(new CustomEvent('kitta:world-ready'));
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (typeof ric === 'function') {
+        ric(captureSnapshotNow, { timeout: 800 });
+      } else {
+        glbLoadTimers.push(setTimeout(captureSnapshotNow, 100));
+      }
+    });
 
     for (const [dx, dz] of [
       [-34, -210],
@@ -1715,6 +1837,9 @@ export default function LandWorld({
     let pageHidden = document.hidden;
     const onVisibilityChange = () => {
       pageHidden = document.hidden;
+      if (!pageHidden && activeRef.current && wakeLoopRef.current) {
+        wakeLoopRef.current();
+      }
     };
 
     window.addEventListener('resize', onResize);
@@ -1736,17 +1861,21 @@ export default function LandWorld({
 
     let walkAmt = 0;
     let lastSkyTod = -1;
+    let moteAccum = 0;
     let firstFramePainted = false;
     let rafId = 0;
+    let loopRunning = false;
     let lastTime = performance.now();
     let wasAmbient = ambientRef.current;
 
     const animate = (time: number) => {
-      rafId = requestAnimationFrame(animate);
-      if (pageHidden) {
-        lastTime = time;
+      if (disposed || !activeRef.current || pageHidden) {
+        loopRunning = false;
+        rafId = 0;
         return;
       }
+      loopRunning = true;
+      rafId = requestAnimationFrame(animate);
       const delta = Math.min((time - lastTime) * 0.001, 0.05);
       lastTime = time;
       const t = time * 0.001;
@@ -1926,43 +2055,43 @@ export default function LandWorld({
         sb.wingR.rotation.z = flap;
       }
 
-      const posAttr = moteGeo.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < MOTES; i++) {
-        posAttr.setXYZ(
-          i,
-          moteBase[i * 3] + Math.sin(t * 0.4 + motePhase[i]) * 0.55 * motion,
-          moteBase[i * 3 + 1] + Math.sin(t * 0.3 + motePhase[i] * 1.7) * 0.4 * motion,
-          moteBase[i * 3 + 2]
-        );
+      moteAccum += delta;
+      if (moteAccum >= 0.033) {
+        moteAccum = 0;
+        const posAttr = moteGeo.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < MOTES; i++) {
+          posAttr.setXYZ(
+            i,
+            moteBase[i * 3] + Math.sin(t * 0.4 + motePhase[i]) * 0.55 * motion,
+            moteBase[i * 3 + 1] + Math.sin(t * 0.3 + motePhase[i] * 1.7) * 0.4 * motion,
+            moteBase[i * 3 + 2]
+          );
+        }
+        posAttr.needsUpdate = true;
       }
-      posAttr.needsUpdate = true;
 
       renderer.render(scene, camera);
       if (!firstFramePainted) {
         firstFramePainted = true;
         renderer.domElement.style.opacity = '1';
         window.dispatchEvent(new CustomEvent('kitta:first-frame'));
-        if (!isCoarsePointer) {
-          glbLoadTimers.push(
-            setTimeout(() => {
-              if (pageHidden) return;
-              try {
-                renderer.render(scene, camera);
-                const snap = renderer.domElement.toDataURL('image/jpeg', 0.55);
-                if (snap.length < 260_000) {
-                  window.sessionStorage.setItem('kitta:valley-snapshot', snap);
-                }
-              } catch {
-                // Ignore quota or canvas taint errors
-              }
-            }, 1200)
-          );
-        }
       }
     };
-    rafId = requestAnimationFrame(animate);
+    const wakeLoop = () => {
+      if (disposed || loopRunning || !activeRef.current || pageHidden) return;
+      refreshScrollMetrics();
+      currentScroll = progressAt(window.scrollY);
+      lastTime = performance.now();
+      loopRunning = true;
+      rafId = requestAnimationFrame(animate);
+    };
+    wakeLoopRef.current = wakeLoop;
+    wakeLoop();
 
     return () => {
+      disposed = true;
+      loopRunning = false;
+      wakeLoopRef.current = null;
       cancelAnimationFrame(rafId);
       cancelAnimationFrame(resizeRaf);
       glbLoadTimers.forEach((id) => clearTimeout(id));
@@ -1975,19 +2104,24 @@ export default function LandWorld({
 
       scene.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
-        if (mesh.geometry && !disposablesSet.has(mesh.geometry)) mesh.geometry.dispose();
+        if (
+          mesh.geometry &&
+          !disposablesSet.has(mesh.geometry) &&
+          !sharedGlbResources.has(mesh.geometry)
+        ) {
+          mesh.geometry.dispose();
+        }
         const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
         if (Array.isArray(mat)) {
           mat.forEach((m) => {
-            if (!disposablesSet.has(m)) m.dispose();
+            if (!disposablesSet.has(m) && !sharedGlbResources.has(m)) m.dispose();
           });
-        } else if (mat && !disposablesSet.has(mat)) {
+        } else if (mat && !disposablesSet.has(mat) && !sharedGlbResources.has(mat)) {
           mat.dispose();
         }
       });
       disposablesSet.forEach((d) => d.dispose());
       renderer.dispose();
-      renderer.forceContextLoss();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
   }, []);

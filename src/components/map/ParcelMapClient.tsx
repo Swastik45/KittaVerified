@@ -226,15 +226,15 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
   }, [mapReady, visibleListings, activePlot?.id, statusFilter]);
 
   return (
-    <div className="w-full border border-white/[0.12] bg-[#080b0a]">
+    <div className="w-full border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 bg-[#faf7f0] dark:bg-[#0d1d16] rounded-sm overflow-hidden">
       {/* Toolbar */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.1] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/15 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="flex items-center gap-3">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-300">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#a83228] dark:bg-[#e6b35a]" />
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#0e2418] dark:text-[#f5f0e6]">
             {visibleListings.length} parcel{visibleListings.length === 1 ? '' : 's'} plotted
           </span>
-          <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-500">
+          <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
             · owner-declared boundaries
           </span>
         </div>
@@ -252,10 +252,10 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`pb-0.5 transition-colors border-b ${
+                className={`pb-0.5 transition-colors border-b-2 ${
                   statusFilter === key
-                    ? 'text-white border-emerald-400'
-                    : 'text-neutral-500 border-transparent hover:text-neutral-200'
+                    ? 'text-[#0e2418] dark:text-[#f5f0e6] font-bold border-[#a83228] dark:border-[#e6b35a]'
+                    : 'text-[#0e2418]/60 dark:text-[#b8b09f] border-transparent hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
                 }`}
               >
                 {label}
@@ -263,14 +263,14 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
             ))}
           </div>
 
-          <div className="pl-4 border-l border-white/[0.12] flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.14em]">
+          <div className="pl-4 border-l border-[#0e2418]/20 dark:border-[#f5f0e6]/15 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.14em]">
             <button
               type="button"
               onClick={() => setMapTileType('SATELLITE')}
-              className={`pb-0.5 transition-colors border-b ${
+              className={`pb-0.5 transition-colors border-b-2 ${
                 mapTileType === 'SATELLITE'
-                  ? 'text-white border-emerald-400'
-                  : 'text-neutral-500 border-transparent hover:text-neutral-200'
+                  ? 'text-[#0e2418] dark:text-[#f5f0e6] font-bold border-[#a83228] dark:border-[#e6b35a]'
+                  : 'text-[#0e2418]/60 dark:text-[#b8b09f] border-transparent hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
               }`}
             >
               Satellite
@@ -278,10 +278,10 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
             <button
               type="button"
               onClick={() => setMapTileType('STREET')}
-              className={`pb-0.5 transition-colors border-b ${
+              className={`pb-0.5 transition-colors border-b-2 ${
                 mapTileType === 'STREET'
-                  ? 'text-white border-emerald-400'
-                  : 'text-neutral-500 border-transparent hover:text-neutral-200'
+                  ? 'text-[#0e2418] dark:text-[#f5f0e6] font-bold border-[#a83228] dark:border-[#e6b35a]'
+                  : 'text-[#0e2418]/60 dark:text-[#b8b09f] border-transparent hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
               }`}
             >
               Street
@@ -293,7 +293,7 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
       {/* Map + Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-3">
         <div
-          className="lg:col-span-2 relative min-h-[420px] sm:min-h-[480px] border-b lg:border-b-0 lg:border-r border-white/[0.1]"
+          className="lg:col-span-2 relative min-h-[420px] sm:min-h-[480px] border-b lg:border-b-0 lg:border-r border-[#0e2418]/15 dark:border-[#f5f0e6]/15"
           style={{ backgroundColor: '#0b110f' }}
         >
           <div
@@ -301,23 +301,23 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
             className="w-full h-full min-h-[420px] sm:min-h-[480px] z-10"
             style={{ backgroundColor: '#0b110f' }}
           />
-          <div className="absolute bottom-3 left-3 z-20 border border-white/[0.15] bg-[#080b0a]/90 backdrop-blur px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-300">
+          <div className="absolute bottom-3 left-3 z-20 rounded-sm border border-white/20 bg-[#08130e]/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f5f0e6]">
             {mapTileType === 'SATELLITE' ? 'Esri World Imagery' : 'OpenStreetMap'}
           </div>
         </div>
 
-        <aside className="p-5 sm:p-6 flex flex-col justify-between bg-[#0a0e0d]">
+        <aside className="p-5 sm:p-6 flex flex-col justify-between bg-[#faf7f0] dark:bg-[#0d1d16]">
           {activePlot ? (
             <div className="space-y-6">
-              <div className="space-y-2 border-b border-white/[0.1] pb-5">
+              <div className="space-y-2 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/15 pb-5">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] ${
+                    className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] ${
                       activePlot.status === 'VERIFIED'
-                        ? 'text-emerald-300'
+                        ? 'text-emerald-700 dark:text-emerald-300'
                         : activePlot.status === 'REJECTED'
-                          ? 'text-red-300'
-                          : 'text-amber-300'
+                          ? 'text-[#a83228] dark:text-red-300'
+                          : 'text-amber-800 dark:text-amber-300'
                     }`}
                   >
                     {activePlot.status === 'VERIFIED' ? (
@@ -329,47 +329,51 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
                     )}
                     {getStatusLabel(activePlot)}
                   </span>
-                  <span className="font-mono text-[10px] text-neutral-500">
+                  <span className="font-mono text-[10px] text-[#0e2418]/55 dark:text-[#b8b09f]">
                     #{activePlot.id.slice(-6)}
                   </span>
                 </div>
-                <h4 className="text-xl font-bold text-white tracking-tight">{activePlot.title}</h4>
-                <p className="text-xs text-neutral-400">{activePlot.locationName}</p>
+                <h4 className="text-xl font-bold text-[#0e2418] dark:text-[#f5f0e6] tracking-tight">
+                  {activePlot.title}
+                </h4>
+                <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0]">
+                  {activePlot.locationName}
+                </p>
               </div>
 
               <dl className="space-y-3 text-xs">
-                <div className="flex justify-between gap-3 pb-2.5 border-b border-white/[0.08]">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="flex justify-between gap-3 pb-2.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Area
                   </dt>
-                  <dd className="font-mono text-white tabular-nums">
+                  <dd className="font-mono font-bold text-[#0e2418] dark:text-[#f5f0e6] tabular-nums">
                     {activePlot.measuredAreaHectares ?? activePlot.areaHectares} ha
                   </dd>
                 </div>
-                <div className="flex justify-between gap-3 pb-2.5 border-b border-white/[0.08]">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="flex justify-between gap-3 pb-2.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Land use
                   </dt>
-                  <dd className="text-neutral-200">{activePlot.landUse || '—'}</dd>
+                  <dd className="text-[#0e2418] dark:text-[#f5f0e6]">{activePlot.landUse || '—'}</dd>
                 </div>
-                <div className="flex justify-between gap-3 pb-2.5 border-b border-white/[0.08]">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="flex justify-between gap-3 pb-2.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Asking price
                   </dt>
-                  <dd className="font-mono font-bold text-emerald-300 tabular-nums">
+                  <dd className="font-mono font-bold text-[#a83228] dark:text-[#e6b35a] tabular-nums">
                     {activePlot.price != null ? `Rs ${activePlot.price.toLocaleString()}` : 'On request'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-3 pb-2.5 border-b border-white/[0.08]">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="flex justify-between gap-3 pb-2.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Documents
                   </dt>
-                  <dd className="font-mono uppercase text-[11px] text-neutral-200">
+                  <dd className="font-mono font-bold uppercase text-[11px] text-[#0e2418] dark:text-[#f5f0e6]">
                     {activePlot.landVerification?.status || 'Not submitted'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-3 pb-2.5 border-b border-white/[0.08]">
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="flex justify-between gap-3 pb-2.5 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Coordinates
                   </dt>
                   <dd>
@@ -377,7 +381,7 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
                       href={`https://www.google.com/maps/search/?api=1&query=${activePlot.latitude},${activePlot.longitude}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-emerald-300 hover:text-white transition-colors tabular-nums"
+                      className="inline-flex items-center gap-1 font-mono font-bold text-[#a83228] dark:text-[#e6b35a] hover:underline tabular-nums"
                     >
                       {activePlot.latitude.toFixed(4)}°, {activePlot.longitude.toFixed(4)}°
                       <ExternalLink className="w-3 h-3" />
@@ -387,24 +391,24 @@ export default function ParcelMapClient({ listings, onSelectPlot }: ParcelMapCli
               </dl>
 
               {activePlot.owner && (
-                <div className="border-l-2 border-emerald-400/60 pl-3.5 py-1 text-xs">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-500">
+                <div className="border-l-2 border-[#a83228] dark:border-[#e6b35a] pl-3.5 py-1 text-xs">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                     Owner
                   </div>
-                  <div className="font-semibold text-white mt-0.5">{activePlot.owner.name}</div>
+                  <div className="font-bold text-[#0e2418] dark:text-[#f5f0e6] mt-0.5">{activePlot.owner.name}</div>
                   {activePlot.owner.companyName && (
-                    <div className="text-neutral-400">{activePlot.owner.companyName}</div>
+                    <div className="text-[#0e2418]/70 dark:text-[#d5cec0]">{activePlot.owner.companyName}</div>
                   )}
                 </div>
               )}
 
               {activePlot.description && (
-                <p className="text-xs text-neutral-400 leading-relaxed">{activePlot.description}</p>
+                <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0] leading-relaxed">{activePlot.description}</p>
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full min-h-[240px] text-center text-xs text-neutral-500 gap-2">
-              <MapPin className="w-5 h-5 text-neutral-600" />
+            <div className="flex flex-col items-center justify-center h-full min-h-[240px] text-center text-xs text-[#0e2418]/60 dark:text-[#b8b09f] gap-2">
+              <MapPin className="w-5 h-5 text-[#0e2418]/40 dark:text-[#b8b09f]" />
               <p>No parcels match the current filter.</p>
             </div>
           )}

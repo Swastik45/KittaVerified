@@ -75,12 +75,12 @@ export default function BuyerListings({
 
   return (
     <section className="space-y-6">
-      <div className="bg-[#060a08]/78 backdrop-blur-md border border-white/[0.12] px-6 py-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm px-6 py-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300 mb-1">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#a83228] dark:text-[#e6b35a] mb-1">
             Verified inventory
           </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0e2418] dark:text-[#f5f0e6]">
             Live parcels
           </h2>
         </div>
@@ -91,10 +91,10 @@ export default function BuyerListings({
               <button
                 type="button"
                 onClick={() => setSelectedUse('ALL')}
-                className={`px-2.5 py-1.5 border transition-colors ${
+                className={`px-2.5 py-1.5 border rounded-sm transition-colors ${
                   selectedUse === 'ALL'
-                    ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
-                    : 'border-white/[0.12] text-neutral-400 hover:text-white'
+                    ? 'border-[#a83228] dark:border-[#e6b35a] bg-[#a83228]/10 dark:bg-[#e6b35a]/15 text-[#0e2418] dark:text-[#f5f0e6] font-bold'
+                    : 'border-[#0e2418]/20 dark:border-[#f5f0e6]/15 text-[#0e2418]/70 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
                 }`}
               >
                 All ({listings.length})
@@ -104,10 +104,10 @@ export default function BuyerListings({
                   key={use}
                   type="button"
                   onClick={() => setSelectedUse(use)}
-                  className={`px-2.5 py-1.5 border transition-colors ${
+                  className={`px-2.5 py-1.5 border rounded-sm transition-colors ${
                     selectedUse === use
-                      ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
-                      : 'border-white/[0.12] text-neutral-400 hover:text-white'
+                      ? 'border-[#a83228] dark:border-[#e6b35a] bg-[#a83228]/10 dark:bg-[#e6b35a]/15 text-[#0e2418] dark:text-[#f5f0e6] font-bold'
+                      : 'border-[#0e2418]/20 dark:border-[#f5f0e6]/15 text-[#0e2418]/70 dark:text-[#b8b09f] hover:text-[#0e2418] dark:hover:text-[#f5f0e6]'
                   }`}
                 >
                   {use}
@@ -120,7 +120,7 @@ export default function BuyerListings({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
             aria-label="Sort parcels"
-            className="bg-[#0a0e0d] border border-white/[0.16] px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-neutral-200 focus:border-emerald-400 focus:outline-none"
+            className="bg-white dark:bg-[#08130e] border border-[#0e2418]/25 dark:border-[#f5f0e6]/20 rounded-sm px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-[#0e2418] dark:text-[#f5f0e6] focus:border-[#a83228] dark:focus:border-[#e6b35a] focus:outline-none"
           >
             <option value="NEWEST">Sort: Newest</option>
             <option value="PRICE_ASC">Price: Low → High</option>
@@ -132,7 +132,7 @@ export default function BuyerListings({
 
       {visibleListings.length === 0 ? (
         ready ? (
-          <div className="bg-[#060a08]/85 backdrop-blur-md border border-white/[0.12] p-10 text-sm text-neutral-300">
+          <div className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-10 text-sm text-[#0e2418]/80 dark:text-[#d5cec0]">
             No live parcels match your filter. New admin-verified listings appear here automatically.
           </div>
         ) : null
@@ -143,67 +143,67 @@ export default function BuyerListings({
             return (
               <article
                 key={plot.id}
-                className="p-6 bg-[#060a08]/86 backdrop-blur-md border border-white/[0.14] hover:border-emerald-400/50 transition-colors flex flex-col justify-between gap-6 shadow-[0_12px_36px_rgba(0,0,0,0.4)]"
+                className="p-6 bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm hover:border-[#a83228] dark:hover:border-[#e6b35a]/60 transition-colors flex flex-col justify-between gap-6"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] text-neutral-400 tracking-[0.2em]">
+                    <span className="font-mono text-[10px] text-[#0e2418]/60 dark:text-[#b8b09f] tracking-[0.2em]">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#a83228] dark:text-[#e6b35a]">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       Admin-verified
                     </span>
                   </div>
 
                   <div>
-                    <h3 className="text-xl font-bold text-white tracking-tight leading-snug line-clamp-2">
+                    <h3 className="text-xl font-bold text-[#0e2418] dark:text-[#f5f0e6] tracking-tight leading-snug line-clamp-2">
                       {plot.title}
                     </h3>
-                    <p className="text-xs text-neutral-300 mt-1 line-clamp-1 inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-emerald-400/80 shrink-0" />
+                    <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0] mt-1 line-clamp-1 inline-flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-[#a83228] dark:text-[#e6b35a] shrink-0" />
                       {plot.locationName}
                     </p>
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-y-3 gap-x-4 pt-4 border-t border-white/[0.1] text-xs">
+                  <dl className="grid grid-cols-2 gap-y-3 gap-x-4 pt-4 border-t border-[#0e2418]/15 dark:border-[#f5f0e6]/15 text-xs">
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                         Area
                       </dt>
-                      <dd className="font-mono text-white mt-0.5 tabular-nums">{areaHa} ha</dd>
+                      <dd className="font-mono text-[#0e2418] dark:text-[#f5f0e6] mt-0.5 tabular-nums">{areaHa} ha</dd>
                     </div>
                     <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                         Land use
                       </dt>
-                      <dd className="text-neutral-200 mt-0.5">{plot.landUse || '—'}</dd>
+                      <dd className="text-[#0e2418]/85 dark:text-[#d5cec0] mt-0.5">{plot.landUse || '—'}</dd>
                     </div>
                     <div className="col-span-2">
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                         Approx. local unit
                       </dt>
-                      <dd className="font-mono text-[11px] text-neutral-300 mt-0.5">
+                      <dd className="font-mono text-[11px] text-[#0e2418]/80 dark:text-[#d5cec0] mt-0.5">
                         {formatRopani(areaHa)} · {formatBigha(areaHa)}
                       </dd>
                     </div>
                   </dl>
                 </div>
 
-                <div className="pt-4 border-t border-white/[0.1] space-y-3">
+                <div className="pt-4 border-t border-[#0e2418]/15 dark:border-[#f5f0e6]/15 space-y-3">
                   <div className="flex items-end justify-between gap-2">
                     <div>
-                      <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400 mb-0.5">
+                      <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418]/60 dark:text-[#b8b09f] mb-0.5">
                         Asking price
                       </span>
-                      <span className="font-mono text-lg font-extrabold text-white tabular-nums">
+                      <span className="font-mono text-lg font-extrabold text-[#0e2418] dark:text-[#f5f0e6] tabular-nums">
                         {plot.price != null ? `Rs ${plot.price.toLocaleString()}` : 'On request'}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setPreviewPlot(plot)}
-                      className="px-3 py-1.5 border border-white/[0.2] hover:border-emerald-400 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-200 hover:text-emerald-300 transition-colors"
+                      className="px-3 py-1.5 rounded-sm border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 hover:border-[#a83228] dark:hover:border-[#e6b35a] font-mono text-[10px] uppercase tracking-[0.14em] text-[#0e2418] dark:text-[#f5f0e6] transition-colors"
                     >
                       View plot
                     </button>
@@ -213,7 +213,7 @@ export default function BuyerListings({
                     type="button"
                     onClick={() => onInquire(plot.id)}
                     disabled={inquiringId === plot.id}
-                    className="w-full inline-flex items-center justify-center gap-1.5 bg-emerald-400 text-black font-bold px-4 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-40"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-sm bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] font-bold px-4 py-2.5 text-xs uppercase tracking-[0.12em] hover:bg-[#193d29] dark:hover:bg-[#f5f0e6] transition-colors disabled:opacity-40"
                   >
                     <span>{inquiringId === plot.id ? 'Opening thread…' : 'Inquire — message owner'}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
@@ -235,25 +235,25 @@ export default function BuyerListings({
           onClick={() => setPreviewPlot(null)}
         >
           <div
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#060a08] border border-white/[0.2] shadow-[0_24px_80px_rgba(0,0,0,0.85)] p-6 space-y-5"
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/25 dark:border-[#f5f0e6]/20 rounded-sm shadow-[0_24px_80px_rgba(0,0,0,0.65)] p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-white/[0.12] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/15 pb-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-300 mb-1">
+                <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#a83228] dark:text-[#e6b35a] mb-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   Admin-verified parcel
                 </div>
-                <h3 className="text-2xl font-extrabold text-white tracking-tight">
+                <h3 className="text-2xl font-extrabold text-[#0e2418] dark:text-[#f5f0e6] tracking-tight">
                   {previewPlot.title}
                 </h3>
-                <p className="text-xs text-neutral-300 mt-0.5">{previewPlot.locationName}</p>
+                <p className="text-xs text-[#0e2418]/75 dark:text-[#d5cec0] mt-0.5">{previewPlot.locationName}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewPlot(null)}
                 aria-label="Close preview"
-                className="p-1.5 border border-white/[0.15] text-neutral-300 hover:text-white hover:border-white/40"
+                className="p-1.5 rounded-sm border border-[#0e2418]/25 dark:border-[#f5f0e6]/25 text-[#0e2418] dark:text-[#f5f0e6] hover:border-[#a83228] dark:hover:border-[#e6b35a]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -261,47 +261,47 @@ export default function BuyerListings({
 
             <ParcelPreviewMap plot={previewPlot} />
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-y border-white/[0.1] py-3.5 font-mono text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-y border-[#0e2418]/15 dark:border-[#f5f0e6]/15 py-3.5 font-mono text-xs">
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                   Measured area
                 </span>
-                <strong className="text-white">{previewMeta.areaHa} ha</strong>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">{previewMeta.areaHa} ha</strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                   Perimeter
                 </span>
-                <strong className="text-white">
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">
                   {previewMeta.perimeterM != null
                     ? `${previewMeta.perimeterM.toLocaleString()} m`
                     : '—'}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                   Hill (est.)
                 </span>
-                <strong className="text-neutral-200">{previewMeta.ropani}</strong>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">{previewMeta.ropani}</strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase tracking-[0.14em] text-neutral-400">
+                <span className="block text-[10px] uppercase tracking-[0.14em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                   Terai (est.)
                 </span>
-                <strong className="text-neutral-200">{previewMeta.bigha}</strong>
+                <strong className="text-[#0e2418] dark:text-[#f5f0e6]">{previewMeta.bigha}</strong>
               </div>
             </div>
 
             {previewPlot.description && (
-              <p className="text-sm text-neutral-300 leading-relaxed">{previewPlot.description}</p>
+              <p className="text-sm text-[#0e2418]/80 dark:text-[#d5cec0] leading-relaxed">{previewPlot.description}</p>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
               <div>
-                <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-neutral-400">
+                <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-[#0e2418]/60 dark:text-[#b8b09f]">
                   Asking price · {previewPlot.owner?.name || 'Verified owner'}
                 </span>
-                <span className="font-mono text-2xl font-extrabold text-emerald-300">
+                <span className="font-mono text-2xl font-extrabold text-[#a83228] dark:text-[#e6b35a]">
                   {previewPlot.price != null
                     ? `Rs ${previewPlot.price.toLocaleString()} NPR`
                     : 'Price on request'}
@@ -311,7 +311,7 @@ export default function BuyerListings({
                 type="button"
                 onClick={() => onInquire(previewPlot.id)}
                 disabled={inquiringId === previewPlot.id}
-                className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-6 py-3 text-xs uppercase tracking-[0.14em] hover:bg-emerald-300 transition-colors disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] font-bold px-6 py-3 text-xs uppercase tracking-[0.14em] hover:bg-[#193d29] dark:hover:bg-[#f5f0e6] transition-colors disabled:opacity-40"
               >
                 <span>{inquiringId === previewPlot.id ? 'Opening…' : 'Inquire now'}</span>
                 <ArrowUpRight className="w-4 h-4" />

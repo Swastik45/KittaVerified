@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const cspDirectives = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com",
   "style-src 'self' 'unsafe-inline' https://unpkg.com",
   "img-src 'self' data: blob: https://*.arcgisonline.com https://*.tile.openstreetmap.org https://*.supabase.co",
   "font-src 'self' data:",

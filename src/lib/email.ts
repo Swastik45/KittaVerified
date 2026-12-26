@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { escapeHtml, type ValidatedContact } from '@/lib/contact';
 
 const RESERVED_EMAIL_DOMAINS = new Set([
   'example.com',
@@ -122,6 +123,79 @@ export async function sendOtpEmail(
   } catch (error: any) {
     console.error('Failed to send email via SMTP, logging OTP code to console fallback:', error?.message);
     logDevOtp();
+    return { sent: false, devMode: true };
+  }
+}
+
+const DEFAULT_CONTACT_RECIPIENT = 'psamarpaudel@gmail.com';
+
+/**
+ * Sends a contact inquiry email to the site owner using Nodemailer.
+ * Falls back cleanly to dev console logging when SMTP variables are unset.
+ */
+export async function sendContactEmail(
+  inquiry: ValidatedContact
+): Promise<{ sent: boolean; devMode?: boolean }> {
+  const recipient = process.env.CONTACT_EMAIL || DEFAULT_CONTACT_RECIPIENT;
+  const host = process.env.SMTP_HOST;
+  const port = process.env.SMTP_PORT || '587';
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || '"KittaVerified Contact" <noreply@kittaverified.com>';
+
+  const logDevContact = () => {
+    console.log('\n' + '='.repeat(54));
+    console.log('       KITTAVERIFIED CONTACT INQUIRY (DEV MODE)');
+    console.log('='.repeat(54));
+    console.log(`To:       ${recipient}`);
+    console.log(`Topic:    ${inquiry.topic}`);
+    console.log(`Name:     ${inquiry.name}`);
+    console.log(`Contact:  ${inquiry.contact} (${inquiry.contactType})`);
+    console.log(`Message:  ${inquiry.message}`);
+    console.log('='.repeat(54) + '\n');
+  };
+
+  if (!host || !user || !pass) {
+    logDevContact();
+    return { sent: false, devMode: true };
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port: parseInt(port, 10),
+    secure: parseInt(port, 10) === 465,
+    auth: { user, pass },
+  });
+
+  const safeName = escapeHtml(inquiry.name);
+  const safeContact = escapeHtml(inquiry.contact);
+  const safeTopic = escapeHtml(inquiry.topic);
+  const safeMessage = escapeHtml(inquiry.message).replace(/\n/g, '<br />');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #f4efe4; color: #0e2418; border: 1px solid #0e2418;">
+      <p style="font-family: monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #a83228; margin: 0 0 8px;">KittaVerified · Contact Inquiry</p>
+      <h2 style="margin: 0 0 16px; font-size: 20px;">${safeTopic}</h2>
+      <p style="margin: 4px 0; font-size: 14px;"><strong>Name:</strong> ${safeName}</p>
+      <p style="margin: 4px 0 16px; font-size: 14px;"><strong>${inquiry.contactType === 'email' ? 'Email' : 'Phone'}:</strong> ${safeContact}</p>
+      <div style="padding: 16px; background: #ffffff; border: 1px solid rgba(14,36,24,0.2); font-size: 14px; line-height: 1.6;">
+        ${safeMessage}
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from,
+      to: recipient,
+      replyTo: inquiry.contactType === 'email' ? inquiry.contact : undefined,
+      subject: `[KittaVerified] ${inquiry.topic} — ${inquiry.name}`,
+      html,
+    });
+    return { sent: true };
+  } catch (error: any) {
+    console.error('Failed to send contact email via SMTP, logging to console fallback:', error?.message);
+    logDevContact();
     return { sent: false, devMode: true };
   }
 }

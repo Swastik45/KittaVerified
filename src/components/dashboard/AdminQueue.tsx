@@ -183,27 +183,27 @@ export default function AdminQueue({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 bg-[#060a08]/78 backdrop-blur-md border border-white/[0.12] px-6 py-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm px-6 py-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-300 mb-1">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#a83228] dark:text-[#e6b35a] mb-1">
             Audit docket
           </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0e2418] dark:text-[#f5f0e6]">
             {sectionTitle}
           </h2>
         </div>
-        <span className="font-mono text-xs uppercase tracking-[0.16em] text-neutral-300">
+        <span className="font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0e2418]/70 dark:text-[#d5cec0]">
           {listings.length} record{listings.length === 1 ? '' : 's'}
         </span>
       </div>
 
       {listings.length === 0 ? (
         ready ? (
-          <div className="bg-[#060a08]/85 backdrop-blur-md border border-white/[0.12] p-10 space-y-1.5">
-            <p className="text-xl font-bold text-white">
+          <div className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-10 space-y-1.5">
+            <p className="text-xl font-bold text-[#0e2418] dark:text-[#f5f0e6]">
               {mode === 'PENDING' ? 'Queue clear.' : 'No parcels in this view.'}
             </p>
-            <p className="text-sm text-neutral-300">
+            <p className="text-sm text-[#0e2418]/75 dark:text-[#d5cec0]">
               {mode === 'PENDING'
                 ? 'New parcel submissions will appear here for document review and sign-off.'
                 : 'Switch tabs above to inspect other parcel records.'}
@@ -237,40 +237,40 @@ export default function AdminQueue({
             return (
               <article
                 key={plot.id}
-                className="bg-[#060a08]/88 backdrop-blur-md border border-white/[0.15] p-6 sm:p-8 space-y-6 shadow-[0_16px_48px_rgba(0,0,0,0.45)]"
+                className="bg-[#faf7f0] dark:bg-[#0d1d16] border border-[#0e2418]/20 dark:border-[#f5f0e6]/15 rounded-sm p-6 sm:p-8 space-y-6"
               >
                 {/* Header row */}
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.12] pb-5">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#0e2418]/15 dark:border-[#f5f0e6]/15 pb-5">
                   <div className="flex gap-4 min-w-0">
-                    <span className="font-mono text-sm font-bold text-emerald-300 pt-1 tabular-nums shrink-0">
+                    <span className="font-mono text-sm font-bold text-[#a83228] dark:text-[#e6b35a] pt-1 tabular-nums shrink-0">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em]">
                         <span
-                          className={`px-2 py-0.5 border ${
+                          className={`px-2 py-0.5 border rounded-sm font-bold ${
                             plot.status === 'VERIFIED'
-                              ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                              ? 'border-emerald-600/40 dark:border-emerald-400/50 bg-emerald-600/10 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                               : plot.status === 'REJECTED'
-                                ? 'border-red-400/50 bg-red-500/15 text-red-200'
-                                : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+                                ? 'border-[#a83228]/50 dark:border-red-400/50 bg-[#a83228]/10 dark:bg-red-500/15 text-[#a83228] dark:text-red-200'
+                                : 'border-amber-600/45 dark:border-amber-400/40 bg-amber-500/15 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200'
                           }`}
                         >
                           {plot.listingStatus || plot.status}
                         </span>
-                        <span className="text-neutral-400">{plot.landParcelId || 'PENDING ID'}</span>
+                        <span className="text-[#0e2418]/65 dark:text-[#b8b09f]">{plot.landParcelId || 'PENDING ID'}</span>
                       </div>
-                      <h3 className="text-2xl font-bold text-white tracking-tight">{plot.title}</h3>
-                      <p className="text-sm text-neutral-300">
+                      <h3 className="text-2xl font-bold text-[#0e2418] dark:text-[#f5f0e6] tracking-tight">{plot.title}</h3>
+                      <p className="text-sm text-[#0e2418]/75 dark:text-[#d5cec0]">
                         {plot.owner?.name} ({plot.owner?.email}) · {plot.locationName}
                       </p>
                     </div>
                   </div>
                   <div className="font-mono text-sm tabular-nums text-right">
-                    <div className="text-white font-bold">
+                    <div className="text-[#0e2418] dark:text-[#f5f0e6] font-bold">
                       {drawnHa} ha · {plot.landUse || '—'}
                     </div>
-                    <div className="text-xs text-neutral-400 mt-0.5">
+                    <div className="text-xs text-[#0e2418]/65 dark:text-[#b8b09f] mt-0.5">
                       {plot.latitude.toFixed(4)}°, {plot.longitude.toFixed(4)}°
                     </div>
                   </div>
@@ -278,8 +278,8 @@ export default function AdminQueue({
 
                 {/* Show recorded rejection reason on rejected parcels */}
                 {plot.status === 'REJECTED' && rejectionText && (
-                  <div className="border-l-2 border-red-400 bg-red-500/[0.08] px-4 py-3 text-sm text-red-100">
-                    <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-red-300 mb-1">
+                  <div className="border-l-2 border-[#a83228] dark:border-red-400 bg-[#a83228]/10 px-4 py-3 text-sm text-[#a83228] dark:text-red-100">
+                    <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] mb-1">
                       Rejection reason
                     </span>
                     {rejectionText}
@@ -289,8 +289,8 @@ export default function AdminQueue({
                 {/* Cadastral summary + inspect trigger */}
                 {plot.landVerification && (
                   <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-4 bg-white/[0.04] border border-white/[0.1] px-4 py-3.5">
-                      <div className="font-mono text-xs sm:text-sm text-neutral-100">
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-[#f4efe4]/70 dark:bg-[#08130e] border border-[#0e2418]/15 dark:border-[#f5f0e6]/15 rounded-sm px-4 py-3.5">
+                      <div className="font-mono text-xs sm:text-sm text-[#0e2418] dark:text-[#f5f0e6]">
                         {plot.landVerification.district}, {plot.landVerification.municipality} · Ward{' '}
                         {plot.landVerification.wardNo} · Kitta {plot.landVerification.kittaNo}
                         {plot.landVerification.sheetNo ? ` · Sheet ${plot.landVerification.sheetNo}` : ''}
@@ -299,7 +299,7 @@ export default function AdminQueue({
                         type="button"
                         onClick={() => handleLoadVerification(plot.id)}
                         disabled={loadingId === plot.id}
-                        className="inline-flex items-center gap-2 bg-emerald-400 text-black font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-emerald-300 transition-colors disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-sm bg-[#0e2418] dark:bg-[#e6b35a] text-[#f4efe4] dark:text-[#08130e] font-bold px-4 py-2 text-xs uppercase tracking-[0.12em] hover:bg-[#193d29] dark:hover:bg-[#f5f0e6] transition-colors disabled:opacity-50"
                       >
                         {loadingId === plot.id ? (
                           <>
@@ -322,10 +322,10 @@ export default function AdminQueue({
                         return (
                           <div
                             key={key}
-                            className={`flex items-center justify-between px-3 py-2 border text-xs ${
+                            className={`flex items-center justify-between px-3 py-2 border rounded-sm text-xs ${
                               present
-                                ? 'border-emerald-400/30 bg-emerald-500/[0.08] text-emerald-100'
-                                : 'border-red-400/30 bg-red-500/[0.08] text-red-200'
+                                ? 'border-emerald-600/35 dark:border-emerald-400/30 bg-emerald-600/10 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-100'
+                                : 'border-[#a83228]/35 dark:border-red-400/30 bg-[#a83228]/10 dark:bg-red-500/10 text-[#a83228] dark:text-red-200'
                             }`}
                           >
                             <span className="font-medium">{label}</span>

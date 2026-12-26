@@ -99,7 +99,8 @@ check('no getPublicUrl usage in uploads', uploadSources.every((s) => !s.includes
 //    with the mobile URL bar → phantom extra scroll + reflow while scrolling)
 const landing = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8');
 check('landing sections use stable 100svh (not 100dvh/100vh)', landing.includes('100svh') && !landing.includes('[100dvh]'));
-check('landing sections are tagged for camera anchors', landing.includes('data-world-section'));
+const valley = readFileSync(join(ROOT, 'src/app/valley/page.tsx'), 'utf8');
+check('3D valley demo sections are tagged for camera anchors', valley.includes('data-world-section'));
 check('landing has no hard opacity clamps (no scroll pops)', !landing.includes('opacity = 1;'));
 
 // 9. LandWorld scene regressions
@@ -177,8 +178,8 @@ check('all Nominatim requests ask for English names', missingAcceptLanguage.leng
 // 15. Persistent 3D world never unmounts across '/' <-> inner routes (zero black flash)
 const persistentWorld = readFileSync(join(ROOT, 'src/components/layout/PersistentWorld.tsx'), 'utf8');
 check(
-  'PersistentWorld stays mounted on / (never returns null on landing)',
-  !persistentWorld.includes('if (pathname === \'/\') return null;') && persistentWorld.includes('ambient={!isLanding}')
+  'PersistentWorld keeps landing pure 2D (3D lives on-demand at /valley)',
+  !persistentWorld.includes('LandWorld') && valley.includes('LandWorld')
 );
 check(
   'LandWorld uses ambientRef so toggling ambient never rebuilds WebGL',
