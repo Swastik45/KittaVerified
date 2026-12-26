@@ -111,7 +111,7 @@ check('LandWorld uses modular free-roam player controller', landWorld.includes('
 check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
 check(
   'LandWorld uses Kathmandu Valley landmarks and instanced forest',
-  landWorld.includes('buildStupa(') &&
+  landWorld.includes('buildPlayerScaledStupa(') &&
     landWorld.includes('buildPagodaTemple(') &&
     landWorld.includes('buildHimalayanRange(') &&
     landWorld.includes('buildSuspensionBridge(') &&

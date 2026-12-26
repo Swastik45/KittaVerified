@@ -39,6 +39,7 @@ import { buildInstancedForest } from '@/components/world/valleyForest';
 import { createPlayerController } from '@/components/world/valleyPlayerController';
 import { ValleyChunkStreamer } from '@/components/world/valleyChunks';
 import { ValleyAudioEngine } from '@/components/world/valleyAudio';
+import { buildPlayerScaledStupa } from '@/components/world/valleyStupa';
 import type {
   BoxCollider,
   BridgeDeck,
@@ -696,55 +697,37 @@ export default function LandWorld({
       );
     });
 
-    // Swayambhunath Stupa Sanctuary (exact scaled dimensions: scale = 1.42)
-    // Climb all 4 stone staircases onto Tier 1 -> Tier 2 -> Tier 3, walk 360° around the solid dome!
-    const stupaScale = 1.42;
+    // Swayambhunath Stupa — single-source-of-truth player-scaled rebuild
+    // Every visual tier, step & dome shares the exact same numbers as its physics!
     const stupaZ = -176;
-    const stupaY = terrainHeight(0, stupaZ) + 0.08;
-    const stupa = buildStupa(ktmMats, stupaScale);
-    stupa.position.set(0, stupaY, stupaZ);
-    scene.add(stupa);
-
-    // Solid whitewashed inner dome blocks walking through/under the stupa dome
-    registerObstacle(0, stupaZ, 4.7 * stupaScale);
-
-    // 3 exact walkable stepped plinth terraces (matched to gold-trim top heights + bevel)
-    walkablePlatforms.push(
-      { x: 0, z: stupaZ, halfW: 6.75 * stupaScale, halfD: 6.75 * stupaScale, rotY: 0, topY: stupaY + 0.62 * stupaScale },
-      { x: 0, z: stupaZ, halfW: 5.75 * stupaScale, halfD: 5.75 * stupaScale, rotY: 0, topY: stupaY + 1.52 * stupaScale },
-      { x: 0, z: stupaZ, halfW: 4.75 * stupaScale, halfD: 4.75 * stupaScale, rotY: 0, topY: stupaY + 2.38 * stupaScale }
+    const stupaY = terrainHeight(0, stupaZ);
+    const stupaBuilt = buildPlayerScaledStupa(
+      0,
+      stupaY,
+      stupaZ,
+      {
+        stoneMat: ktmMats.stoneMat,
+        whitewashMat: ktmMats.whitewashMat,
+        goldMat: ktmMats.goldMat,
+        eyeMat: ktmMats.eyeMat,
+      },
+      track
     );
+    scene.add(stupaBuilt.group);
+    walkablePlatforms.push(...stupaBuilt.platforms);
+    walkableRamps.push(...stupaBuilt.ramps);
+    registerObstacle(0, stupaZ, stupaBuilt.domeRadius + 0.15);
 
-    // 4 exact climbable stone staircases matched 1:1 to buildStupa (ground -> Tier 2 top 1.49 * s)
-    const stairOuter = (6.55 + 9 * 0.34) * stupaScale;
-    const stairInner = 6.55 * stupaScale;
-    const stairLen = stairOuter - stairInner;
-    const stairMidDist = stairInner + stairLen * 0.5;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      const sx = Math.sin(a) * stairMidDist;
-      const sz = stupaZ + Math.cos(a) * stairMidDist;
-      walkableRamps.push({
-        x: sx,
-        z: sz,
-        halfW: 1.48 * stupaScale,
-        halfLen: stairLen * 0.5,
-        rotY: a,
-        lowY: stupaY + 0.16 * stupaScale,
-        highY: stupaY + 1.52 * stupaScale,
-      });
-    }
-
-    addNightLantern(0, stupaY + 13.5, stupaZ, 3.8, 42);
+    addNightLantern(0, stupaY + 14.2, stupaZ, 3.8, 42);
     addWaypoint(
       'swayambhunath',
       'Swayambhunath Stupa',
       'SANCTUARY SUMMIT',
-      'Climb any of the 4 stone staircases onto the sacred terraces overlooking the entire Kathmandu Valley.',
+      'Climb all 3 grand stone staircases from the ground right up onto the wide dome promenade overlooking Kathmandu Valley.',
       0,
       stupaZ,
       0,
-      -159,
+      -156,
       '#ffe8a3'
     );
 
