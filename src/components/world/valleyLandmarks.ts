@@ -78,12 +78,17 @@ export function buildPlayerScaledHouse(
   floor.castShadow = true;
   group.add(floor);
 
-  // Front entrance steps facing +Z
-  const stepA = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.22, 0.5)), mats.stoneMat);
-  stepA.position.set(0, 0.11, D * 0.5 + 0.55);
+  // Front entrance steps facing +Z — extend 1.6m down into ground so they NEVER float above air
+  const stepBase = -1.6;
+  const stepAH = 0.22 - stepBase;
+  const stepA = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, stepAH, 0.52)), mats.stoneMat);
+  stepA.position.set(0, stepBase + stepAH * 0.5, D * 0.5 + 0.58);
+  stepA.castShadow = stepA.receiveShadow = true;
   group.add(stepA);
-  const stepB = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 0.42, 0.45)), mats.stoneMat);
-  stepB.position.set(0, 0.21, D * 0.5 + 0.16);
+  const stepBH = 0.42 - stepBase;
+  const stepB = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, stepBH, 0.48)), mats.stoneMat);
+  stepB.position.set(0, stepBase + stepBH * 0.5, D * 0.5 + 0.16);
+  stepB.castShadow = stepB.receiveShadow = true;
   group.add(stepB);
 
   const wallY = plinthH + wallH * 0.5;
@@ -206,6 +211,17 @@ export function buildPlayerScaledPati(
   skirt.position.y = -1.0;
   group.add(skirt);
 
+  // Grounded front step landing along the entire Pati front (+Z) so nothing floats
+  const patiStepBase = -1.6;
+  const patiStepH = 0.26 - patiStepBase;
+  const patiStep = new THREE.Mesh(
+    track(new THREE.BoxGeometry(W - 0.4, patiStepH, 0.55)),
+    mats.stoneMat
+  );
+  patiStep.position.set(0, patiStepBase + patiStepH * 0.5, D * 0.5 + 0.28);
+  patiStep.receiveShadow = true;
+  group.add(patiStep);
+
   const deck = new THREE.Mesh(track(new THREE.BoxGeometry(W, deckH, D)), mats.brickMat);
   deck.position.y = deckH * 0.5;
   deck.receiveShadow = true;
@@ -279,8 +295,9 @@ export function buildPlayerScaledDharahara(
   const plazaSz = 9.6;
   const plazaH = 0.72;
 
-  const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz + 0.4, 2.8, plazaSz + 0.4)), mats.stoneMat);
-  skirt.position.y = -1.4;
+  // Use exact terrain height for Dharahara plaza base — skirt goes -2.8m down so nothing floats!
+  const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz + 0.4, 3.6, plazaSz + 0.4)), mats.stoneMat);
+  skirt.position.y = -1.8;
   group.add(skirt);
 
   const plaza = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz, plazaH, plazaSz)), mats.stoneMat);
@@ -288,11 +305,14 @@ export function buildPlayerScaledDharahara(
   plaza.receiveShadow = plaza.castShadow = true;
   group.add(plaza);
 
-  // Clean wide front steps facing south (+Z)
+  // Clean wide front steps facing south (+Z) — grounded 1.8m down so NO step ever floats in mid-air
+  const dhStepBase = -1.8;
   for (let i = 0; i < 4; i++) {
-    const h = (i + 1) * (plazaH / 4);
-    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, h, 0.42)), mats.stoneMat);
-    st.position.set(0, h * 0.5, plazaSz * 0.5 + (3 - i) * 0.4 + 0.21);
+    const top = (i + 1) * (plazaH / 4);
+    const h = top - dhStepBase;
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, h, 0.46)), mats.stoneMat);
+    st.position.set(0, dhStepBase + h * 0.5, plazaSz * 0.5 + (3 - i) * 0.42 + 0.21);
+    st.castShadow = st.receiveShadow = true;
     group.add(st);
   }
 
