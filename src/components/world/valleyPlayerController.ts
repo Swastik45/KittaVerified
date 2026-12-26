@@ -382,6 +382,7 @@ export function createPlayerController(
   let autoClimbDir: 1 | -1 | 0 = 0;
   let autoClimbU = 0;
   let autoClimbGrace = 0;
+  let autoClimbCooldown = 0;
 
   const tryToggleTowerClimb = (): boolean => {
     if (!indoorZone || !spiralStair) return false;
@@ -697,25 +698,47 @@ export function createPlayerController(
       const moving = inputMag > 0.02;
       if (moving) moveDir.normalize();
 
-      // Guided real-step spiral climb inside Dharahara (press E to walk smoothly UP or DOWN; WASD cancels anytime)
+      if (autoClimbCooldown > 0) autoClimbCooldown -= delta;
+
+      // Auto-trigger smooth animated spiral climb UP on BOTH PC & mobile when walking inside the south doorway!
+      if (
+        autoClimbDir === 0 &&
+        autoClimbCooldown <= 0 &&
+        moving &&
+        spiralStair &&
+        indoorZone &&
+        position.y < indoorZone.baseY + 2.2
+      ) {
+        const enterDist = Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z);
+        if (enterDist < indoorZone.innerR - 0.8 && enterDist > indoorZone.coreR + 0.35) {
+          autoClimbDir = 1;
+          autoClimbU = 0;
+          autoClimbGrace = 0.5;
+        }
+      }
+
+      // Guided real-step spiral climb inside Dharahara (press E or tap action button; WASD cancels anytime)
       if (autoClimbDir !== 0 && spiralStair && indoorZone) {
         if (autoClimbGrace > 0) autoClimbGrace -= delta;
         if (moving && autoClimbGrace <= 0) {
           autoClimbDir = 0;
+          autoClimbCooldown = 1.6;
         } else {
           autoClimbU += autoClimbDir * delta * 0.145;
           if (autoClimbDir > 0 && autoClimbU >= 1) {
             autoClimbDir = 0;
+            autoClimbCooldown = 2.5;
             // Step cleanly onto the solid east balcony landing facing out across the valley
-            position.set(indoorZone.x + 1.8, spiralStair.topY + 0.02, indoorZone.z + 2.8);
+            position.set(indoorZone.x + 2.0, spiralStair.topY + 0.02, indoorZone.z + 2.8);
             yaw = Math.PI * 0.5;
             pitch = -0.08;
             grounded = true;
             verticalVel = 0;
           } else if (autoClimbDir < 0 && autoClimbU <= 0) {
             autoClimbDir = 0;
+            autoClimbCooldown = 3.2;
             // Step cleanly out the wide south entrance onto the stone plaza
-            position.set(indoorZone.x, spiralStair.baseY + 0.02, indoorZone.z + indoorZone.innerR + 0.9);
+            position.set(indoorZone.x, spiralStair.baseY + 0.02, indoorZone.z + indoorZone.innerR + 1.2);
             yaw = Math.PI;
             pitch = -0.06;
             grounded = true;

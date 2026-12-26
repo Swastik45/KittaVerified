@@ -486,11 +486,20 @@ export function buildPlayerScaledDharahara(
     }
   }
 
-  // Authentic Dharahara multi-tier gilded cornice bands wrapping the white exterior
+  // Solid circular stone interior floor sealing the base seam (zero grass peeking through!)
+  const interiorFloor = new THREE.Mesh(
+    track(new THREE.CircleGeometry(innerR + 0.35, 36)),
+    mats.stoneMat
+  );
+  interiorFloor.rotation.x = -Math.PI * 0.5;
+  interiorFloor.position.y = plazaH + 0.01;
+  interiorFloor.receiveShadow = true;
+  group.add(interiorFloor);
+
+  // Authentic Dharahara multi-tier gilded cornice bands aligned ONLY with solid wall piers (never crossing windows!)
   for (const [by, br] of [
     [plazaH + lowerH, innerR + 0.42],
-    [plazaH + 7.8, innerR + 0.38],
-    [plazaH + 12.6, innerR + 0.38],
+    [plazaH + lowerH + 5.8, innerR + 0.4],
     [balconyLocalY - 0.36, innerR + 0.52],
   ]) {
     const band = new THREE.Mesh(
@@ -643,21 +652,21 @@ export function buildPlayerScaledDharahara(
     group.add(curb);
   }
 
-  // Grounded brass signpost holding "STAIRS DOWN ↓" right beside the open EAST landing (x = 0)
+  // Grounded brass signpost holding "E · STAIRS DOWN ↓" clearly visible beside the east arrival landing
   const signPost = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(0.05, 0.06, 1.55, 8)),
+    track(new THREE.CylinderGeometry(0.05, 0.06, 1.85, 8)),
     mats.goldMat
   );
-  signPost.position.set(0.35, balconyLocalY + 0.775, hatchMinZ + 0.15);
+  signPost.position.set(0.55, balconyLocalY + 0.925, hatchMinZ + 0.15);
   group.add(signPost);
 
   const downTex = makeStairSignTexture('E · STAIRS DOWN ↓', track);
   const downSign = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1.85, 0.56)),
+    track(new THREE.PlaneGeometry(1.95, 0.58)),
     track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))
   );
-  downSign.position.set(0.35, balconyLocalY + 1.55, hatchMinZ + 0.15);
-  downSign.rotation.y = Math.PI * 0.5; // faces east toward the open landing & balcony
+  downSign.position.set(0.55, balconyLocalY + 1.85, hatchMinZ + 0.15);
+  downSign.rotation.y = Math.PI * 0.42; // angled cleanly toward arrival landing & panoramic balcony
   group.add(downSign);
 
   // Authentic real-Dharahara 8-column Mughal domed pavilion (Burj) perched cleanly on the central core
