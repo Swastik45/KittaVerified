@@ -8,6 +8,7 @@ import type {
   WalkableRamp,
 } from './valleyTypes';
 import type { LandmarkBuildResult, LandmarkMats } from './valleyLandmarks';
+import { terrainHeight } from './valleyTerrain';
 
 type DisposableItem = { dispose: () => void };
 
@@ -109,19 +110,25 @@ export function buildPlayerScaledDharahara(
   baseCollar.position.y = plazaH + 0.17;
   group.add(baseCollar);
 
-  // Grounded stone approach slab descending gently south (+Z) straight into the grass
-  const rampLen = 2.6;
-  const rampDrop = 0.95;
+  // Sleek stone approach path computed from the EXACT terrain height at the foot of the doorway
+  // (connects the doorway threshold smoothly into the grass — zero chunky stump, zero floating!)
+  const rampLen = 4.2;
+  const footZ = worldZ + baseOuterR + rampLen - 0.2;
+  const footGroundLocalY = terrainHeight(worldX, footZ) - baseY;
+  const rampDrop = Math.max(0.2, plazaH - (footGroundLocalY - 0.06));
+  const rampHyp = Math.hypot(rampLen, rampDrop);
+  const rampSlabThick = 0.22;
+  const rampAngle = Math.atan2(rampDrop, rampLen);
   const rampBlock = new THREE.Mesh(
-    track(new THREE.BoxGeometry(4.6, foundationDepth, rampLen)),
+    track(new THREE.BoxGeometry(4.2, rampSlabThick, rampHyp)),
     mats.stoneMat
   );
   rampBlock.position.set(
     0,
-    plazaH - rampDrop * 0.5 - foundationDepth * 0.5,
-    baseOuterR + rampLen * 0.5 - 0.15
+    plazaH - rampDrop * 0.5 - Math.cos(rampAngle) * rampSlabThick * 0.5,
+    baseOuterR + rampLen * 0.5 - 0.2
   );
-  rampBlock.rotation.x = Math.atan2(rampDrop, rampLen);
+  rampBlock.rotation.x = rampAngle;
   rampBlock.castShadow = rampBlock.receiveShadow = true;
   group.add(rampBlock);
 
@@ -513,9 +520,9 @@ export function buildPlayerScaledDharahara(
   const ramps: WalkableRamp[] = [
     {
       x: worldX,
-      z: worldZ + baseOuterR + rampLen * 0.5 - 0.15,
-      halfW: 2.35,
-      halfLen: rampLen * 0.52,
+      z: worldZ + baseOuterR + rampLen * 0.5 - 0.2,
+      halfW: 2.2,
+      halfLen: rampLen * 0.54,
       rotY: 0,
       lowY: baseY + plazaH - rampDrop,
       highY: baseY + plazaH,
