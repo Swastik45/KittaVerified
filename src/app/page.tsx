@@ -190,7 +190,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[0] = el;
             }}
-            className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/72 backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
+            className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/88 sm:bg-[#071a10]/72 sm:backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
           >
             <span className="inline-flex items-center rounded-md border border-[#c49f59]/65 bg-[#0e2a1c]/90 px-2.5 py-1 font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-[#ffe8a3] shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
               Nepal Document-Verified Land
@@ -243,7 +243,7 @@ export default function HomePage() {
               ref={(el) => {
                 contentRefs.current[idx + 1] = el;
               }}
-              className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/72 backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
+              className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/88 sm:bg-[#071a10]/72 sm:backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
             >
               <span className="inline-flex items-center rounded-md border border-[#c49f59]/65 bg-[#0e2a1c]/90 px-2.5 py-1 font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-[#ffe8a3] shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
                 {stop.eyebrow}
@@ -278,7 +278,7 @@ export default function HomePage() {
             ref={(el) => {
               contentRefs.current[5] = el;
             }}
-            className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/72 backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
+            className="pointer-events-auto max-w-md rounded-xl border border-[#c49f59]/45 bg-[#071a10]/88 sm:bg-[#071a10]/72 sm:backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_40px_rgba(0,0,0,0.48)] will-change-[transform,opacity]"
           >
             <span className="inline-flex items-center rounded-md border border-[#c49f59]/65 bg-[#0e2a1c]/90 px-2.5 py-1 font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase text-[#ffe8a3] shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
               06 · Malpot &amp; Handoff

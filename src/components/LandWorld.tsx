@@ -269,12 +269,12 @@ export default function LandWorld({
     const camera = new THREE.PerspectiveCamera(baseFov, initW / Math.max(initH, 1), 0.2, 760);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
+      antialias: !isCoarsePointer,
+      powerPreference: isCoarsePointer ? 'default' : 'high-performance',
     });
-    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
+    const maxAniso = isCoarsePointer ? 1 : Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     renderer.setClearColor(0x5ca9e6, 1);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.5 : 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.0 : 1.75));
     // Pass updateStyle = false so Three.js never pins stale px heights when mobile URL bar collapses
     renderer.setSize(initW, initH, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -951,11 +951,12 @@ export default function LandWorld({
     };
 
     const addVillageLight = (x: number, y: number, z: number, maxInt = 28, distance = 42, phase = 0) => {
-      const scaleInt = isCoarsePointer ? maxInt * 0.85 : maxInt;
+      // Skip expensive dynamic PointLights on low-end mobile GPUs; keep lightweight glowing lantern sprites
+      if (isCoarsePointer) return;
       const ptLight = new THREE.PointLight(0xffb860, 0, distance, 1.45);
       ptLight.position.set(x, y, z);
       scene.add(ptLight);
-      villageLights.push({ light: ptLight, phase, maxInt: scaleInt });
+      villageLights.push({ light: ptLight, phase, maxInt });
     };
 
     const glbLoadTimers: ReturnType<typeof setTimeout>[] = [];
@@ -1554,7 +1555,7 @@ export default function LandWorld({
     }
 
     // Pollen / firefly motes
-    const MOTES = isCoarsePointer ? 110 : 340;
+    const MOTES = isCoarsePointer ? 45 : 340;
     const moteBase = new Float32Array(MOTES * 3);
     const motePhase = new Float32Array(MOTES);
     const motePositions = new Float32Array(MOTES * 3);
@@ -1778,7 +1779,7 @@ export default function LandWorld({
         }
       }
 
-      if (Math.abs(tod - lastSkyTod) > 0.025) {
+      if (Math.abs(tod - lastSkyTod) > (isCoarsePointer ? 0.045 : 0.025)) {
         lastSkyTod = tod;
         paintSkyGradient(kA, kB, kU);
       }
@@ -1897,20 +1898,22 @@ export default function LandWorld({
         firstFramePainted = true;
         renderer.domElement.style.opacity = '1';
         window.dispatchEvent(new CustomEvent('kitta:first-frame'));
-        glbLoadTimers.push(
-          setTimeout(() => {
-            if (pageHidden) return;
-            try {
-              renderer.render(scene, camera);
-              const snap = renderer.domElement.toDataURL('image/jpeg', 0.55);
-              if (snap.length < 260_000) {
-                window.sessionStorage.setItem('kitta:valley-snapshot', snap);
+        if (!isCoarsePointer) {
+          glbLoadTimers.push(
+            setTimeout(() => {
+              if (pageHidden) return;
+              try {
+                renderer.render(scene, camera);
+                const snap = renderer.domElement.toDataURL('image/jpeg', 0.55);
+                if (snap.length < 260_000) {
+                  window.sessionStorage.setItem('kitta:valley-snapshot', snap);
+                }
+              } catch {
+                // Ignore quota or canvas taint errors
               }
-            } catch {
-              // Ignore quota or canvas taint errors
-            }
-          }, 1200)
-        );
+            }, 1200)
+          );
+        }
       }
     };
     rafId = requestAnimationFrame(animate);
