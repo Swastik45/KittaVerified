@@ -382,8 +382,8 @@ export default function LandWorld({
       const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
       registerTerrainFlatPad(pt.x + right.x * off * side, pt.z + right.z * off * side, innerR, outerR);
     };
-    // Dharahara Tower
-    registerRoadPad(0.76, -1, 23.5, 11.5, 22.0);
+    // Dharahara Tower (tight pad stops well short of the Bagmati river bank at 13.1m away!)
+    registerRoadPad(0.76, -1, 23.5, 7.6, 11.5);
     // Sanctuary Pagoda
     registerTerrainFlatPad(19.5, -172, 7.2, 13.5);
     // Newari Heritage Torana Gate
@@ -475,14 +475,14 @@ export default function LandWorld({
       })
     );
     scene.add(
-      buildCorridorRibbon(curve, VALLEY_RIVER_OFFSET, VALLEY_RIVER_WIDTH, 0.16, riverMat, track, 78)
+      buildCorridorRibbon(curve, VALLEY_RIVER_OFFSET, VALLEY_RIVER_WIDTH, 0.24, riverMat, track, 78)
     );
     scene.add(
       buildCorridorRibbon(
         curve,
         VALLEY_RIVER_OFFSET,
         VALLEY_RIVER_WIDTH * 0.92,
-        0.2,
+        0.28,
         riverShimmerMat,
         track,
         78
