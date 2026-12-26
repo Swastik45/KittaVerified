@@ -145,24 +145,24 @@ function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
   const collar = new THREE.Mesh(collarGeo, dauraMat);
   collar.position.set(0, 1.495, 0);
 
-  // 5) Rounded shoulder caps + black Nepali coat arms + white Daura cuffs + sculpted hands
-  const armGeo = track(new THREE.CylinderGeometry(0.08, 0.068, 0.48, 12));
+  // 5) Rounded shoulder caps + fuller black Nepali coat arms + white Daura cuffs + sculpted hands
+  const armGeo = track(new THREE.CylinderGeometry(0.095, 0.08, 0.48, 12));
   armGeo.translate(0, -0.24, 0);
-  const shoulderGeo = track(new THREE.SphereGeometry(0.085, 10, 8));
-  const cuffGeo = track(new THREE.CylinderGeometry(0.069, 0.069, 0.045, 12));
+  const shoulderGeo = track(new THREE.SphereGeometry(0.1, 10, 8));
+  const cuffGeo = track(new THREE.CylinderGeometry(0.081, 0.081, 0.045, 12));
   cuffGeo.translate(0, -0.49, 0);
-  const handGeo = track(new THREE.SphereGeometry(0.062, 10, 8));
+  const handGeo = track(new THREE.SphereGeometry(0.066, 10, 8));
   handGeo.translate(0, -0.55, 0);
 
   const armL = new THREE.Mesh(armGeo, coatMat);
-  armL.position.set(-0.34, 1.42, 0);
+  armL.position.set(-0.295, 1.42, 0);
   armL.castShadow = true;
   armL.add(new THREE.Mesh(shoulderGeo, coatMat));
   armL.add(new THREE.Mesh(cuffGeo, dauraMat));
   armL.add(new THREE.Mesh(handGeo, skinMat));
 
   const armR = new THREE.Mesh(armGeo, coatMat);
-  armR.position.set(0.34, 1.42, 0);
+  armR.position.set(0.295, 1.42, 0);
   armR.castShadow = true;
   armR.add(new THREE.Mesh(shoulderGeo, coatMat));
   armR.add(new THREE.Mesh(cuffGeo, dauraMat));

@@ -749,11 +749,11 @@ export default function LandWorld({
       { x: 18.5, z: -172, halfW: 3.75, halfD: 3.75, rotY: -0.32, topY: endPagY + 1.16 }
     );
 
-    // Rebuilt player-scaled Dharahara Tower (placed right in its pre-reserved Layer 1 plaza)
+    // Rebuilt player-scaled Dharahara Tower (seated flush on terrain so stairs meet grass cleanly)
     const dhPt = dhPtPre;
     const dhX = dhXPre;
     const dhZ = dhZPre;
-    const dhY = sampleBuildingGroundY(dhX, dhZ, 4.8, 4.8);
+    const dhY = terrainHeight(dhX, dhZ) - 0.1;
     const dhBuilt = buildPlayerScaledDharahara(dhX, dhY, dhZ, landmarkMats, track);
     scene.add(dhBuilt.group);
     boxColliders.push(...dhBuilt.boxes);
