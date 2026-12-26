@@ -345,7 +345,8 @@ export function createPlayerController(
   track: <T extends DisposableItem>(x: T) => T,
   onInspectWaypoint?: (wp: ValleyWaypoint | null) => void,
   onModeToggle?: (mode: CameraMode) => void,
-  onJump?: () => void
+  onJump?: () => void,
+  indoorZone?: { x: number; z: number; r: number; maxY: number }
 ): PlayerController {
   const spawnX = 0;
   const spawnZ = 34;
@@ -690,6 +691,9 @@ export function createPlayerController(
       }
       for (let i = 0; i < platforms.length; i++) {
         const p = platforms[i];
+        // Elevated slabs with hollow space underneath (e.g. Dharahara balcony over spiral stairs)
+        // must NEVER act as floor-to-ceiling invisible walls!
+        if (p.allowUnder) continue;
         const isRampTarget =
           activeRampTopY !== null && Math.abs(activeRampTopY - p.topY) < 0.25;
         const isBelowRampTarget =
@@ -861,14 +865,22 @@ export function createPlayerController(
         );
         camera.lookAt(lookTarget);
       } else {
-        const dist = 6.8;
-        const camHeight = 1.45 + Math.max(0, -pitch) * 4.2;
+        // Smart indoor camera: pull camera snugly inside Dharahara so the 3rd-person view
+        // NEVER gets stuck behind the outer white tower wall while climbing the spiral stairs!
+        const insideTower =
+          indoorZone !== undefined &&
+          Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.r &&
+          position.y < indoorZone.maxY - 0.5;
+        const dist = insideTower ? 2.15 : 6.8;
+        const camHeight = insideTower ? 1.15 : 1.45 + Math.max(0, -pitch) * 4.2;
         const idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
         const idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
-        const idealY = Math.max(
-          terrainHeight(idealX, idealZ) + 1.35,
-          smoothPivot.y + camHeight - Math.sin(pitch) * 1.9
-        );
+        const idealY = insideTower
+          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.9
+          : Math.max(
+              terrainHeight(idealX, idealZ) + 1.35,
+              smoothPivot.y + camHeight - Math.sin(pitch) * 1.9
+            );
         camTargetPos.set(idealX, idealY, idealZ);
         camera.position.copy(camTargetPos);
         camera.lookAt(smoothPivot);

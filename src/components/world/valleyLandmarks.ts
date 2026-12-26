@@ -423,8 +423,8 @@ export function buildPlayerScaledDharahara(
     const wz = Math.cos(ang) * (innerR + 0.2);
     const segW = (2 * Math.PI * (innerR + 0.2)) / wallSegCount + 0.2;
 
-    // Leave wide open south entrance (+Z) on ground floor
-    if (Math.abs(normAng) >= 0.44) {
+    // Leave very wide open south entrance (+Z) on ground floor so entering stairs is effortless
+    if (Math.abs(normAng) >= 0.56) {
       const lowerPanel = new THREE.Mesh(
         track(new THREE.BoxGeometry(segW, lowerH, wallT)),
         outerMat
@@ -552,21 +552,27 @@ export function buildPlayerScaledDharahara(
     });
   }
 
-  // Hollow balcony viewing deck built from 3 SOLID platforms + 1 OPEN stairwell hatch
-  // (so you can look straight down AND actually walk back down the spiral stairs!)
+  // Hollow balcony viewing deck built from 3 SOLID slabs + 1 TRUE OPEN south-center stairwell hatch.
+  // Single source of truth: the exact same 3 slab definitions build BOTH the visual floor and the physics platforms!
   const balconyR = 5.1;
-  const balconyDeckMat = mats.stoneMat.clone();
-  balconyDeckMat.side = THREE.DoubleSide;
-  track(balconyDeckMat);
-
-  const balconyVisualGeo = track(
-    new THREE.RingGeometry(coreR + 0.12, balconyR, 28, 1, endAngle + 0.6, Math.PI * 2 - 0.95)
-  );
-  balconyVisualGeo.rotateX(-Math.PI * 0.5);
-  const balconyVisual = new THREE.Mesh(balconyVisualGeo, balconyDeckMat);
-  balconyVisual.position.y = balconyLocalY;
-  balconyVisual.receiveShadow = true;
-  group.add(balconyVisual);
+  const balconySlabSpecs = [
+    // North balcony slab
+    { lx: 0, lz: -3.05, halfW: 4.5, halfD: 1.95 },
+    // West balcony slab
+    { lx: -3.05, lz: 0.2, halfW: 1.95, halfD: 4.0 },
+    // East balcony slab (leaves south-center stairwell hatch physically & visually open!)
+    { lx: 3.05, lz: 0.2, halfW: 1.95, halfD: 4.0 },
+  ];
+  const slabThick = 0.28;
+  for (const s of balconySlabSpecs) {
+    const slabMesh = new THREE.Mesh(
+      track(new THREE.BoxGeometry(s.halfW * 2, slabThick, s.halfD * 2)),
+      mats.stoneMat
+    );
+    slabMesh.position.set(s.lx, balconyLocalY - slabThick * 0.5, s.lz);
+    slabMesh.castShadow = slabMesh.receiveShadow = true;
+    group.add(slabMesh);
+  }
 
   const outerApron = new THREE.Mesh(
     track(new THREE.CylinderGeometry(balconyR, innerR + 0.45, 0.54, 28, 1, true)),
@@ -584,14 +590,14 @@ export function buildPlayerScaledDharahara(
   rail.position.y = balconyLocalY + 0.98;
   group.add(rail);
 
-  // Clear "STAIRS DOWN ↓" sign right beside the open hatch on top balcony
+  // Clear "STAIRS DOWN ↓" sign right beside the open south-center hatch on top balcony
   const downTex = makeStairSignTexture('STAIRS DOWN ↓', track);
   const downSign = new THREE.Mesh(
     track(new THREE.PlaneGeometry(2.0, 0.62)),
     track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))
   );
-  downSign.position.set(Math.sin(endAngle + 0.05) * (coreR + 1.4), balconyLocalY + 1.25, Math.cos(endAngle + 0.05) * (coreR + 1.4));
-  downSign.rotation.y = endAngle;
+  downSign.position.set(0, balconyLocalY + 1.25, 1.35);
+  downSign.rotation.y = 0;
   group.add(downSign);
 
   // Central gilded dome & spire rising above the core pillar
@@ -606,15 +612,18 @@ export function buildPlayerScaledDharahara(
   finial.position.y = balconyLocalY + 2.6;
   group.add(finial);
 
-  // Physically OPEN hatch: use 3 radial platform wedges covering the balcony EXCEPT the stairwell opening!
+  // Ground plaza is solid; elevated balcony slabs use allowUnder: true so they NEVER block the spiral stairs below!
   const platforms: WalkablePlatform[] = [
     { x: worldX, z: worldZ, halfW: plazaSz * 0.5, halfD: plazaSz * 0.5, rotY: 0, topY: baseY + plazaH },
-    // North balcony slab
-    { x: worldX, z: worldZ - 3.05, halfW: 4.8, halfD: 1.95, rotY: 0, topY: baseY + balconyLocalY },
-    // West balcony slab
-    { x: worldX - 3.05, z: worldZ + 0.2, halfW: 1.95, halfD: 4.2, rotY: 0, topY: baseY + balconyLocalY },
-    // East balcony slab (leaves south-center stairwell hatch physically open!)
-    { x: worldX + 3.05, z: worldZ + 0.2, halfW: 1.95, halfD: 4.2, rotY: 0, topY: baseY + balconyLocalY },
+    ...balconySlabSpecs.map((s) => ({
+      x: worldX + s.lx,
+      z: worldZ + s.lz,
+      halfW: s.halfW,
+      halfD: s.halfD,
+      rotY: 0,
+      topY: baseY + balconyLocalY,
+      allowUnder: true,
+    })),
   ];
 
   // Ground plaza front entrance ramp

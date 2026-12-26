@@ -1139,7 +1139,8 @@ export default function LandWorld({
       track,
       (wp) => onInspectRef.current?.(wp),
       (mode) => onModeRef.current?.(mode),
-      () => audio.playJump()
+      () => audio.playJump(),
+      { x: dhX, z: dhZ, r: 4.5, maxY: dhBuilt.balconyY }
     );
 
     const worldHandle: ValleyWorldHandle = {

@@ -84,6 +84,8 @@ export interface WalkablePlatform {
   halfD: number;
   rotY: number;
   topY: number;
+  /** True for elevated floor/balcony slabs with walkable space underneath (e.g. Dharahara stairwell). */
+  allowUnder?: boolean;
 }
 
 export interface WalkableRamp {
