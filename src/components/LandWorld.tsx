@@ -16,6 +16,7 @@ import {
   buildDharaharaTower,
   buildMiniChaitya,
   buildNepalFieldPlot,
+  buildNepalToranaGate,
   buildNewariPati,
   buildPrayerFlagPole,
   createCulturalPropMats,
@@ -1306,6 +1307,49 @@ export default function LandWorld({
         ch.position.set(cx, terrainHeight(cx, cz) - 0.08, cz);
         scene.add(ch);
         registerObstacle(cx, cz, 1.25);
+      }
+    }
+
+    // Desktop-only architectural enhancements: ceremonial Torana gate & warm roadside diya lamp posts
+    if (!isCoarsePointer) {
+      const gateT = 0.87;
+      const gpt = curve.getPointAt(gateT);
+      const gtan = curve.getTangentAt(gateT);
+      const gright = new THREE.Vector3().crossVectors(gtan, upVec).normalize();
+      const gy = terrainHeight(gpt.x, gpt.z);
+      const gate = buildNepalToranaGate(culturalMats, ROAD_WIDTH);
+      gate.position.set(gpt.x, gy - 0.1, gpt.z);
+      gate.rotation.y = Math.atan2(gtan.x, gtan.z);
+      scene.add(gate);
+      // Register left & right brick pillars as obstacles (road stays 100% open!)
+      const pSpan = ROAD_WIDTH * 0.5 + 1.15;
+      registerObstacle(gpt.x - gright.x * pSpan, gpt.z - gright.z * pSpan, 0.95);
+      registerObstacle(gpt.x + gright.x * pSpan, gpt.z + gright.z * pSpan, 0.95);
+      addNightLantern(gpt.x - gright.x * pSpan * 0.72, gy + 5.05, gpt.z - gright.z * pSpan * 0.72, 2.2, 61);
+      addNightLantern(gpt.x + gright.x * pSpan * 0.72, gy + 5.05, gpt.z + gright.z * pSpan * 0.72, 2.2, 62);
+
+      // Subtle heritage roadside lamp posts guiding the eye down the paved valley road
+      const lampPostGeo = track(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6));
+      const lampBaseGeo = track(new THREE.BoxGeometry(0.32, 0.34, 0.32));
+      const lampCapGeo = track(new THREE.ConeGeometry(0.24, 0.28, 6));
+      for (const lt of [0.08, 0.18, 0.28, 0.41, 0.53, 0.62, 0.73, 0.81]) {
+        const lpt = curve.getPointAt(lt);
+        const ltan = curve.getTangentAt(lt);
+        const lright = new THREE.Vector3().crossVectors(ltan, upVec).normalize();
+        const lx = lpt.x + lright.x * (ROAD_WIDTH * 0.5 + 1.05);
+        const lz = lpt.z + lright.z * (ROAD_WIDTH * 0.5 + 1.05);
+        const ly = terrainHeight(lx, lz);
+        const lGrp = new THREE.Group();
+        const lBase = new THREE.Mesh(lampBaseGeo, ktmMats.stoneMat);
+        lBase.position.y = 0.12;
+        const lPole = new THREE.Mesh(lampPostGeo, ktmMats.darkWoodMat);
+        lPole.position.y = 1.55;
+        const lCap = new THREE.Mesh(lampCapGeo, ktmMats.goldMat);
+        lCap.position.y = 3.06;
+        lGrp.add(lBase, lPole, lCap);
+        lGrp.position.set(lx, ly - 0.06, lz);
+        scene.add(lGrp);
+        addNightLantern(lx, ly + 2.86, lz, 1.55, 80 + lt * 12);
       }
     }
 

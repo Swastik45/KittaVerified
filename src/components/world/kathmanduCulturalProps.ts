@@ -184,6 +184,28 @@ export function buildNewariPati(mats: CulturalPropMats, scale = 1.0): THREE.Grou
     g.add(col);
   }
 
+  // Carved timber knee-braces supporting the front beam + hanging brass oil lamps
+  const braceGeo = trackGeo(new THREE.BoxGeometry(0.11, 0.48, 0.11), mats.disposables);
+  const lampGeo = trackGeo(new THREE.ConeGeometry(0.1, 0.18, 8), mats.disposables);
+  for (const bx of [-1.36, -0.45, 0.45, 1.36]) {
+    const brace = new THREE.Mesh(braceGeo, mats.woodMat);
+    brace.position.set(bx, 1.98, 0.92);
+    brace.rotation.x = 0.52;
+    g.add(brace);
+  }
+  for (const lx of [-0.9, 0.9]) {
+    const lamp = new THREE.Mesh(lampGeo, mats.goldMat);
+    lamp.position.set(lx, 2.02, 1.02);
+    lamp.rotation.x = Math.PI;
+    g.add(lamp);
+  }
+
+  // Stone threshold step in front of the Pati
+  const stepGeo = trackGeo(new THREE.BoxGeometry(1.4, 0.22, 0.45), mats.disposables);
+  const step = new THREE.Mesh(stepGeo, mats.stoneMat);
+  step.position.set(0, 0.04, 1.28);
+  g.add(step);
+
   const beam = new THREE.Mesh(beamGeo, mats.woodMat);
   beam.position.set(0, 2.22, -0.02);
   g.add(beam);
@@ -228,10 +250,33 @@ export function buildDharaharaTower(mats: CulturalPropMats, height = 16.5): THRE
   plinth.position.y = 0.25;
   g.add(plinth);
 
+  const plinth2Geo = trackGeo(new THREE.CylinderGeometry(1.62, 1.9, 0.55, 12), mats.disposables);
+  const plinth2 = new THREE.Mesh(plinth2Geo, mats.brickMat);
+  plinth2.position.y = 0.72;
+  g.add(plinth2);
+
+  // Dark carved entrance doorway at base
+  const doorGeo = trackGeo(new THREE.BoxGeometry(0.62, 1.1, 0.18), mats.disposables);
+  const door = new THREE.Mesh(doorGeo, mats.woodMat);
+  door.position.set(0, 1.35, 1.44);
+  g.add(door);
+
   const shaft = new THREE.Mesh(shaftGeo, mats.whitewashMat);
   shaft.position.y = 0.85 + shaftH * 0.5;
   shaft.castShadow = true;
   g.add(shaft);
+
+  // Narrow vertical spiral-stair windows up the tower shaft
+  const slitGeo = trackGeo(new THREE.BoxGeometry(0.14, 0.46, 0.12), mats.disposables);
+  for (let i = 0; i < 6; i++) {
+    const frac = 0.14 + i * 0.12;
+    const ang = i * 0.95;
+    const r = 1.48 - (1.48 - 0.88) * frac - 0.02;
+    const slit = new THREE.Mesh(slitGeo, mats.woodMat);
+    slit.position.set(Math.sin(ang) * r, 0.85 + shaftH * frac, Math.cos(ang) * r);
+    slit.rotation.y = ang;
+    g.add(slit);
+  }
 
   for (const frac of [0.22, 0.48, 0.72]) {
     const r = 1.48 - (1.48 - 0.88) * frac + 0.14;
@@ -282,6 +327,15 @@ export function buildChautara(mats: CulturalPropMats, treeMat: THREE.Material): 
   base2.position.y = 0.64;
   base2.receiveShadow = true;
   g.add(base2);
+
+  // Small gilded stone offering shrine (mini-diya) tucked beside the Peepal trunk
+  const diyaGeo = trackGeo(new THREE.CylinderGeometry(0.2, 0.26, 0.28, 8), mats.disposables);
+  const diyaTopGeo = trackGeo(new THREE.ConeGeometry(0.18, 0.24, 8), mats.disposables);
+  const diya = new THREE.Mesh(diyaGeo, mats.brickMat);
+  diya.position.set(1.15, 1.0, 1.15);
+  const diyaTop = new THREE.Mesh(diyaTopGeo, mats.goldMat);
+  diyaTop.position.set(1.15, 1.24, 1.15);
+  g.add(diya, diyaTop);
 
   const trunk = new THREE.Mesh(trunkGeo, mats.woodMat);
   trunk.position.y = 2.1;
@@ -341,5 +395,71 @@ export function buildNepalFieldPlot(
     bund.receiveShadow = true;
     g.add(bund);
   }
+  return g;
+}
+
+/**
+ * Ceremonial Kathmandu Valley brick-and-wood entrance archway (Torana Gate) spanning the road
+ * at the sacred approach to the Swayambhunath Stupa (desktop enhancement).
+ */
+export function buildNepalToranaGate(mats: CulturalPropMats, roadWidth = 5.4): THREE.Group {
+  const g = new THREE.Group();
+  const halfSpan = roadWidth * 0.5 + 1.15;
+
+  const baseGeo = trackGeo(new THREE.BoxGeometry(1.55, 0.85, 1.55), mats.disposables);
+  const pillarGeo = trackGeo(new THREE.BoxGeometry(1.12, 4.9, 1.12), mats.disposables);
+  const capGeo = trackGeo(new THREE.BoxGeometry(1.38, 0.28, 1.38), mats.disposables);
+  const beamGeo = trackGeo(new THREE.BoxGeometry(halfSpan * 2 + 1.6, 0.58, 1.28), mats.disposables);
+  const upperBeamGeo = trackGeo(new THREE.BoxGeometry(halfSpan * 2 + 2.4, 0.22, 1.5), mats.disposables);
+  const roofGeo = trackGeo(makeFlaredHipRoofGeo(halfSpan + 1.2, 1.45, 0.18, 1.28, 0.42), mats.disposables);
+  const gajurGeo = trackGeo(new THREE.ConeGeometry(0.24, 1.05, 8), mats.disposables);
+  const orbGeo = trackGeo(new THREE.SphereGeometry(0.16, 10, 8), mats.disposables);
+  const lanternGeo = trackGeo(new THREE.ConeGeometry(0.18, 0.34, 8), mats.disposables);
+
+  for (const sx of [-halfSpan, halfSpan]) {
+    const base = new THREE.Mesh(baseGeo, mats.stoneMat);
+    base.position.set(sx, 0.32, 0);
+    base.receiveShadow = true;
+    const pillar = new THREE.Mesh(pillarGeo, mats.brickMat);
+    pillar.position.set(sx, 3.1, 0);
+    pillar.castShadow = true;
+    const cap = new THREE.Mesh(capGeo, mats.woodMat);
+    cap.position.set(sx, 5.62, 0);
+    g.add(base, pillar, cap);
+
+    // Hanging gilded temple lantern on each inner face
+    const lantern = new THREE.Mesh(lanternGeo, mats.goldMat);
+    lantern.position.set(sx * 0.72, 5.18, 0);
+    lantern.rotation.x = Math.PI;
+    g.add(lantern);
+  }
+
+  const beam = new THREE.Mesh(beamGeo, mats.woodMat);
+  beam.position.set(0, 5.95, 0);
+  beam.castShadow = true;
+  const upperBeam = new THREE.Mesh(upperBeamGeo, mats.goldMat);
+  upperBeam.position.set(0, 6.32, 0);
+  const roof = new THREE.Mesh(roofGeo, mats.roofTileMat);
+  roof.position.set(0, 6.4, 0);
+  roof.castShadow = true;
+  const gajur = new THREE.Mesh(gajurGeo, mats.goldMat);
+  gajur.position.set(0, 8.22, 0);
+  const orb = new THREE.Mesh(orbGeo, mats.goldMat);
+  orb.position.set(0, 7.82, 0);
+
+  g.add(beam, upperBeam, roof, orb, gajur);
+
+  // Subtle 5-color fluttering prayer flags underneath the lintel beam
+  const flagCount = 5;
+  const span = halfSpan * 1.32;
+  const flagGeo = trackGeo(new THREE.PlaneGeometry(0.46, 0.34), mats.disposables);
+  for (let i = 0; i < flagCount; i++) {
+    const fm = mats.flagMats[i % mats.flagMats.length];
+    const flag = new THREE.Mesh(flagGeo, fm);
+    const fx = -span * 0.5 + (i / (flagCount - 1)) * span;
+    flag.position.set(fx, 5.42, 0);
+    g.add(flag);
+  }
+
   return g;
 }
