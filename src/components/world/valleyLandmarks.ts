@@ -501,8 +501,8 @@ export function buildPlayerScaledDharahara(
     group.add(band);
   }
 
-  // Clear "STAIRS UP ↑" sign above south entrance doorway
-  const upTex = makeStairSignTexture('STAIRS UP ↑', track);
+  // Clear "E · STAIRS UP ↑" sign above south entrance doorway
+  const upTex = makeStairSignTexture('E · STAIRS UP ↑', track);
   const upSign = new THREE.Mesh(
     track(new THREE.PlaneGeometry(2.4, 0.7)),
     track(new THREE.MeshBasicMaterial({ map: upTex, side: THREE.DoubleSide }))
@@ -651,7 +651,7 @@ export function buildPlayerScaledDharahara(
   signPost.position.set(0.35, balconyLocalY + 0.775, hatchMinZ + 0.15);
   group.add(signPost);
 
-  const downTex = makeStairSignTexture('STAIRS DOWN ↓', track);
+  const downTex = makeStairSignTexture('E · STAIRS DOWN ↓', track);
   const downSign = new THREE.Mesh(
     track(new THREE.PlaneGeometry(1.85, 0.56)),
     track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))

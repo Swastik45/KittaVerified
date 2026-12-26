@@ -378,6 +378,41 @@ export function createPlayerController(
   let lookTouchId: number | null = null;
   let lastTouchX = 0;
   let lastTouchY = 0;
+  // Real physical guided spiral climb inside Dharahara (press E at entrance or balcony; cancel with WASD)
+  let autoClimbDir: 1 | -1 | 0 = 0;
+  let autoClimbU = 0;
+  let autoClimbGrace = 0;
+
+  const tryToggleTowerClimb = (): boolean => {
+    if (!indoorZone || !spiralStair) return false;
+    const d = Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z);
+    // Near ground floor entrance or inside bottom of tower -> walk UP
+    if (d < indoorZone.innerR + 5.5 && position.y < indoorZone.baseY + 2.8) {
+      autoClimbDir = 1;
+      autoClimbU = 0;
+      autoClimbGrace = 0.35;
+      return true;
+    }
+    // On top panoramic balcony -> walk DOWN
+    if (d < indoorZone.balconyR + 1.8 && position.y >= indoorZone.maxY - 1.5) {
+      autoClimbDir = -1;
+      autoClimbU = 1;
+      autoClimbGrace = 0.35;
+      return true;
+    }
+    // Mid-stairwell -> continue climbing UP
+    if (d < indoorZone.innerR + 0.5 && position.y < indoorZone.maxY - 0.5) {
+      autoClimbDir = 1;
+      autoClimbU = THREE.MathUtils.clamp(
+        (position.y - spiralStair.baseY) / Math.max(0.01, spiralStair.topY - spiralStair.baseY),
+        0,
+        1
+      );
+      autoClimbGrace = 0.35;
+      return true;
+    }
+    return false;
+  };
 
   const touchInput: TouchInputState = {
     moveX: 0,
@@ -428,8 +463,12 @@ export function createPlayerController(
       onModeToggle?.(cameraMode);
     }
     if (code === 'KeyE') {
-      const near = findNearestWaypoint();
-      if (near) onInspectWaypoint?.(near);
+      if (autoClimbDir !== 0) {
+        autoClimbDir = 0;
+      } else if (!tryToggleTowerClimb()) {
+        const near = findNearestWaypoint();
+        if (near) onInspectWaypoint?.(near);
+      }
     }
   };
 
@@ -541,7 +580,20 @@ export function createPlayerController(
     const cz = THREE.MathUtils.clamp(z, VALLEY_WORLD_BOUNDS.minZ, VALLEY_WORLD_BOUNDS.maxZ);
     const br = sampleBridgeDeckHeight(bridges, cx, cz);
     let targetY = br ? br.y : terrainHeight(cx, cz);
-    // If teleporting onto an elevated balcony platform (e.g., Dharahara Balcony View), land right on it!
+    // If teleporting onto an elevated balcony deck (e.g., Dharahara Balcony View), land right on it!
+    if (roundBalcony) {
+      const rdx = cx - roundBalcony.x;
+      const rdz = cz - roundBalcony.z;
+      const rd = Math.hypot(rdx, rdz);
+      const inHatch =
+        rdx > roundBalcony.hatchMinX &&
+        rdx < roundBalcony.hatchMaxX &&
+        rdz > roundBalcony.hatchMinZ &&
+        rdz < roundBalcony.hatchMaxZ;
+      if (rd <= roundBalcony.outerR && !inHatch && roundBalcony.topY > targetY) {
+        targetY = roundBalcony.topY + 0.02;
+      }
+    }
     for (let i = 0; i < platforms.length; i++) {
       const p = platforms[i];
       const dx = cx - p.x;
@@ -606,8 +658,10 @@ export function createPlayerController(
       touchInput.jumpRequested = true;
     },
     inspectNearby: () => {
-      const near = findNearestWaypoint();
-      if (near) onInspectWaypoint?.(near);
+      if (!tryToggleTowerClimb()) {
+        const near = findNearestWaypoint();
+        if (near) onInspectWaypoint?.(near);
+      }
     },
     isPointerLocked: () => pointerLocked,
     requestPointerLock: () => {
@@ -642,6 +696,76 @@ export function createPlayerController(
       const inputMag = Math.min(1, moveDir.length());
       const moving = inputMag > 0.02;
       if (moving) moveDir.normalize();
+
+      // Guided real-step spiral climb inside Dharahara (press E to walk smoothly UP or DOWN; WASD cancels anytime)
+      if (autoClimbDir !== 0 && spiralStair && indoorZone) {
+        if (autoClimbGrace > 0) autoClimbGrace -= delta;
+        if (moving && autoClimbGrace <= 0) {
+          autoClimbDir = 0;
+        } else {
+          autoClimbU += autoClimbDir * delta * 0.145;
+          if (autoClimbDir > 0 && autoClimbU >= 1) {
+            autoClimbDir = 0;
+            // Step cleanly onto the solid east balcony landing facing out across the valley
+            position.set(indoorZone.x + 1.8, spiralStair.topY + 0.02, indoorZone.z + 2.8);
+            yaw = Math.PI * 0.5;
+            pitch = -0.08;
+            grounded = true;
+            verticalVel = 0;
+          } else if (autoClimbDir < 0 && autoClimbU <= 0) {
+            autoClimbDir = 0;
+            // Step cleanly out the wide south entrance onto the stone plaza
+            position.set(indoorZone.x, spiralStair.baseY + 0.02, indoorZone.z + indoorZone.innerR + 0.9);
+            yaw = Math.PI;
+            pitch = -0.06;
+            grounded = true;
+            verticalVel = 0;
+          } else {
+            const u = THREE.MathUtils.clamp(autoClimbU, 0, 1);
+            const ang = spiralStair.startAngle + u * spiralStair.totalTurns * Math.PI * 2;
+            const midR = (spiralStair.innerR + spiralStair.outerR) * 0.5;
+            const px = spiralStair.x + Math.sin(ang) * midR;
+            const pz = spiralStair.z + Math.cos(ang) * midR;
+            const py = THREE.MathUtils.lerp(spiralStair.baseY, spiralStair.topY, u) + 0.02;
+            position.set(px, py, pz);
+            // Face tangent direction along the spiral staircase
+            const tX = Math.cos(ang) * autoClimbDir;
+            const tZ = -Math.sin(ang) * autoClimbDir;
+            yaw = Math.atan2(-tX, -tZ);
+            pitch = autoClimbDir > 0 ? 0.04 : -0.1;
+            grounded = true;
+            verticalVel = 0;
+
+            // Animate real walking stride
+            const climbPhase = t * 9.8 * motion;
+            avatar.root.position.copy(position);
+            avatar.root.rotation.y = yaw;
+            const legSwing = Math.sin(climbPhase) * 0.48 * motion;
+            avatar.legL.rotation.x = legSwing;
+            avatar.legR.rotation.x = -legSwing;
+            avatar.armL.rotation.x = -legSwing * 0.58;
+            avatar.armR.rotation.x = legSwing * 0.58;
+            avatar.body.position.y = 0.03 + Math.abs(Math.cos(climbPhase)) * 0.045 * motion;
+            avatar.body.rotation.x = 0.08 * motion;
+
+            // Smooth cinematic camera trailing right along the center of the spiral corridor
+            smoothPivot.set(px, py + 1.55, pz);
+            if (cameraMode === 'first') {
+              camera.position.set(px, py + 1.88, pz);
+              camera.lookAt(px + tX * 6, py + 1.88 + autoClimbDir * 1.1, pz + tZ * 6);
+            } else {
+              const camAng = ang - autoClimbDir * 0.72;
+              const camX = spiralStair.x + Math.sin(camAng) * midR;
+              const camZ = spiralStair.z + Math.cos(camAng) * midR;
+              const camY = py + 1.95 - autoClimbDir * 0.25;
+              camera.position.set(camX, camY, camZ);
+              camera.lookAt(px + tX * 1.1, py + 1.45, pz + tZ * 1.1);
+            }
+            const elevationM = Math.round(1350 + Math.max(0, position.y) * 18);
+            return { speed: 7.5, grounded: true, isSwimming: false, onBridge: false, elevationM };
+          }
+        }
+      }
 
       // Check slope grade ahead for realistic Himalayan climbing pace
       const currGround = terrainHeight(position.x, position.z);
