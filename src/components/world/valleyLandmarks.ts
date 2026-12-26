@@ -405,12 +405,15 @@ export function buildPlayerScaledDharahara(
     group.add(st);
   }
 
-  // Central solid stone core pillar supporting the spiral staircase & pavilion
+  const deckThick = 0.38;
+
+  // Central solid stone core pillar supporting the spiral staircase (ends cleanly below balcony floor)
+  const coreH = shaftH - deckThick;
   const core = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(coreR, coreR * 1.06, shaftH + 0.6, 20)),
+    track(new THREE.CylinderGeometry(coreR, coreR * 1.06, coreH, 20)),
     mats.stoneMat
   );
-  core.position.y = plazaH + shaftH * 0.5;
+  core.position.y = plazaH + coreH * 0.5;
   core.castShadow = core.receiveShadow = true;
   group.add(core);
 
@@ -423,7 +426,7 @@ export function buildPlayerScaledDharahara(
   const wallT = 0.28;
   const boxes: BoxCollider[] = [];
   const lowerH = 3.6;
-  const upperH = shaftH - lowerH;
+  const upperH = shaftH - lowerH - deckThick;
 
   for (let i = 0; i < wallSegCount; i++) {
     const ang = (i / wallSegCount) * Math.PI * 2;
@@ -458,7 +461,7 @@ export function buildPlayerScaledDharahara(
       for (const [cy, ch] of [
         [plazaH + lowerH + 0.65, 1.3],
         [plazaH + lowerH + 5.8, 3.2],
-        [plazaH + shaftH - 1.65, 3.3],
+        [plazaH + shaftH - deckThick - 1.46, 2.92],
       ]) {
         const panel = new THREE.Mesh(track(new THREE.BoxGeometry(segW, ch, wallT)), outerMat);
         panel.position.set(wx, cy, wz);
@@ -590,7 +593,6 @@ export function buildPlayerScaledDharahara(
   hole.closePath();
   deckShape.holes.push(hole);
 
-  const deckThick = 0.38;
   const deckGeo = track(
     new THREE.ExtrudeGeometry(deckShape, {
       depth: deckThick,
@@ -609,7 +611,7 @@ export function buildPlayerScaledDharahara(
     track(new THREE.CylinderGeometry(balconyR - 0.04, innerR + 0.32, 0.42, 48, 1, true)),
     outerMat
   );
-  corbel.position.y = balconyLocalY - deckThick - 0.21;
+  corbel.position.y = balconyLocalY - deckThick - 0.22;
   group.add(corbel);
 
   // Golden circular panoramic railing + 16 balustrade posts
