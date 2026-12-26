@@ -12,29 +12,6 @@ import { terrainHeight } from './valleyTerrain';
 
 type DisposableItem = { dispose: () => void };
 
-function makeSignTexture(
-  text: string,
-  track: <T extends DisposableItem>(x: T) => T
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 80;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#091d13';
-  ctx.fillRect(0, 0, 256, 80);
-  ctx.strokeStyle = '#f3cb68';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(4, 4, 248, 72);
-  ctx.fillStyle = '#ffe8a3';
-  ctx.font = 'bold 28px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 42);
-  const tex = track(new THREE.CanvasTexture(c));
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 /**
  * Clean ground-up Kathmandu Dharahara (Bhimsen Tower) monument.
  * Single source of truth for visuals, analytic spiral stairs, circular balcony,
@@ -261,14 +238,6 @@ export function buildPlayerScaledDharahara(
     group.add(pCol, pBase);
   }
 
-  const upTex = makeSignTexture('E · STAIRS UP ↑', track);
-  const upSign = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(2.4, 0.7)),
-    track(new THREE.MeshBasicMaterial({ map: upTex, side: THREE.DoubleSide }))
-  );
-  upSign.position.set(0, plazaH + lowerH + 2.35, innerR + 0.52);
-  group.add(upSign);
-
   // ── 5. Spacious 2-Turn Spiral Staircase (10.0m Headroom) ───────────────────
   const totalTurns = 2;
   const treadCount = 64;
@@ -399,23 +368,6 @@ export function buildPlayerScaledDharahara(
   );
   curb.rotation.y = hatchMinAng;
   group.add(curb);
-
-  // Grounded brass signpost angled toward east arrival landing
-  const signPost = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(0.05, 0.06, 1.85, 8)),
-    mats.goldMat
-  );
-  signPost.position.set(0.55, balconyLocalY + 0.925, hatchMinZ + 0.15);
-  group.add(signPost);
-
-  const downTex = makeSignTexture('E · STAIRS DOWN ↓', track);
-  const downSign = new THREE.Mesh(
-    track(new THREE.PlaneGeometry(1.95, 0.58)),
-    track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))
-  );
-  downSign.position.set(0.55, balconyLocalY + 1.85, hatchMinZ + 0.15);
-  downSign.rotation.y = Math.PI * 0.42;
-  group.add(downSign);
 
   // ── 7. 8-Column Mughal Domed Pavilion (Burj) & 3-Tier Gajur Spire ───────────
   const pavR = 1.6;

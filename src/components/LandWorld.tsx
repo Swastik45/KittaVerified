@@ -1044,72 +1044,7 @@ export default function LandWorld({
       addNightLantern(lx, ly + 2.86, lz, 1.55, 80 + lt * 12);
     }
 
-    // Unobstructed right-shoulder landmark signboards
-    const addLandmarkPlaque = (
-      label: string,
-      x: number,
-      z: number,
-      faceX: number,
-      faceZ: number,
-      scale = 1.0
-    ) => {
-      const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 112;
-      const ctx = c.getContext('2d')!;
-      ctx.fillStyle = '#06180f';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.strokeStyle = '#f0ca69';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 37px system-ui, -apple-system, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, c.width / 2, c.height / 2 + 1);
-      const tex = track(new THREE.CanvasTexture(c));
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = maxAniso;
-      const faceMat = track(
-        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false })
-      );
-      const boardGeo = track(new THREE.BoxGeometry(3.8 * scale, 0.84 * scale, 0.1 * scale));
-      const postGeo = track(new THREE.CylinderGeometry(0.06 * scale, 0.075 * scale, 2.0 * scale, 8));
-      const grp = new THREE.Group();
-      const post = new THREE.Mesh(postGeo, ktmMats.darkWoodMat);
-      post.position.y = 1.0 * scale;
-      grp.add(post);
-      const plate = new THREE.Mesh(boardGeo, faceMat);
-      plate.position.y = 2.05 * scale;
-      grp.add(plate);
-      const sy = terrainHeight(x, z);
-      grp.position.set(x, sy - 0.12, z);
-      grp.lookAt(faceX, sy + 2.05 * scale, faceZ);
-      addStreamed(grp, x, z);
-      registerObstacle(x, z, 0.8);
-    };
-
-    for (const pd of [
-      { t: 0.16, off: 5.0, label: 'Southern Crossing' },
-      { t: 0.22, off: 5.0, label: 'South Valley Temple' },
-      { t: 0.36, off: 4.9, label: 'Newari Pagoda' },
-      { t: 0.44, off: 4.9, label: 'Jholunge Pul Bridge' },
-      { t: 0.47, off: 4.9, label: 'Newari Pati' },
-      { t: 0.51, off: 4.9, label: 'Mid-Valley Pagoda' },
-      { t: 0.59, off: 4.9, label: 'Village Chautara' },
-      { t: 0.65, off: 4.9, label: 'Hillside Pati' },
-      { t: 0.68, off: 4.9, label: 'Bagmati Suspension' },
-      { t: 0.76, off: 5.0, label: 'Dharahara Tower' },
-      { t: 0.83, off: 5.1, label: 'Swayambhunath Stupa', scale: 1.06 },
-    ]) {
-      const pt = curve.getPointAt(pd.t);
-      const tan = curve.getTangentAt(pd.t);
-      const right = new THREE.Vector3().crossVectors(tan, VALLEY_UP).normalize();
-      const px = pt.x + right.x * pd.off;
-      const pz = pt.z + right.z * pd.off;
-      const facePt = curve.getPointAt(Math.max(0, pd.t - 0.05));
-      addLandmarkPlaque(pd.label, px, pz, facePt.x, facePt.z, pd.scale ?? 0.94);
-    }
+    // Roadside landmark signboards removed for clean unobstructed open-world sightseeing.
 
     // ---------------------------------------------------------------
     // Interactive Collectible Heritage Tokens (12 glowing prayer rings)
