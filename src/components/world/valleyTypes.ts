@@ -142,6 +142,11 @@ export interface RoundBalcony {
   hatchMaxX: number;
   hatchMinZ: number;
   hatchMaxZ: number;
+  /** Optional radial-arc hatch for zero-head-clip spiral exit (matches ExtrudeGeometry 1:1). */
+  hatchInnerR?: number;
+  hatchOuterR?: number;
+  hatchMinAng?: number;
+  hatchMaxAng?: number;
 }
 
 export interface CorridorSample {

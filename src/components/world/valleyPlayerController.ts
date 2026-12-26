@@ -717,10 +717,14 @@ export function createPlayerController(
         } else if (
           roundBalcony &&
           position.y >= indoorZone.maxY - 1.2 &&
-          dx > roundBalcony.hatchMinX - 0.1 &&
-          dx < roundBalcony.hatchMaxX + 0.25 &&
-          dz > roundBalcony.hatchMinZ - 0.1 &&
-          dz < roundBalcony.hatchMaxZ + 0.1
+          roundBalcony.hatchInnerR !== undefined &&
+          roundBalcony.hatchOuterR !== undefined &&
+          roundBalcony.hatchMinAng !== undefined &&
+          roundBalcony.hatchMaxAng !== undefined &&
+          enterDist > roundBalcony.hatchInnerR &&
+          enterDist < roundBalcony.hatchOuterR &&
+          Math.atan2(dx, dz) > roundBalcony.hatchMinAng &&
+          Math.atan2(dx, dz) < roundBalcony.hatchMaxAng + 0.08
         ) {
           autoClimbDir = -1;
           autoClimbU = 1;

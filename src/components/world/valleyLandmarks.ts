@@ -584,8 +584,12 @@ export function buildPlayerScaledDharahara(
     doorMaxY: baseY + plazaH + lowerH,
   };
 
-  // Wide, completely unobstructed west-of-center stairwell hatch (2.65m × 3.55m!)
-  // Clears the pavilion base completely (hatchMinZ 1.80 > pavBase 1.75) so entering/exiting has tons of space!
+  // Curved 106° open stairwell arc hatch (ang ∈ [-1.85, 0.0], r ∈ [1.72, 5.65])
+  // Opens to blue sky BEFORE the avatar's head ever reaches balconyLocalY - deckThick (zero head clipping!)
+  const hatchInnerR = 1.72;
+  const hatchOuterR = 5.65;
+  const hatchMinAng = -1.85;
+  const hatchMaxAng = 0.0;
   const hatchMinX = -2.65;
   const hatchMaxX = 0.0;
   const hatchMinZ = 1.8;
@@ -593,12 +597,20 @@ export function buildPlayerScaledDharahara(
 
   const deckShape = new THREE.Shape();
   deckShape.absarc(0, 0, balconyR, 0, Math.PI * 2, false);
-  // After rotateX(-PI/2), shape (sx, sy) maps to 3D (sx, 0, -sy)
+  // After rotateX(-PI/2), shape (sx, sy) maps to 3D (sx, 0, -sy) so 3D (sin(a)*r, cos(a)*r) = shape (sin(a)*r, -cos(a)*r)
   const hole = new THREE.Path();
-  hole.moveTo(hatchMinX, -hatchMaxZ);
-  hole.lineTo(hatchMaxX, -hatchMaxZ);
-  hole.lineTo(hatchMaxX, -hatchMinZ);
-  hole.lineTo(hatchMinX, -hatchMinZ);
+  const arcSteps = 20;
+  for (let i = 0; i <= arcSteps; i++) {
+    const a = THREE.MathUtils.lerp(hatchMinAng, hatchMaxAng, i / arcSteps);
+    const sx = Math.sin(a) * hatchOuterR;
+    const sy = -Math.cos(a) * hatchOuterR;
+    if (i === 0) hole.moveTo(sx, sy);
+    else hole.lineTo(sx, sy);
+  }
+  for (let i = arcSteps; i >= 0; i--) {
+    const a = THREE.MathUtils.lerp(hatchMinAng, hatchMaxAng, i / arcSteps);
+    hole.lineTo(Math.sin(a) * hatchInnerR, -Math.cos(a) * hatchInnerR);
+  }
   hole.closePath();
   deckShape.holes.push(hole);
 
@@ -640,17 +652,16 @@ export function buildPlayerScaledDharahara(
     group.add(post);
   }
 
-  // Low golden curb framing the 3 drop-edge sides of the hatch (EAST x=0 landing stays open!)
-  const curbMat = mats.goldMat;
-  for (const [cx, cz, cw, cd] of [
-    [hatchMinX, (hatchMinZ + hatchMaxZ) * 0.5, 0.09, hatchMaxZ - hatchMinZ],
-    [(hatchMinX + hatchMaxX) * 0.5, hatchMaxZ, hatchMaxX - hatchMinX, 0.09],
-    [(hatchMinX + hatchMaxX) * 0.5, hatchMinZ, hatchMaxX - hatchMinX, 0.09],
-  ]) {
-    const curb = new THREE.Mesh(track(new THREE.BoxGeometry(cw, 0.55, cd)), curbMat);
-    curb.position.set(cx, balconyLocalY + 0.275, cz);
-    group.add(curb);
-  }
+  // Low golden safety rail marking the far west edge of the open arc hatch (east x=0 stays wide open!)
+  const curb = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.52, hatchOuterR - hatchInnerR)), mats.goldMat);
+  const midHatchR = (hatchInnerR + hatchOuterR) * 0.5;
+  curb.position.set(
+    Math.sin(hatchMinAng) * midHatchR,
+    balconyLocalY + 0.26,
+    Math.cos(hatchMinAng) * midHatchR
+  );
+  curb.rotation.y = hatchMinAng;
+  group.add(curb);
 
   // Grounded brass signpost holding "E · STAIRS DOWN ↓" clearly visible beside the east arrival landing
   const signPost = new THREE.Mesh(
@@ -721,6 +732,10 @@ export function buildPlayerScaledDharahara(
     hatchMaxX,
     hatchMinZ,
     hatchMaxZ,
+    hatchInnerR,
+    hatchOuterR,
+    hatchMinAng,
+    hatchMaxAng,
   };
 
   // Ground plaza is solid; balcony deck is handled pixel-perfectly by roundBalcony!

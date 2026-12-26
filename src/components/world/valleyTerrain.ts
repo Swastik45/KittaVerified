@@ -261,16 +261,29 @@ export function sampleWalkableSurface(
     }
   }
 
-  // Analytic circular balcony deck with exact rectangular stairwell hatch cutout
+  // Analytic circular balcony deck with exact stairwell hatch cutout
   if (roundBalcony) {
     const dx = x - roundBalcony.x;
     const dz = z - roundBalcony.z;
     const d = Math.hypot(dx, dz);
-    const inHatch =
+    let inHatch =
       dx > roundBalcony.hatchMinX &&
       dx < roundBalcony.hatchMaxX &&
       dz > roundBalcony.hatchMinZ &&
       dz < roundBalcony.hatchMaxZ;
+    if (
+      roundBalcony.hatchInnerR !== undefined &&
+      roundBalcony.hatchOuterR !== undefined &&
+      roundBalcony.hatchMinAng !== undefined &&
+      roundBalcony.hatchMaxAng !== undefined
+    ) {
+      const ang = Math.atan2(dx, dz);
+      inHatch =
+        d > roundBalcony.hatchInnerR &&
+        d < roundBalcony.hatchOuterR &&
+        ang > roundBalcony.hatchMinAng &&
+        ang < roundBalcony.hatchMaxAng;
+    }
     if (d <= roundBalcony.outerR && !inHatch) {
       if (roundBalcony.topY > bestY && roundBalcony.topY <= playerY + Math.min(stepUp, 0.72)) {
         bestY = roundBalcony.topY;
