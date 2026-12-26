@@ -753,18 +753,18 @@ export default function LandWorld({
       dhX,
       dhZ,
       dhX,
-      dhZ + 8.8,
+      dhZ + 11.0,
       '#fbbf24'
     );
     addWaypoint(
       'dharahara-balcony',
       'Dharahara Balcony View',
       'SKYLINE OVERLOOK',
-      'Stand atop Dharahara’s 360° viewing deck overlooking Swayambhunath Stupa and the Himalayas. Walk down the spiral stairs to descend!',
+      'Stand atop Dharahara’s 360° viewing deck overlooking Swayambhunath Stupa and the Himalayas. Walk to the south hatch to descend!',
       dhX,
-      dhZ + 2.8,
+      dhZ - 3.6,
       dhX,
-      dhZ + 2.8,
+      dhZ - 3.6,
       '#fde047'
     );
 
@@ -1140,7 +1140,8 @@ export default function LandWorld({
       (wp) => onInspectRef.current?.(wp),
       (mode) => onModeRef.current?.(mode),
       () => audio.playJump(),
-      { x: dhX, z: dhZ, r: 4.5, maxY: dhBuilt.balconyY }
+      dhBuilt.indoorZone,
+      dhBuilt.spiralStair
     );
 
     const worldHandle: ValleyWorldHandle = {

@@ -4,6 +4,8 @@ import type {
   BridgeDeck,
   CameraMode,
   CorridorSample,
+  IndoorZone,
+  SpiralStair,
   TouchInputState,
   ValleyWaypoint,
   WalkablePlatform,
@@ -346,7 +348,8 @@ export function createPlayerController(
   onInspectWaypoint?: (wp: ValleyWaypoint | null) => void,
   onModeToggle?: (mode: CameraMode) => void,
   onJump?: () => void,
-  indoorZone?: { x: number; z: number; r: number; maxY: number }
+  indoorZone?: IndoorZone,
+  spiralStair?: SpiralStair
 ): PlayerController {
   const spawnX = 0;
   const spawnZ = 34;
@@ -718,7 +721,35 @@ export function createPlayerController(
         }
       }
 
-      // Unified walkable height: road asphalt (+0.16m) + suspension bridges + stupa stairs + terraces + terrain
+      // 3) Continuous radial core & outer wall containment inside Dharahara tower below the balcony
+      //    (prevents clipping through the upper white wall or dropping outside the stairs!)
+      if (indoorZone && position.y < indoorZone.maxY - 0.35) {
+        const pdx = position.x - indoorZone.x;
+        const pdz = position.z - indoorZone.z;
+        const prevDist = Math.hypot(pdx, pdz);
+        const ndx = nextX - indoorZone.x;
+        const ndz = nextZ - indoorZone.z;
+        const nextDist = Math.hypot(ndx, ndz);
+        // Solid central stone core pillar at all heights
+        const minCore = indoorZone.coreR + playerRadius;
+        if (nextDist > 0.0001 && nextDist < minCore) {
+          nextX = indoorZone.x + (ndx / nextDist) * minCore;
+          nextZ = indoorZone.z + (ndz / nextDist) * minCore;
+        }
+        // Solid outer tower wall (with wide ground-floor south doorway open)
+        if (prevDist < indoorZone.innerR) {
+          const maxOuter = indoorZone.innerR - playerRadius;
+          const ang = Math.atan2(ndx, ndz);
+          const inDoor =
+            position.y < indoorZone.doorMaxY && Math.abs(ang) < indoorZone.doorHalfAng - 0.05;
+          if (!inDoor && nextDist > maxOuter && nextDist > 0.0001) {
+            nextX = indoorZone.x + (ndx / nextDist) * maxOuter;
+            nextZ = indoorZone.z + (ndz / nextDist) * maxOuter;
+          }
+        }
+      }
+
+      // Unified walkable height: road asphalt (+0.16m) + suspension bridges + stupa stairs + analytic Dharahara spiral + terraces + terrain
       const rawGroundY = terrainHeight(nextX, nextZ);
       const onPavedRoad = isNearCorridor(
         corridorSamples,
@@ -736,7 +767,8 @@ export function createPlayerController(
         bridges,
         platforms,
         ramps,
-        0.95
+        0.95,
+        spiralStair
       );
       onBridge = walkable.onBridge;
 
@@ -865,18 +897,32 @@ export function createPlayerController(
         );
         camera.lookAt(lookTarget);
       } else {
-        // Smart indoor camera: pull camera snugly inside Dharahara so the 3rd-person view
-        // NEVER gets stuck behind the outer white tower wall while climbing the spiral stairs!
+        // Smart indoor camera: pull camera snugly inside Dharahara AND clamp it strictly
+        // between the central core and the outer white wall so the wall NEVER clips into view!
         const insideTower =
           indoorZone !== undefined &&
-          Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.r &&
-          position.y < indoorZone.maxY - 0.5;
-        const dist = insideTower ? 2.15 : 6.8;
-        const camHeight = insideTower ? 1.15 : 1.45 + Math.max(0, -pitch) * 4.2;
-        const idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
-        const idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+          Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.innerR + 0.25 &&
+          position.y < indoorZone.maxY - 0.35;
+        const dist = insideTower ? 1.85 : 6.8;
+        const camHeight = insideTower ? 1.25 : 1.45 + Math.max(0, -pitch) * 4.2;
+        let idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
+        let idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
+        if (insideTower && indoorZone) {
+          const cdx = idealX - indoorZone.x;
+          const cdz = idealZ - indoorZone.z;
+          const cd = Math.hypot(cdx, cdz);
+          const maxCamR = indoorZone.innerR - 0.65;
+          const minCamR = indoorZone.coreR + 0.4;
+          if (cd > maxCamR && cd > 0.001) {
+            idealX = indoorZone.x + (cdx / cd) * maxCamR;
+            idealZ = indoorZone.z + (cdz / cd) * maxCamR;
+          } else if (cd < minCamR && cd > 0.001) {
+            idealX = indoorZone.x + (cdx / cd) * minCamR;
+            idealZ = indoorZone.z + (cdz / cd) * minCamR;
+          }
+        }
         const idealY = insideTower
-          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.9
+          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.75
           : Math.max(
               terrainHeight(idealX, idealZ) + 1.35,
               smoothPivot.y + camHeight - Math.sin(pitch) * 1.9

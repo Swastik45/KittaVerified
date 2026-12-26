@@ -98,6 +98,36 @@ export interface WalkableRamp {
   highY: number; // height at local -halfLen
 }
 
+/**
+ * Analytic continuous spiral staircase surface (zero seams, zero drop-through gaps).
+ */
+export interface SpiralStair {
+  x: number;
+  z: number;
+  innerR: number;
+  outerR: number;
+  startAngle: number;
+  totalTurns: number;
+  baseY: number;
+  topY: number;
+}
+
+/**
+ * Hollow cylindrical tower zone used for continuous core/wall containment
+ * and wall-safe indoor 3rd-person camera clamping (e.g. Dharahara).
+ */
+export interface IndoorZone {
+  x: number;
+  z: number;
+  coreR: number;
+  innerR: number;
+  baseY: number;
+  maxY: number;
+  /** Half-angle (radians) of the ground-floor doorway centered on +Z (south). */
+  doorHalfAng: number;
+  doorMaxY: number;
+}
+
 export interface CorridorSample {
   x: number;
   z: number;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BoxCollider, BridgeDeck, WalkablePlatform, WalkableRamp } from './valleyTypes';
+import type { BoxCollider, BridgeDeck, IndoorZone, SpiralStair, WalkablePlatform, WalkableRamp } from './valleyTypes';
 
 type DisposableItem = { dispose: () => void };
 
@@ -358,16 +358,22 @@ export function buildPlayerScaledDharahara(
   worldZ: number,
   mats: LandmarkMats,
   track: <T extends DisposableItem>(x: T) => T
-): LandmarkBuildResult & { balconyY: number; interiorSpawn: { x: number; z: number } } {
+): LandmarkBuildResult & {
+  balconyY: number;
+  interiorSpawn: { x: number; z: number };
+  spiralStair: SpiralStair;
+  indoorZone: IndoorZone;
+} {
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
 
-  const plazaSz = 12.6;
+  const plazaSz = 15.2;
   const plazaH = 0.72;
-  const innerR = 4.2;
-  const coreR = 1.05;
-  const shaftH = 12.8;
+  const innerR = 5.4;
+  const coreR = 1.0;
+  const shaftH = 13.6;
   const balconyLocalY = plazaH + shaftH;
+  const doorHalfAng = 0.56;
 
   // Deep grounded plaza skirt + walkable square stone plaza
   const skirt = new THREE.Mesh(
@@ -424,7 +430,7 @@ export function buildPlayerScaledDharahara(
     const segW = (2 * Math.PI * (innerR + 0.2)) / wallSegCount + 0.2;
 
     // Leave very wide open south entrance (+Z) on ground floor so entering stairs is effortless
-    if (Math.abs(normAng) >= 0.56) {
+    if (Math.abs(normAng) >= doorHalfAng) {
       const lowerPanel = new THREE.Mesh(
         track(new THREE.BoxGeometry(segW, lowerH, wallT)),
         outerMat
@@ -493,75 +499,80 @@ export function buildPlayerScaledDharahara(
   upSign.position.set(0, plazaH + lowerH + 0.15, innerR + 0.42);
   group.add(upSign);
 
-  // Real walkable spiral staircase: 2 full turns, 20 smooth WalkableRamp segments, 40 solid stone treads
+  // Real walkable spiral staircase: 2 full turns, 48 wide solid stone treads visual
+  // backed by an exact continuous analytic SpiralStair surface (ZERO gaps, ZERO drop-throughs!)
   const totalTurns = 2;
-  const segments = 20;
-  const startAngle = 0.42; // starts right inside the open south doorway
-  const endAngle = startAngle + Math.PI * 2 * totalTurns;
-  const stairInner = coreR + 0.06;
-  const stairOuter = innerR - 0.06;
+  const treadCount = 48;
+  const startAngle = 0.0; // starts dead center inside the open south doorway (+Z)
+  const stairInner = coreR + 0.04;
+  const stairOuter = innerR - 0.04;
   const stairW = stairOuter - stairInner;
   const midR = (stairInner + stairOuter) * 0.5;
   const ramps: WalkableRamp[] = [];
   const stairLampMat = track(new THREE.MeshBasicMaterial({ color: 0xffdc85 }));
-  const stairLampGeo = track(new THREE.SphereGeometry(0.14, 8, 8));
-  const railPostGeo = track(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6));
+  const stairLampGeo = track(new THREE.SphereGeometry(0.16, 8, 8));
+  const railPostGeo = track(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 6));
 
-  for (let i = 0; i < segments; i++) {
-    const a0 = startAngle + (i / segments) * Math.PI * 2 * totalTurns;
-    const a1 = startAngle + ((i + 1) / segments) * Math.PI * 2 * totalTurns;
-    const aMid = (a0 + a1) * 0.5;
-    const y0 = plazaH + (i / segments) * shaftH;
-    const y1 = plazaH + ((i + 1) / segments) * shaftH;
-    const arcLen = ((Math.PI * 2 * totalTurns) / segments) * midR;
-    // rotY = aMid - PI/2 aligns local +Z to -tangent (lowY) and local -Z to +tangent (highY)
-    const rampRotY = aMid - Math.PI * 0.5;
+  for (let i = 0; i < treadCount; i++) {
+    const u0 = i / treadCount;
+    const u1 = (i + 1) / treadCount;
+    const aMid = startAngle + ((u0 + u1) * 0.5) * Math.PI * 2 * totalTurns;
+    const yMid = plazaH + ((u0 + u1) * 0.5) * shaftH;
+    const arcOuter = ((Math.PI * 2 * totalTurns) / treadCount) * stairOuter;
 
-    for (let s = 0; s < 2; s++) {
-      const sa = THREE.MathUtils.lerp(a0, a1, (s + 0.5) / 2);
-      const sy = THREE.MathUtils.lerp(y0, y1, (s + 0.5) / 2);
-      const tread = new THREE.Mesh(
-        track(new THREE.BoxGeometry(stairW, 0.26, arcLen * 0.62)),
-        mats.stoneMat
-      );
-      tread.position.set(Math.sin(sa) * midR, sy - 0.13, Math.cos(sa) * midR);
-      tread.rotation.y = sa - Math.PI * 0.5;
-      tread.castShadow = tread.receiveShadow = true;
-      group.add(tread);
+    const tread = new THREE.Mesh(
+      track(new THREE.BoxGeometry(stairW, 0.28, arcOuter * 1.08)),
+      mats.stoneMat
+    );
+    tread.position.set(Math.sin(aMid) * midR, yMid - 0.14, Math.cos(aMid) * midR);
+    tread.rotation.y = aMid - Math.PI * 0.5;
+    tread.castShadow = tread.receiveShadow = true;
+    group.add(tread);
+
+    if (i % 2 === 0) {
+      const post = new THREE.Mesh(railPostGeo, mats.goldMat);
+      post.position.set(Math.sin(aMid) * (coreR + 0.2), yMid + 0.46, Math.cos(aMid) * (coreR + 0.2));
+      group.add(post);
     }
-
-    // Inner golden handrail post & warm stairwell lamp
-    const post = new THREE.Mesh(railPostGeo, mats.goldMat);
-    post.position.set(Math.sin(aMid) * (coreR + 0.2), (y0 + y1) * 0.5 + 0.45, Math.cos(aMid) * (coreR + 0.2));
-    group.add(post);
-
-    if (i % 3 === 0) {
+    if (i % 6 === 0) {
       const lamp = new THREE.Mesh(stairLampGeo, stairLampMat);
-      lamp.position.set(Math.sin(aMid) * (coreR + 0.35), (y0 + y1) * 0.5 + 1.25, Math.cos(aMid) * (coreR + 0.35));
+      lamp.position.set(Math.sin(aMid) * (coreR + 0.38), yMid + 1.4, Math.cos(aMid) * (coreR + 0.38));
       group.add(lamp);
     }
-
-    ramps.push({
-      x: worldX + Math.sin(aMid) * midR,
-      z: worldZ + Math.cos(aMid) * midR,
-      halfW: stairW * 0.62,
-      halfLen: arcLen * 0.65,
-      rotY: rampRotY,
-      lowY: baseY + y0,
-      highY: baseY + y1,
-    });
   }
+
+  const spiralStair: SpiralStair = {
+    x: worldX,
+    z: worldZ,
+    innerR: stairInner,
+    outerR: stairOuter,
+    startAngle,
+    totalTurns,
+    baseY: baseY + plazaH,
+    topY: baseY + balconyLocalY,
+  };
+
+  const indoorZone: IndoorZone = {
+    x: worldX,
+    z: worldZ,
+    coreR,
+    innerR,
+    baseY: baseY + plazaH,
+    maxY: baseY + balconyLocalY,
+    doorHalfAng,
+    doorMaxY: baseY + plazaH + lowerH,
+  };
 
   // Hollow balcony viewing deck built from 3 SOLID slabs + 1 TRUE OPEN south-center stairwell hatch.
   // Single source of truth: the exact same 3 slab definitions build BOTH the visual floor and the physics platforms!
-  const balconyR = 5.1;
+  const balconyR = 6.3;
   const balconySlabSpecs = [
     // North balcony slab
-    { lx: 0, lz: -3.05, halfW: 4.5, halfD: 1.95 },
+    { lx: 0, lz: -3.75, halfW: 5.5, halfD: 2.35 },
     // West balcony slab
-    { lx: -3.05, lz: 0.2, halfW: 1.95, halfD: 4.0 },
-    // East balcony slab (leaves south-center stairwell hatch physically & visually open!)
-    { lx: 3.05, lz: 0.2, halfW: 1.95, halfD: 4.0 },
+    { lx: -3.75, lz: 0.2, halfW: 2.35, halfD: 4.9 },
+    // East balcony slab (leaves wide 2.8m south-center stairwell hatch visually & physically open!)
+    { lx: 3.75, lz: 0.2, halfW: 2.35, halfD: 4.9 },
   ];
   const slabThick = 0.28;
   for (const s of balconySlabSpecs) {
@@ -596,7 +607,7 @@ export function buildPlayerScaledDharahara(
     track(new THREE.PlaneGeometry(2.0, 0.62)),
     track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))
   );
-  downSign.position.set(0, balconyLocalY + 1.25, 1.35);
+  downSign.position.set(0, balconyLocalY + 1.25, 1.45);
   downSign.rotation.y = 0;
   group.add(downSign);
 
@@ -644,7 +655,9 @@ export function buildPlayerScaledDharahara(
     ramps,
     bridgeDecks: [],
     balconyY: baseY + balconyLocalY,
-    interiorSpawn: { x: worldX, z: worldZ + 2.2 },
+    interiorSpawn: { x: worldX, z: worldZ + 3.0 },
+    spiralStair,
+    indoorZone,
   };
 }
 

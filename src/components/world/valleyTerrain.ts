@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BridgeDeck, CorridorSample, WalkablePlatform, WalkableRamp } from './valleyTypes';
+import type { BridgeDeck, CorridorSample, SpiralStair, WalkablePlatform, WalkableRamp } from './valleyTypes';
 
 export const VALLEY_ROAD_OFFSET = 0;
 export const VALLEY_ROAD_WIDTH = 5.6;
@@ -181,7 +181,8 @@ export function sampleWalkableSurface(
   bridges: BridgeDeck[],
   platforms: WalkablePlatform[],
   ramps: WalkableRamp[],
-  stepUp = 0.85
+  stepUp = 0.85,
+  spiralStair?: SpiralStair
 ): {
   y: number;
   onBridge: boolean;
@@ -231,6 +232,30 @@ export function sampleWalkableSurface(
       if (p.topY > bestY && p.topY <= playerY + Math.min(stepUp, 0.58)) {
         bestY = p.topY;
         onMonument = true;
+      }
+    }
+  }
+
+  // Analytic continuous spiral staircase (zero gaps, zero rectangle seams, smooth UP & DOWN)
+  if (spiralStair) {
+    const dx = x - spiralStair.x;
+    const dz = z - spiralStair.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= spiralStair.innerR - 0.15 && d <= spiralStair.outerR + 0.25) {
+      const TWO_PI = Math.PI * 2;
+      const rawAng = Math.atan2(dx, dz);
+      const relAng = ((rawAng - spiralStair.startAngle) % TWO_PI + TWO_PI) % TWO_PI;
+      const maxAng = spiralStair.totalTurns * TWO_PI;
+      for (let k = 0; k <= spiralStair.totalTurns; k++) {
+        const a = k * TWO_PI + relAng;
+        if (a >= -0.05 && a <= maxAng + 0.05) {
+          const u = THREE.MathUtils.clamp(a / maxAng, 0, 1);
+          const sy = THREE.MathUtils.lerp(spiralStair.baseY, spiralStair.topY, u);
+          if (sy > bestY && sy <= playerY + stepUp + 0.45) {
+            bestY = sy;
+            onMonument = true;
+          }
+        }
       }
     }
   }
