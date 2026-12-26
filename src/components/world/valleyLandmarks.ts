@@ -368,17 +368,17 @@ export function buildPlayerScaledDharahara(
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
 
-  // Authentic real-Dharahara monumental proportions & generous interior headroom (8.8m per turn!)
-  const plazaSz = 15.6;
-  const plazaH = 0.78;
+  // Authentic real-Dharahara monumental proportions & generous interior headroom (10.5m per turn!)
+  const plazaSz = 16.0;
+  const plazaH = 0.22;
   const innerR = 5.4;
   const coreR = 0.85;
-  const shaftH = 17.6;
-  const balconyR = 6.5;
+  const shaftH = 21.0;
+  const balconyR = 6.6;
   const balconyLocalY = plazaH + shaftH;
   const doorHalfAng = 0.56;
 
-  // Deep grounded plaza skirt + walkable square stone plaza
+  // Deep grounded foundation skirt + low flush stone courtyard plaza (no bulky protruding exterior stairs!)
   const skirt = new THREE.Mesh(
     track(new THREE.BoxGeometry(plazaSz + 0.4, 3.6, plazaSz + 0.4)),
     mats.stoneMat
@@ -393,17 +393,6 @@ export function buildPlayerScaledDharahara(
   plaza.position.y = plazaH * 0.5;
   plaza.receiveShadow = plaza.castShadow = true;
   group.add(plaza);
-
-  // 4 grounded wide front steps facing south (+Z)
-  const dhStepBase = -1.8;
-  for (let i = 0; i < 4; i++) {
-    const top = (i + 1) * (plazaH / 4);
-    const h = top - dhStepBase;
-    const st = new THREE.Mesh(track(new THREE.BoxGeometry(4.6, h, 0.5)), mats.stoneMat);
-    st.position.set(0, dhStepBase + h * 0.5, plazaSz * 0.5 + (3 - i) * 0.46 + 0.24);
-    st.castShadow = st.receiveShadow = true;
-    group.add(st);
-  }
 
   const deckThick = 0.38;
 
@@ -510,13 +499,40 @@ export function buildPlayerScaledDharahara(
     group.add(band);
   }
 
-  // Clear "E · STAIRS UP ↑" sign above south entrance doorway
+  // Iconic vertical neoclassical pilasters around Dharahara's white shaft (skipping south doorway)
+  const pilGeo = track(new THREE.CylinderGeometry(0.14, 0.16, shaftH - deckThick, 8));
+  for (let i = 0; i < 12; i++) {
+    const ang = ((i + 0.5) / 12) * Math.PI * 2;
+    const normAng = Math.atan2(Math.sin(ang), Math.cos(ang));
+    if (Math.abs(normAng) < 0.45) continue;
+    const pil = new THREE.Mesh(pilGeo, mats.whitewashMat);
+    pil.position.set(Math.sin(ang) * (innerR + 0.36), plazaH + (shaftH - deckThick) * 0.5, Math.cos(ang) * (innerR + 0.36));
+    group.add(pil);
+  }
+
+  // Grand Mughal arched entrance portal framing the south doorway (+Z)
+  const portalArch = new THREE.Mesh(
+    track(new THREE.TorusGeometry(2.15, 0.18, 10, 24, Math.PI)),
+    mats.goldMat
+  );
+  portalArch.position.set(0, plazaH + lowerH - 0.15, innerR + 0.44);
+  group.add(portalArch);
+  for (const sx of [-2.15, 2.15]) {
+    const pCol = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.22, 0.25, lowerH, 10)),
+      mats.whitewashMat
+    );
+    pCol.position.set(sx, plazaH + lowerH * 0.5, innerR + 0.42);
+    group.add(pCol);
+  }
+
+  // Clear "E · STAIRS UP ↑" sign above south entrance arch
   const upTex = makeStairSignTexture('E · STAIRS UP ↑', track);
   const upSign = new THREE.Mesh(
     track(new THREE.PlaneGeometry(2.4, 0.7)),
     track(new THREE.MeshBasicMaterial({ map: upTex, side: THREE.DoubleSide }))
   );
-  upSign.position.set(0, plazaH + lowerH + 0.18, innerR + 0.48);
+  upSign.position.set(0, plazaH + lowerH + 2.35, innerR + 0.52);
   group.add(upSign);
 
   // Real walkable spiral staircase: 2 spacious turns (8.8m headroom!), 64 wide solid stone treads
@@ -692,36 +708,45 @@ export function buildPlayerScaledDharahara(
   group.add(pavBase);
 
   const colGeo = track(new THREE.CylinderGeometry(0.11, 0.13, pavH, 10));
+  const capGeo = track(new THREE.CylinderGeometry(0.2, 0.14, 0.16, 10));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
+    const cx = Math.sin(a) * pavR;
+    const cz = Math.cos(a) * pavR;
     const col = new THREE.Mesh(colGeo, mats.whitewashMat);
-    col.position.set(Math.sin(a) * pavR, balconyLocalY + 0.24 + pavH * 0.5, Math.cos(a) * pavR);
-    group.add(col);
+    col.position.set(cx, balconyLocalY + 0.24 + pavH * 0.5, cz);
+    const cap = new THREE.Mesh(capGeo, mats.goldMat);
+    cap.position.set(cx, balconyLocalY + 0.24 + pavH - 0.06, cz);
+    const baseRing = new THREE.Mesh(capGeo, mats.goldMat);
+    baseRing.position.set(cx, balconyLocalY + 0.3, cz);
+    baseRing.rotation.x = Math.PI;
+    group.add(col, cap, baseRing);
   }
 
+  // Flared white lotus-petal cornice supporting the rounded Mughal dome
   const pavCornice = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(pavR + 0.32, pavR + 0.22, 0.26, 24)),
+    track(new THREE.CylinderGeometry(pavR + 0.36, pavR + 0.2, 0.3, 24)),
     mats.goldMat
   );
   pavCornice.position.y = balconyLocalY + 0.24 + pavH;
   group.add(pavCornice);
 
   const dome = new THREE.Mesh(
-    track(new THREE.SphereGeometry(pavR + 0.05, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+    track(new THREE.SphereGeometry(pavR + 0.08, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5)),
     mats.whitewashMat
   );
-  dome.position.y = balconyLocalY + 0.36 + pavH;
+  dome.position.y = balconyLocalY + 0.38 + pavH;
   dome.castShadow = true;
   group.add(dome);
 
-  // Gilded Gajur pinnacle spire crowning Dharahara
-  const gajurBase = new THREE.Mesh(track(new THREE.SphereGeometry(0.32, 12, 10)), mats.goldMat);
-  gajurBase.position.y = balconyLocalY + 0.36 + pavH + pavR + 0.15;
-  group.add(gajurBase);
-
-  const finial = new THREE.Mesh(track(new THREE.ConeGeometry(0.24, 2.5, 12)), mats.goldMat);
-  finial.position.y = balconyLocalY + 0.36 + pavH + pavR + 1.45;
-  group.add(finial);
+  // Authentic 3-tier gilded Gajur pinnacle spire crowning Dharahara
+  const gajurBase = new THREE.Mesh(track(new THREE.SphereGeometry(0.36, 14, 10)), mats.goldMat);
+  gajurBase.position.y = balconyLocalY + 0.38 + pavH + pavR + 0.14;
+  const gajurMid = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 12, 10)), mats.goldMat);
+  gajurMid.position.y = balconyLocalY + 0.38 + pavH + pavR + 0.58;
+  const finial = new THREE.Mesh(track(new THREE.ConeGeometry(0.2, 2.8, 12)), mats.goldMat);
+  finial.position.y = balconyLocalY + 0.38 + pavH + pavR + 2.05;
+  group.add(gajurBase, gajurMid, finial);
 
   const roundBalcony: RoundBalcony = {
     x: worldX,
@@ -738,21 +763,10 @@ export function buildPlayerScaledDharahara(
     hatchMaxAng,
   };
 
-  // Ground plaza is solid; balcony deck is handled pixel-perfectly by roundBalcony!
+  // Low flush ground plaza (step straight on from grass — zero bulky outside stairs!)
   const platforms: WalkablePlatform[] = [
     { x: worldX, z: worldZ, halfW: plazaSz * 0.5, halfD: plazaSz * 0.5, rotY: 0, topY: baseY + plazaH },
   ];
-
-  // Ground plaza front entrance ramp
-  ramps.push({
-    x: worldX,
-    z: worldZ + plazaSz * 0.5 + 0.9,
-    halfW: 2.3,
-    halfLen: 0.96,
-    rotY: 0,
-    lowY: baseY,
-    highY: baseY + plazaH,
-  });
 
   return {
     group,
