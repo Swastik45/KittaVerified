@@ -235,7 +235,7 @@ export function sampleWalkableSurface(
     }
   }
 
-  return { y: bestY, onBridge, onMonument, activeBridge };
+  return { y: bestY + 0.02, onBridge, onMonument, activeBridge };
 }
 
 /**

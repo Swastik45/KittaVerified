@@ -13,6 +13,7 @@ import type {
 import {
   VALLEY_WORLD_BOUNDS,
   isInRiverWater,
+  isNearCorridor,
   sampleBridgeDeckHeight,
   sampleWalkableSurface,
   terrainHeight,
@@ -95,12 +96,12 @@ function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
   shoeGeo.translate(0, -0.71, -0.045);
 
   const legL = new THREE.Mesh(legGeo, suruwalMat);
-  legL.position.set(-0.125, 0.76, 0);
+  legL.position.set(-0.125, 0.785, 0);
   legL.castShadow = true;
   legL.add(new THREE.Mesh(shoeGeo, shoeMat));
 
   const legR = new THREE.Mesh(legGeo, suruwalMat);
-  legR.position.set(0.125, 0.76, 0);
+  legR.position.set(0.125, 0.785, 0);
   legR.castShadow = true;
   legR.add(new THREE.Mesh(shoeGeo, shoeMat));
 
@@ -697,8 +698,16 @@ export function createPlayerController(
         }
       }
 
-      // Unified walkable height: suspension bridges + stupa staircases + monument terraces + terrain
-      const groundY = terrainHeight(nextX, nextZ);
+      // Unified walkable height: road asphalt (+0.16m) + suspension bridges + stupa stairs + terraces + terrain
+      const rawGroundY = terrainHeight(nextX, nextZ);
+      const onPavedRoad = isNearCorridor(
+        corridorSamples,
+        nextX,
+        nextZ,
+        0,
+        2.9
+      );
+      const groundY = onPavedRoad ? rawGroundY + 0.165 : rawGroundY;
       const walkable = sampleWalkableSurface(
         groundY,
         position.y,
