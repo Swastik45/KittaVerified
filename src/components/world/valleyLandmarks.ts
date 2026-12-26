@@ -422,13 +422,36 @@ export function buildPlayerScaledDharahara(
   circularPlinth.receiveShadow = circularPlinth.castShadow = true;
   group.add(circularPlinth);
 
-  // Molded white & gold base plinth ring hugging the foot of the white tower shaft
+  // Molded gold base collar wrapping cleanly OUTSIDE the white walls (leaves south doorway wide open!)
   const baseCollar = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(innerR + 0.42, innerR + 0.58, 0.36, 40, 1, true)),
+    track(
+      new THREE.CylinderGeometry(
+        innerR + 0.54,
+        innerR + 0.64,
+        0.34,
+        40,
+        1,
+        true,
+        doorHalfAng,
+        Math.PI * 2 - doorHalfAng * 2
+      )
+    ),
     mats.goldMat
   );
-  baseCollar.position.y = plazaH + 0.18;
+  baseCollar.position.y = plazaH + 0.17;
   group.add(baseCollar);
+
+  // Clean wide grounded stone entry steps directly in front of the south doorway (+Z)
+  // extending deep into the downhill slope so there is NEVER a floating edge or vertical wall!
+  const entryStepBase = -2.4;
+  for (let i = 0; i < 6; i++) {
+    const stepTop = plazaH - i * 0.34;
+    const stepH = stepTop - entryStepBase;
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(4.5, stepH, 0.52)), mats.stoneMat);
+    st.position.set(0, entryStepBase + stepH * 0.5, baseOuterR - 0.15 + i * 0.46);
+    st.castShadow = st.receiveShadow = true;
+    group.add(st);
+  }
 
   const deckThick = 0.38;
 
@@ -816,6 +839,15 @@ export function buildPlayerScaledDharahara(
       allowUnder: true,
     },
   ];
+  ramps.push({
+    x: worldX,
+    z: worldZ + baseOuterR + 1.05,
+    halfW: 2.35,
+    halfLen: 1.55,
+    rotY: 0,
+    lowY: baseY - 1.7,
+    highY: baseY + plazaH,
+  });
 
   return {
     group,
