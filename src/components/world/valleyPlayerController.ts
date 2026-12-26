@@ -73,102 +73,175 @@ function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
   const body = new THREE.Group();
   root.add(body);
 
-  // Authentic Nepali Daura-Suruwal + Black Coat (Nepali Coat) + Palpali Dhaka Topi
+  // Authentic Nepali Daura-Suruwal + Black Coat + Palpali Dhaka Topi (zero coplanar z-fighting)
   const dauraMat = track(new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 0.85 }));
-  const coatMat = track(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.82 }));
-  const lapelMat = track(new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.78 }));
-  const suruwalMat = track(new THREE.MeshStandardMaterial({ color: 0xf0f0ea, roughness: 0.88 }));
-  const shoeMat = track(new THREE.MeshStandardMaterial({ color: 0x151518, roughness: 0.75 }));
-  const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xd9a982, roughness: 0.7 }));
+  const coatMat = track(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.8 }));
+  const lapelMat = track(new THREE.MeshStandardMaterial({ color: 0x13161b, roughness: 0.78 }));
+  const suruwalMat = track(new THREE.MeshStandardMaterial({ color: 0xefefe9, roughness: 0.88 }));
+  const shoeMat = track(new THREE.MeshStandardMaterial({ color: 0x151518, roughness: 0.72 }));
+  const skinMat = track(new THREE.MeshStandardMaterial({ color: 0xd9a882, roughness: 0.68 }));
+  const hairMat = track(new THREE.MeshStandardMaterial({ color: 0x1c1816, roughness: 0.9 }));
+  const eyeWhiteMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const pupilMat = track(new THREE.MeshBasicMaterial({ color: 0x141418 }));
+  const mouthMat = track(new THREE.MeshBasicMaterial({ color: 0x7c3e32 }));
   const topiTex = makeDhakaTopiTexture(track);
   const topiMat = track(new THREE.MeshStandardMaterial({ map: topiTex, roughness: 0.78 }));
   const topiTopMat = track(new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.86 }));
 
-  // Crisp white tapered Suruwal + black leather shoes
-  const legGeo = track(new THREE.BoxGeometry(0.2, 0.74, 0.2));
-  legGeo.translate(0, -0.37, 0);
-  const shoeGeo = track(new THREE.BoxGeometry(0.21, 0.11, 0.29));
-  shoeGeo.translate(0, -0.71, -0.04);
+  // 1) Crisp white tapered Suruwal legs + black leather shoes
+  const legGeo = track(new THREE.CylinderGeometry(0.105, 0.088, 0.68, 12));
+  legGeo.translate(0, -0.34, 0);
+  const shoeGeo = track(new THREE.BoxGeometry(0.19, 0.1, 0.28));
+  shoeGeo.translate(0, -0.71, -0.045);
 
   const legL = new THREE.Mesh(legGeo, suruwalMat);
-  legL.position.set(-0.13, 0.78, 0);
+  legL.position.set(-0.125, 0.76, 0);
   legL.castShadow = true;
   legL.add(new THREE.Mesh(shoeGeo, shoeMat));
 
   const legR = new THREE.Mesh(legGeo, suruwalMat);
-  legR.position.set(0.13, 0.78, 0);
+  legR.position.set(0.125, 0.76, 0);
   legR.castShadow = true;
   legR.add(new THREE.Mesh(shoeGeo, shoeMat));
 
-  // Crisp white Daura lower hem showing neatly beneath the black Nepali coat
-  const dauraHemGeo = track(new THREE.BoxGeometry(0.54, 0.26, 0.31));
+  // 2) Crisp white Daura lower hem (cleanly below coat, no Z overlap)
+  const dauraHemGeo = track(new THREE.BoxGeometry(0.48, 0.24, 0.26));
   const dauraHem = new THREE.Mesh(dauraHemGeo, dauraMat);
-  dauraHem.position.set(0, 0.83, 0);
+  dauraHem.position.set(0, 0.84, 0);
   dauraHem.castShadow = true;
 
-  // Classic white Daura upper chest (visible in the V-opening of the coat)
-  const torsoGeo = track(new THREE.BoxGeometry(0.52, 0.56, 0.29));
+  // 3) Inner white Daura chest core (sits strictly inside the black Nepali coat)
+  const torsoGeo = track(new THREE.BoxGeometry(0.44, 0.5, 0.23));
   const torso = new THREE.Mesh(torsoGeo, dauraMat);
-  torso.position.set(0, 1.2, 0);
+  torso.position.set(0, 1.21, 0);
   torso.castShadow = true;
 
-  // Tailored charcoal-black Nepali coat sides & back (no flashy sash)
-  const coatBackGeo = track(new THREE.BoxGeometry(0.56, 0.56, 0.18));
+  // 4) Tailored charcoal-black Nepali coat panels (distinct Y/Z offsets = zero neck/chest flicker)
+  const coatBackGeo = track(new THREE.BoxGeometry(0.52, 0.52, 0.09));
   const coatBack = new THREE.Mesh(coatBackGeo, coatMat);
-  coatBack.position.set(0, 1.2, 0.08);
+  coatBack.position.set(0, 1.21, 0.115);
   coatBack.castShadow = true;
 
-  const coatSideGeo = track(new THREE.BoxGeometry(0.18, 0.56, 0.32));
+  const coatSideGeo = track(new THREE.BoxGeometry(0.155, 0.52, 0.28));
   const coatL = new THREE.Mesh(coatSideGeo, coatMat);
-  coatL.position.set(-0.2, 1.2, 0);
+  coatL.position.set(-0.19, 1.21, -0.01);
   coatL.castShadow = true;
   const coatR = new THREE.Mesh(coatSideGeo, coatMat);
-  coatR.position.set(0.2, 1.2, 0);
+  coatR.position.set(0.19, 1.21, -0.01);
   coatR.castShadow = true;
 
-  // Clean dark collar lapels framing the white Daura front
-  const lapelGeo = track(new THREE.BoxGeometry(0.08, 0.26, 0.04));
+  // Subtle folded coat lapels framing the white Daura V-neck
+  const lapelGeo = track(new THREE.BoxGeometry(0.065, 0.24, 0.025));
   const lapelL = new THREE.Mesh(lapelGeo, lapelMat);
-  lapelL.position.set(-0.1, 1.36, -0.16);
+  lapelL.position.set(-0.085, 1.35, -0.158);
   lapelL.rotation.z = -0.22;
   const lapelR = new THREE.Mesh(lapelGeo, lapelMat);
-  lapelR.position.set(0.1, 1.36, -0.16);
+  lapelR.position.set(0.085, 1.35, -0.158);
   lapelR.rotation.z = 0.22;
 
-  // Black Nepali coat sleeves with white Daura cuff showing slightly + hands
-  const armGeo = track(new THREE.BoxGeometry(0.16, 0.55, 0.16));
+  // Daura stand collar around base of neck (cleanly above coat)
+  const collarGeo = track(new THREE.CylinderGeometry(0.115, 0.13, 0.055, 14));
+  const collar = new THREE.Mesh(collarGeo, dauraMat);
+  collar.position.set(0, 1.495, 0);
+
+  // 5) Rounded shoulder caps + black Nepali coat arms + white Daura cuffs + sculpted hands
+  const armGeo = track(new THREE.CylinderGeometry(0.08, 0.068, 0.48, 12));
   armGeo.translate(0, -0.24, 0);
-  const cuffGeo = track(new THREE.BoxGeometry(0.15, 0.05, 0.15));
-  cuffGeo.translate(0, -0.5, 0);
-  const handGeo = track(new THREE.BoxGeometry(0.12, 0.11, 0.12));
-  handGeo.translate(0, -0.56, 0);
+  const shoulderGeo = track(new THREE.SphereGeometry(0.085, 10, 8));
+  const cuffGeo = track(new THREE.CylinderGeometry(0.069, 0.069, 0.045, 12));
+  cuffGeo.translate(0, -0.49, 0);
+  const handGeo = track(new THREE.SphereGeometry(0.062, 10, 8));
+  handGeo.translate(0, -0.55, 0);
 
   const armL = new THREE.Mesh(armGeo, coatMat);
-  armL.position.set(-0.37, 1.4, 0);
+  armL.position.set(-0.34, 1.42, 0);
   armL.castShadow = true;
+  armL.add(new THREE.Mesh(shoulderGeo, coatMat));
   armL.add(new THREE.Mesh(cuffGeo, dauraMat));
   armL.add(new THREE.Mesh(handGeo, skinMat));
 
   const armR = new THREE.Mesh(armGeo, coatMat);
-  armR.position.set(0.37, 1.4, 0);
+  armR.position.set(0.34, 1.42, 0);
   armR.castShadow = true;
+  armR.add(new THREE.Mesh(shoulderGeo, coatMat));
   armR.add(new THREE.Mesh(cuffGeo, dauraMat));
   armR.add(new THREE.Mesh(handGeo, skinMat));
 
-  // Head
-  const headGeo = track(new THREE.SphereGeometry(0.21, 14, 12));
+  // 6) Clean neck connecting collar to head
+  const neckGeo = track(new THREE.CylinderGeometry(0.082, 0.09, 0.14, 12));
+  const neck = new THREE.Mesh(neckGeo, skinMat);
+  neck.position.set(0, 1.56, 0);
+
+  // 7) Head + ears + hair + full facial features (facing forward -Z)
+  const headGeo = track(new THREE.SphereGeometry(0.205, 18, 16));
   const head = new THREE.Mesh(headGeo, skinMat);
-  head.position.set(0, 1.68, 0);
+  head.position.set(0, 1.74, 0);
   head.castShadow = true;
 
-  // Iconic tall forward-angled Palpali Dhaka Topi (classic Nepali wedge silhouette)
-  const topiGeo = track(new THREE.BoxGeometry(0.34, 0.25, 0.42));
+  const earGeo = track(new THREE.SphereGeometry(0.042, 8, 8));
+  const earL = new THREE.Mesh(earGeo, skinMat);
+  earL.position.set(-0.2, 1.73, 0.01);
+  const earR = new THREE.Mesh(earGeo, skinMat);
+  earR.position.set(0.2, 1.73, 0.01);
+
+  const hairGeo = track(new THREE.SphereGeometry(0.21, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56));
+  const hair = new THREE.Mesh(hairGeo, hairMat);
+  hair.position.set(0, 1.76, 0.025);
+  hair.rotation.x = 0.25;
+
+  // Eyes (white sclera + dark pupil) + eyebrows
+  const scleraGeo = track(new THREE.SphereGeometry(0.03, 10, 8));
+  const pupilGeo = track(new THREE.SphereGeometry(0.016, 8, 8));
+  const browGeo = track(new THREE.BoxGeometry(0.068, 0.015, 0.02));
+  for (const ex of [-0.072, 0.072]) {
+    const sclera = new THREE.Mesh(scleraGeo, eyeWhiteMat);
+    sclera.position.set(ex, 1.76, -0.185);
+    const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+    pupil.position.set(ex, 1.76, -0.208);
+    const brow = new THREE.Mesh(browGeo, hairMat);
+    brow.position.set(ex, 1.812, -0.182);
+    body.add(sclera, pupil, brow);
+  }
+
+  // Sculpted nose + subtle warm smile
+  const noseGeo = track(new THREE.ConeGeometry(0.024, 0.065, 8));
+  const nose = new THREE.Mesh(noseGeo, skinMat);
+  nose.rotation.x = -Math.PI * 0.5;
+  nose.position.set(0, 1.715, -0.218);
+
+  const mouthGeo = track(new THREE.BoxGeometry(0.075, 0.014, 0.015));
+  const mouth = new THREE.Mesh(mouthGeo, mouthMat);
+  mouth.position.set(0, 1.662, -0.192);
+
+  // 8) Iconic tall forward-angled Palpali Dhaka Topi seated cleanly above hair
+  const topiGeo = track(new THREE.BoxGeometry(0.35, 0.24, 0.41));
   const topi = new THREE.Mesh(topiGeo, [topiMat, topiMat, topiTopMat, topiTopMat, topiMat, topiMat]);
-  topi.position.set(0, 1.92, -0.01);
-  topi.rotation.x = 0.24; // taller front edge angling backward like a true Nepali Dhaka Topi
+  topi.position.set(0, 1.97, 0.0);
+  topi.rotation.x = 0.22;
   topi.castShadow = true;
 
-  body.add(legL, legR, dauraHem, torso, coatBack, coatL, coatR, lapelL, lapelR, armL, armR, head, topi);
+  body.add(
+    legL,
+    legR,
+    dauraHem,
+    torso,
+    coatBack,
+    coatL,
+    coatR,
+    lapelL,
+    lapelR,
+    collar,
+    armL,
+    armR,
+    neck,
+    head,
+    earL,
+    earR,
+    hair,
+    nose,
+    mouth,
+    topi
+  );
   return { root, body, legL, legR, armL, armR };
 }
 
