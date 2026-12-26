@@ -259,27 +259,33 @@ export default function LandWorld({
     const fogExp = new THREE.FogExp2(0xd8ebf8, 0.0);
     scene.fog = fogEnabledRef.current ? fogExp : null;
 
-    const computeBaseFov = () => {
-      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+    const initW = mount.clientWidth || window.innerWidth;
+    const initH = mount.clientHeight || window.innerHeight;
+    const computeBaseFov = (w = initW, h = initH) => {
+      const aspect = w / Math.max(h, 1);
       return aspect < 0.85 ? Math.min(78, 55 + (0.85 - aspect) * 56) : 55;
     };
-    let baseFov = computeBaseFov();
-    const camera = new THREE.PerspectiveCamera(baseFov, window.innerWidth / window.innerHeight, 0.2, 760);
+    let baseFov = computeBaseFov(initW, initH);
+    const camera = new THREE.PerspectiveCamera(baseFov, initW / Math.max(initH, 1), 0.2, 760);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
     });
     const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.65 : 1.75));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x5ca9e6, 1);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.5 : 1.75));
+    // Pass updateStyle = false so Three.js never pins stale px heights when mobile URL bar collapses
+    renderer.setSize(initW, initH, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = !isCoarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
     renderer.domElement.style.opacity = '1';
-    renderer.domElement.style.transition = 'opacity 140ms ease-out';
     mount.appendChild(renderer.domElement);
 
     // ---------------------------------------------------------------
@@ -1621,26 +1627,44 @@ export default function LandWorld({
     };
 
     let resizeRaf = 0;
-    let lastW = window.innerWidth;
-    let lastH = window.innerHeight;
+    let lastW = initW;
+    let lastH = initH;
+    let lastScrollH = document.documentElement.scrollHeight;
     const onResize = () => {
       cancelAnimationFrame(resizeRaf);
       resizeRaf = requestAnimationFrame(() => {
-        refreshScrollMetrics();
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        if (w === lastW && h === lastH) return;
+        const w = mount.clientWidth || window.innerWidth;
+        const h = mount.clientHeight || window.innerHeight;
+        // On mobile phones, ignore small height-only jitter (<140px) from URL bar collapse/expand
+        // so scrolling NEVER reallocates the WebGL backbuffer or flashes black.
+        const heightOnlyJitter = isCoarsePointer && w === lastW && Math.abs(h - lastH) < 140;
+        if ((w === lastW && h === lastH) || heightOnlyJitter) {
+          const sh = document.documentElement.scrollHeight;
+          if (Math.abs(sh - lastScrollH) > 60) {
+            lastScrollH = sh;
+            refreshScrollMetrics();
+          }
+          return;
+        }
         lastW = w;
         lastH = h;
-        camera.aspect = w / h;
-        baseFov = computeBaseFov();
+        lastScrollH = document.documentElement.scrollHeight;
+        refreshScrollMetrics();
+        camera.aspect = w / Math.max(h, 1);
+        baseFov = computeBaseFov(w, h);
         camera.fov = baseFov;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        renderer.setSize(w, h, false);
       });
     };
 
-    const bodyObserver = new ResizeObserver(() => refreshScrollMetrics());
+    const bodyObserver = new ResizeObserver(() => {
+      const sh = document.documentElement.scrollHeight;
+      if (Math.abs(sh - lastScrollH) > 60) {
+        lastScrollH = sh;
+        refreshScrollMetrics();
+      }
+    });
     bodyObserver.observe(document.body);
 
     let pageHidden = document.hidden;
@@ -1686,16 +1710,19 @@ export default function LandWorld({
       const isAmbient = ambientRef.current;
       if (isAmbient !== wasAmbient) {
         wasAmbient = isAmbient;
-        if (!isAmbient) refreshScrollMetrics();
+        if (!isAmbient) {
+          refreshScrollMetrics();
+          currentScroll = progressAt(window.scrollY);
+        }
       }
       if (!isAmbient && anchors.length < 2) refreshScrollMetrics();
 
       const target = isAmbient
         ? (Math.sin(t * 0.025) * 0.5 + 0.5) * 0.58 + 0.06
         : progressAt(window.scrollY);
-      const nextScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 0.85 : 1.55, delta);
-      const maxStep = delta * (isAmbient ? 0.04 : 0.13);
-      currentScroll += THREE.MathUtils.clamp(nextScroll - currentScroll, -maxStep, maxStep);
+      // Tight, direct 1:1 scroll coupling on landing so camera stops immediately when you stop scrolling
+      // (eliminates runaway auto-drift / lagging behind fast wheel or touch scrolls)
+      currentScroll = THREE.MathUtils.damp(currentScroll, target, isAmbient ? 0.85 : 10, delta);
       const p = THREE.MathUtils.clamp(currentScroll, 0, 0.915);
 
       curve.getPointAt(p, camPos);
@@ -1918,5 +1945,5 @@ export default function LandWorld({
     };
   }, []);
 
-  return <div ref={mountRef} className="h-full w-full" aria-hidden="true" />;
+  return <div ref={mountRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />;
 }

@@ -39,7 +39,6 @@ body {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
-  scroll-behavior: smooth;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-poppins), 'Poppins', system-ui, sans-serif;

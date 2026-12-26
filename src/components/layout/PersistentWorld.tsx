@@ -45,7 +45,7 @@ export default function PersistentWorld() {
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+      className="fixed inset-x-0 top-0 h-[100lvh] min-h-full w-full z-0 pointer-events-none overflow-hidden"
       style={{
         background: isLanding
           ? 'linear-gradient(180deg, #5ca9e6 0%, #9ad0f5 38%, #dff1fc 72%, #fff9ea 100%)'
