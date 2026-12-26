@@ -575,10 +575,11 @@ export function buildPlayerScaledDharahara(
     doorMaxY: baseY + plazaH + lowerH,
   };
 
-  // EXACT circular ExtrudeGeometry balcony deck with a punched-out south stairwell hatch
-  // (ZERO poking square corners, ZERO z-fighting, 1:1 match with RoundBalcony physics!)
-  const hatchMinX = -1.45;
-  const hatchMaxX = 1.45;
+  // EXACT circular ExtrudeGeometry balcony deck with a ONE-SIDED west-of-center stairwell hatch.
+  // Because counter-clockwise climbs UP (arriving from x < 0 heading east to x = 0 at y = balconyY),
+  // x >= 0 is SOLID flat balcony floor and x in [-2.2, 0] is the open stair landing — ZERO 5.8m drops!
+  const hatchMinX = -2.25;
+  const hatchMaxX = 0.0;
   const hatchMinZ = 1.25;
   const hatchMaxZ = 4.95;
 
@@ -631,24 +632,24 @@ export function buildPlayerScaledDharahara(
     group.add(post);
   }
 
-  // Low golden curb framing the 3 closed edges of the open stairwell hatch (south entry stays open!)
+  // Low golden curb framing the 3 drop-edge sides of the hatch (EAST x=0 landing stays open!)
   const curbMat = mats.goldMat;
   for (const [cx, cz, cw, cd] of [
     [hatchMinX, (hatchMinZ + hatchMaxZ) * 0.5, 0.09, hatchMaxZ - hatchMinZ],
-    [hatchMaxX, (hatchMinZ + hatchMaxZ) * 0.5, 0.09, hatchMaxZ - hatchMinZ],
-    [0, hatchMinZ, hatchMaxX - hatchMinX, 0.09],
+    [(hatchMinX + hatchMaxX) * 0.5, hatchMaxZ, hatchMaxX - hatchMinX, 0.09],
+    [(hatchMinX + hatchMaxX) * 0.5, hatchMinZ, hatchMaxX - hatchMinX, 0.09],
   ]) {
     const curb = new THREE.Mesh(track(new THREE.BoxGeometry(cw, 0.55, cd)), curbMat);
     curb.position.set(cx, balconyLocalY + 0.275, cz);
     group.add(curb);
   }
 
-  // Grounded brass signpost holding "STAIRS DOWN ↓" right beside the open hatch
+  // Grounded brass signpost holding "STAIRS DOWN ↓" right beside the open EAST landing (x = 0)
   const signPost = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.05, 0.06, 1.55, 8)),
     mats.goldMat
   );
-  signPost.position.set(hatchMaxX + 0.25, balconyLocalY + 0.775, hatchMinZ + 0.45);
+  signPost.position.set(0.35, balconyLocalY + 0.775, hatchMinZ + 0.15);
   group.add(signPost);
 
   const downTex = makeStairSignTexture('STAIRS DOWN ↓', track);
@@ -656,8 +657,8 @@ export function buildPlayerScaledDharahara(
     track(new THREE.PlaneGeometry(1.85, 0.56)),
     track(new THREE.MeshBasicMaterial({ map: downTex, side: THREE.DoubleSide }))
   );
-  downSign.position.set(hatchMaxX + 0.25, balconyLocalY + 1.55, hatchMinZ + 0.45);
-  downSign.rotation.y = Math.PI; // faces north toward balcony overlook
+  downSign.position.set(0.35, balconyLocalY + 1.55, hatchMinZ + 0.15);
+  downSign.rotation.y = Math.PI * 0.5; // faces east toward the open landing & balcony
   group.add(downSign);
 
   // Authentic real-Dharahara 8-column Mughal domed pavilion (Burj) perched cleanly on the central core

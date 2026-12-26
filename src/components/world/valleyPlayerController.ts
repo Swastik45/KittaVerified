@@ -915,25 +915,28 @@ export function createPlayerController(
           indoorZone !== undefined &&
           Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.innerR + 0.25 &&
           position.y < indoorZone.maxY - 0.35;
-        // Subtle spiral-stair tangent camera assist when walking forward without dragging mouse
+        // Gentle spiral-stair tangent camera assist only once clearly aligned with the curve
+        // (avoids snapping sideways when entering straight through the south doorway)
         if (insideTower && indoorZone && moving && !dragging && !pointerLocked && Math.abs(forwardInput) > 0.2) {
           const dx = position.x - indoorZone.x;
           const dz = position.z - indoorZone.z;
           const r = Math.hypot(dx, dz);
-          if (r > indoorZone.coreR + 0.2 && r < indoorZone.innerR) {
+          if (r > indoorZone.coreR + 0.4 && r < indoorZone.innerR - 0.5) {
             const ang = Math.atan2(dx, dz);
             const tUpX = Math.cos(ang);
             const tUpZ = -Math.sin(ang);
             const fwdX = -Math.sin(yaw);
             const fwdZ = -Math.cos(yaw);
             const dotUp = fwdX * tUpX + fwdZ * tUpZ;
-            const targetYaw =
-              dotUp >= 0 ? Math.atan2(-tUpX, -tUpZ) : Math.atan2(tUpX, tUpZ);
-            let diff = targetYaw - yaw;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            if (Math.abs(diff) < 1.15) {
-              yaw += diff * Math.min(1, delta * 2.2);
+            if (Math.abs(dotUp) > 0.35) {
+              const targetYaw =
+                dotUp >= 0 ? Math.atan2(-tUpX, -tUpZ) : Math.atan2(tUpX, tUpZ);
+              let diff = targetYaw - yaw;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) < 0.95) {
+                yaw += diff * Math.min(1, delta * 1.8);
+              }
             }
           }
         }
