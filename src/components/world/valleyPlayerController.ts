@@ -213,12 +213,26 @@ function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
   const mouth = new THREE.Mesh(mouthGeo, mouthMat);
   mouth.position.set(0, 1.662, -0.192);
 
-  // 8) Iconic tall forward-angled Palpali Dhaka Topi seated cleanly above hair
-  const topiGeo = track(new THREE.BoxGeometry(0.35, 0.24, 0.41));
-  const topi = new THREE.Mesh(topiGeo, [topiMat, topiMat, topiTopMat, topiTopMat, topiMat, topiMat]);
-  topi.position.set(0, 1.97, 0.0);
-  topi.rotation.x = 0.22;
-  topi.castShadow = true;
+  // 8) Rounded oval Nepali Palpali Dhaka Topi seated cleanly above the hair (zero block corners)
+  const topiCrownGeo = track(new THREE.CylinderGeometry(0.178, 0.195, 0.19, 24, 1, true));
+  topiCrownGeo.scale(0.92, 1, 1.12);
+  const topiCapGeo = track(new THREE.CircleGeometry(0.178, 24));
+  topiCapGeo.scale(0.92, 1.12, 1);
+  topiCapGeo.rotateX(-Math.PI * 0.5);
+  const topiRimGeo = track(new THREE.TorusGeometry(0.192, 0.014, 8, 28));
+  topiRimGeo.scale(0.92, 1.12, 1);
+  topiRimGeo.rotateX(Math.PI * 0.5);
+
+  const topiGroup = new THREE.Group();
+  const topiSide = new THREE.Mesh(topiCrownGeo, topiMat);
+  topiSide.castShadow = true;
+  const topiTop = new THREE.Mesh(topiCapGeo, topiTopMat);
+  topiTop.position.y = 0.095;
+  const topiRim = new THREE.Mesh(topiRimGeo, topiTopMat);
+  topiRim.position.y = -0.092;
+  topiGroup.add(topiSide, topiTop, topiRim);
+  topiGroup.position.set(0, 1.955, 0.015);
+  topiGroup.rotation.x = 0.2; // classic higher front slope angling back
 
   body.add(
     legL,
@@ -240,7 +254,7 @@ function buildExplorerAvatar(track: <T extends DisposableItem>(x: T) => T): {
     hair,
     nose,
     mouth,
-    topi
+    topiGroup
   );
   return { root, body, legL, legR, armL, armR };
 }
