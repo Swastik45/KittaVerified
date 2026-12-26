@@ -5,6 +5,7 @@ import type {
   CameraMode,
   CorridorSample,
   IndoorZone,
+  RoundBalcony,
   SpiralStair,
   TouchInputState,
   ValleyWaypoint,
@@ -349,7 +350,8 @@ export function createPlayerController(
   onModeToggle?: (mode: CameraMode) => void,
   onJump?: () => void,
   indoorZone?: IndoorZone,
-  spiralStair?: SpiralStair
+  spiralStair?: SpiralStair,
+  roundBalcony?: RoundBalcony
 ): PlayerController {
   const spawnX = 0;
   const spawnZ = 34;
@@ -721,35 +723,44 @@ export function createPlayerController(
         }
       }
 
-      // 3) Continuous radial core & outer wall containment inside Dharahara tower below the balcony
-      //    (prevents clipping through the upper white wall or dropping outside the stairs!)
-      if (indoorZone && position.y < indoorZone.maxY - 0.35) {
+      // 3) Continuous radial containment inside Dharahara tower & panoramic balcony railing
+      if (indoorZone) {
         const pdx = position.x - indoorZone.x;
         const pdz = position.z - indoorZone.z;
         const prevDist = Math.hypot(pdx, pdz);
         const ndx = nextX - indoorZone.x;
         const ndz = nextZ - indoorZone.z;
         const nextDist = Math.hypot(ndx, ndz);
-        // Solid central stone core pillar at all heights
-        const minCore = indoorZone.coreR + playerRadius;
-        if (nextDist > 0.0001 && nextDist < minCore) {
-          nextX = indoorZone.x + (ndx / nextDist) * minCore;
-          nextZ = indoorZone.z + (ndz / nextDist) * minCore;
-        }
-        // Solid outer tower wall (with wide ground-floor south doorway open)
-        if (prevDist < indoorZone.innerR) {
-          const maxOuter = indoorZone.innerR - 0.58;
-          const ang = Math.atan2(ndx, ndz);
-          const inDoor =
-            position.y < indoorZone.doorMaxY && Math.abs(ang) < indoorZone.doorHalfAng - 0.05;
-          if (!inDoor && nextDist > maxOuter && nextDist > 0.0001) {
-            nextX = indoorZone.x + (ndx / nextDist) * maxOuter;
-            nextZ = indoorZone.z + (ndz / nextDist) * maxOuter;
+
+        if (position.y < indoorZone.maxY - 0.35) {
+          // Solid central stone core pillar at all heights
+          const minCore = indoorZone.coreR + playerRadius;
+          if (nextDist > 0.0001 && nextDist < minCore) {
+            nextX = indoorZone.x + (ndx / nextDist) * minCore;
+            nextZ = indoorZone.z + (ndz / nextDist) * minCore;
+          }
+          // Solid outer tower wall (with wide ground-floor south doorway open)
+          if (prevDist < indoorZone.innerR) {
+            const maxOuter = indoorZone.innerR - 0.58;
+            const ang = Math.atan2(ndx, ndz);
+            const inDoor =
+              position.y < indoorZone.doorMaxY && Math.abs(ang) < indoorZone.doorHalfAng - 0.05;
+            if (!inDoor && nextDist > maxOuter && nextDist > 0.0001) {
+              nextX = indoorZone.x + (ndx / nextDist) * maxOuter;
+              nextZ = indoorZone.z + (ndz / nextDist) * maxOuter;
+            }
+          }
+        } else if (prevDist < indoorZone.balconyR + 0.5) {
+          // Keep players safely inside the golden 360° panoramic balcony railing
+          const maxRail = indoorZone.balconyR - 0.55;
+          if (nextDist > maxRail && nextDist > 0.0001) {
+            nextX = indoorZone.x + (ndx / nextDist) * maxRail;
+            nextZ = indoorZone.z + (ndz / nextDist) * maxRail;
           }
         }
       }
 
-      // Unified walkable height: road asphalt (+0.16m) + suspension bridges + stupa stairs + analytic Dharahara spiral + terraces + terrain
+      // Unified walkable height: road asphalt (+0.16m) + suspension bridges + stupa stairs + analytic Dharahara spiral & round balcony + terraces + terrain
       const rawGroundY = terrainHeight(nextX, nextZ);
       const onPavedRoad = isNearCorridor(
         corridorSamples,
@@ -768,7 +779,8 @@ export function createPlayerController(
         platforms,
         ramps,
         0.95,
-        spiralStair
+        spiralStair,
+        roundBalcony
       );
       onBridge = walkable.onBridge;
 
@@ -903,6 +915,28 @@ export function createPlayerController(
           indoorZone !== undefined &&
           Math.hypot(position.x - indoorZone.x, position.z - indoorZone.z) < indoorZone.innerR + 0.25 &&
           position.y < indoorZone.maxY - 0.35;
+        // Subtle spiral-stair tangent camera assist when walking forward without dragging mouse
+        if (insideTower && indoorZone && moving && !dragging && !pointerLocked && Math.abs(forwardInput) > 0.2) {
+          const dx = position.x - indoorZone.x;
+          const dz = position.z - indoorZone.z;
+          const r = Math.hypot(dx, dz);
+          if (r > indoorZone.coreR + 0.2 && r < indoorZone.innerR) {
+            const ang = Math.atan2(dx, dz);
+            const tUpX = Math.cos(ang);
+            const tUpZ = -Math.sin(ang);
+            const fwdX = -Math.sin(yaw);
+            const fwdZ = -Math.cos(yaw);
+            const dotUp = fwdX * tUpX + fwdZ * tUpZ;
+            const targetYaw =
+              dotUp >= 0 ? Math.atan2(-tUpX, -tUpZ) : Math.atan2(tUpX, tUpZ);
+            let diff = targetYaw - yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) < 1.15) {
+              yaw += diff * Math.min(1, delta * 2.2);
+            }
+          }
+        }
         const dist = insideTower ? 2.65 : 6.8;
         const camHeight = insideTower ? 0.28 : 1.45 + Math.max(0, -pitch) * 4.2;
         let idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;

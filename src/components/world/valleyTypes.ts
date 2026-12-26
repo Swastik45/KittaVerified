@@ -121,11 +121,27 @@ export interface IndoorZone {
   z: number;
   coreR: number;
   innerR: number;
+  balconyR: number;
   baseY: number;
   maxY: number;
   /** Half-angle (radians) of the ground-floor doorway centered on +Z (south). */
   doorHalfAng: number;
   doorMaxY: number;
+}
+
+/**
+ * Exact circular balcony deck with a rectangular stairwell hatch cutout
+ * (matches Three.js ExtrudeGeometry deck 1:1 — zero poking square corners!).
+ */
+export interface RoundBalcony {
+  x: number;
+  z: number;
+  outerR: number;
+  topY: number;
+  hatchMinX: number;
+  hatchMaxX: number;
+  hatchMinZ: number;
+  hatchMaxZ: number;
 }
 
 export interface CorridorSample {

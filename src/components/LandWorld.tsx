@@ -762,9 +762,9 @@ export default function LandWorld({
       'SKYLINE OVERLOOK',
       'Stand atop Dharahara’s 360° viewing deck overlooking Swayambhunath Stupa and the Himalayas. Walk to the south hatch to descend!',
       dhX,
-      dhZ - 3.6,
+      dhZ - 4.0,
       dhX,
-      dhZ - 3.6,
+      dhZ - 4.0,
       '#fde047'
     );
 
@@ -1141,7 +1141,8 @@ export default function LandWorld({
       (mode) => onModeRef.current?.(mode),
       () => audio.playJump(),
       dhBuilt.indoorZone,
-      dhBuilt.spiralStair
+      dhBuilt.spiralStair,
+      dhBuilt.roundBalcony
     );
 
     const worldHandle: ValleyWorldHandle = {

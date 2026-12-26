@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BridgeDeck, CorridorSample, SpiralStair, WalkablePlatform, WalkableRamp } from './valleyTypes';
+import type { BridgeDeck, CorridorSample, RoundBalcony, SpiralStair, WalkablePlatform, WalkableRamp } from './valleyTypes';
 
 export const VALLEY_ROAD_OFFSET = 0;
 export const VALLEY_ROAD_WIDTH = 5.6;
@@ -182,7 +182,8 @@ export function sampleWalkableSurface(
   platforms: WalkablePlatform[],
   ramps: WalkableRamp[],
   stepUp = 0.85,
-  spiralStair?: SpiralStair
+  spiralStair?: SpiralStair,
+  roundBalcony?: RoundBalcony
 ): {
   y: number;
   onBridge: boolean;
@@ -256,6 +257,24 @@ export function sampleWalkableSurface(
             onMonument = true;
           }
         }
+      }
+    }
+  }
+
+  // Analytic circular balcony deck with exact rectangular stairwell hatch cutout
+  if (roundBalcony) {
+    const dx = x - roundBalcony.x;
+    const dz = z - roundBalcony.z;
+    const d = Math.hypot(dx, dz);
+    const inHatch =
+      dx > roundBalcony.hatchMinX &&
+      dx < roundBalcony.hatchMaxX &&
+      dz > roundBalcony.hatchMinZ &&
+      dz < roundBalcony.hatchMaxZ;
+    if (d <= roundBalcony.outerR && !inHatch) {
+      if (roundBalcony.topY > bestY && roundBalcony.topY <= playerY + Math.min(stepUp, 0.72)) {
+        bestY = roundBalcony.topY;
+        onMonument = true;
       }
     }
   }
