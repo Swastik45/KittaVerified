@@ -44,6 +44,7 @@ import {
   buildPlayerScaledBridge,
   buildPlayerScaledDharahara,
   buildPlayerScaledHouse,
+  buildPlayerScaledPagoda,
   buildPlayerScaledPati,
 } from '@/components/world/valleyLandmarks';
 import type {
@@ -652,7 +653,7 @@ export default function LandWorld({
       addNightLantern(hx, hy + 2.4, hz, 4.0, 2 + i * 1.4);
     });
 
-    // Pagoda temples across south, mid, and sanctuary zones (guaranteed clear & skirted)
+    // Pagoda temples rebuilt with working stairs, open sanctum doorway & golden Murti inside
     [
       { t: 0.22, side: 1, off: 13.0, label: 'South Valley Temple', id: 'south-pagoda' },
       { t: 0.37, side: 1, off: 12.6, label: 'Newari Pagoda', id: 'newari-pagoda' },
@@ -665,34 +666,19 @@ export default function LandWorld({
       const tz = pt.z + right.z * tp.off * tp.side;
       if (!canPlaceSpot(tx, tz, 6.2)) return;
       reserveSpot(tx, tz, 6.2);
-      const ty = sampleBuildingGroundY(tx, tz, 4.6, 4.6);
+      const ty = terrainHeight(tx, tz) - 0.1;
       const pagRotY = Math.atan2(-right.x * tp.side, -right.z * tp.side);
-      const pagoda = buildPagodaTemple(ktmMats, 1.0);
-      addFoundationSkirt(pagoda, 9.1, 9.1, 2.4);
-      pagoda.position.set(tx, ty, tz);
-      pagoda.rotation.y = pagRotY;
-      addStreamed(pagoda, tx, tz);
-      registerBox(tx, tz, 2.65, 2.65, pagRotY);
-      walkablePlatforms.push(
-        { x: tx, z: tz, halfW: 4.65, halfD: 4.65, rotY: pagRotY, topY: ty + 0.68 },
-        { x: tx, z: tz, halfW: 3.95, halfD: 3.95, rotY: pagRotY, topY: ty + 1.22 }
-      );
-      const stairDist = 5.43;
-      walkableRamps.push({
-        x: tx + Math.sin(pagRotY) * stairDist,
-        z: tz + Math.cos(pagRotY) * stairDist,
-        halfW: 1.55,
-        halfLen: 0.95,
-        rotY: pagRotY,
-        lowY: ty + 0.05,
-        highY: ty + 1.22,
-      });
+      const pagBuilt = buildPlayerScaledPagoda(tx, ty, tz, pagRotY, landmarkMats, track, 1.0);
+      addStreamed(pagBuilt.group, tx, tz);
+      boxColliders.push(...pagBuilt.boxes);
+      walkablePlatforms.push(...pagBuilt.platforms);
+      walkableRamps.push(...pagBuilt.ramps);
       addNightLantern(tx, ty + 3.2, tz, 4.6, 8 + idx * 2.5);
       addWaypoint(
         tp.id,
         tp.label,
         'HERITAGE TEMPLE',
-        'Multi-tiered Newari pagoda with carved timber struts and gilded gajur pinnacle.',
+        'Climb the stone steps and enter the open sanctum doorway to view the golden Murti and diya lamps.',
         tx,
         tz,
         pt.x,
@@ -735,19 +721,13 @@ export default function LandWorld({
       '#ffe8a3'
     );
 
-    // Sanctuary Pagoda (clear of Swayambhunath plateau reserve)
-    const endPagY = sampleBuildingGroundY(18.5, -172, 4.3, 4.3);
-    const endPagoda = buildPagodaTemple(ktmMats, 0.95);
-    addFoundationSkirt(endPagoda, 8.7, 8.7, 2.6);
-    endPagoda.position.set(18.5, endPagY, -172);
-    endPagoda.rotation.y = -0.32;
-    addStreamed(endPagoda, 18.5, -172);
-    reserveSpot(18.5, -172, 6.2);
-    registerBox(18.5, -172, 2.55, 2.55, -0.32);
-    walkablePlatforms.push(
-      { x: 18.5, z: -172, halfW: 4.4, halfD: 4.4, rotY: -0.32, topY: endPagY + 0.65 },
-      { x: 18.5, z: -172, halfW: 3.75, halfD: 3.75, rotY: -0.32, topY: endPagY + 1.16 }
-    );
+    // Sanctuary Pagoda with open Murti sanctum (clear of Swayambhunath plateau reserve)
+    const endPagY = terrainHeight(19.5, -172) - 0.1;
+    const endPagBuilt = buildPlayerScaledPagoda(19.5, endPagY, -172, -0.32, landmarkMats, track, 0.96);
+    addStreamed(endPagBuilt.group, 19.5, -172);
+    boxColliders.push(...endPagBuilt.boxes);
+    walkablePlatforms.push(...endPagBuilt.platforms);
+    walkableRamps.push(...endPagBuilt.ramps);
 
     // Rebuilt player-scaled Dharahara Tower (seated flush on terrain so stairs meet grass cleanly)
     const dhPt = dhPtPre;
@@ -1204,6 +1184,7 @@ export default function LandWorld({
     let currentFps = 60;
     let chunkStats = { visible: 0, total: 0 };
     let readyFired = false;
+    let dhLiftCooldown = 0;
 
     const animate = (now: number) => {
       if (disposed) return;
@@ -1227,6 +1208,18 @@ export default function LandWorld({
       }
 
       const { speed, grounded, isSwimming, onBridge, elevationM } = player.update(delta, t, motion);
+
+      // Automatic Dharahara Tower lift: walk inside the open doorway to soar up to the 360° balcony!
+      if (dhLiftCooldown > 0) {
+        dhLiftCooldown -= delta;
+      } else {
+        const distToDh = Math.hypot(player.position.x - dhX, player.position.z - dhZ);
+        if (distToDh < 1.65 && Math.abs(player.position.y - (dhY + 0.72)) < 1.4) {
+          player.teleportTo(dhX, dhZ + 2.35, 0, -176);
+          audio.playTokenChime();
+          dhLiftCooldown = 2.6;
+        }
+      }
 
       // Automatic smooth day/night cycle (~90s full cycle)
       if (autoTimeRef.current) {

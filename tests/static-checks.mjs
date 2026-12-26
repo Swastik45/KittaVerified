@@ -112,7 +112,7 @@ check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.
 check(
   'LandWorld uses Kathmandu Valley landmarks and instanced forest',
   landWorld.includes('buildPlayerScaledStupa(') &&
-    landWorld.includes('buildPagodaTemple(') &&
+    landWorld.includes('buildPlayerScaledPagoda(') &&
     landWorld.includes('buildHimalayanRange(') &&
     landWorld.includes('buildPlayerScaledBridge(') &&
     landWorld.includes('buildInstancedForest(') &&

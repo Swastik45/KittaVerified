@@ -108,8 +108,8 @@ export function buildPlayerScaledHouse(
   rightW.castShadow = rightW.receiveShadow = true;
   group.add(leftW, rightW);
 
-  // Front wall split with a real open 2.0m doorway you can walk inside!
-  const doorW = 2.0;
+  // Front wall split with a real open 2.2m doorway you can walk inside!
+  const doorW = 2.2;
   const segW = (W - doorW) * 0.5;
   const fSegGeo = track(new THREE.BoxGeometry(segW, wallH, t));
   const fL = new THREE.Mesh(fSegGeo, mats.brickMat);
@@ -446,6 +446,192 @@ export function buildPlayerScaledDharahara(
     balconyY: baseY + balconyLocalY,
     interiorSpawn: { x: worldX, z: worldZ + 0.4 },
   };
+}
+
+/**
+ * 5) Interactive Pagoda Temple with working stairs, open sanctum doorway & golden Murti:
+ * - Stepped stone/brick plinth with grounded front staircase (-1.6m deep)
+ * - 3 solid outer walls + open 2.2m front doorway to walk INSIDE
+ * - Sacred golden Murti (idol) on a lotus pedestal + warm glowing diya oil lamps
+ * - 3 classic flared Jhingati tile pagoda roofs + gilded gajur pinnacle
+ */
+export function buildPlayerScaledPagoda(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  rotY: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T,
+  scale = 1.0
+): LandmarkBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.rotation.y = rotY;
+  group.scale.setScalar(scale);
+
+  const plinthW = 9.0;
+  const plinthH = 0.72;
+  const roomW = 5.4;
+  const roomD = 5.0;
+  const wallH = 3.0;
+  const t = 0.3;
+
+  // Deep stone foundation skirt
+  const skirt = new THREE.Mesh(
+    track(new THREE.BoxGeometry(plinthW + 0.3, 2.4, plinthW + 0.3)),
+    mats.stoneMat
+  );
+  skirt.position.y = -1.2;
+  group.add(skirt);
+
+  // Main walkable stone plinth
+  const plinth = new THREE.Mesh(
+    track(new THREE.BoxGeometry(plinthW, plinthH, plinthW)),
+    mats.stoneMat
+  );
+  plinth.position.y = plinthH * 0.5;
+  plinth.receiveShadow = plinth.castShadow = true;
+  group.add(plinth);
+
+  // Grounded front staircase (+Z) extending -1.6m into ground so zero floating
+  const sBase = -1.6;
+  for (let i = 0; i < 4; i++) {
+    const top = (i + 1) * (plinthH / 4);
+    const h = top - sBase;
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, h, 0.48)), mats.stoneMat);
+    st.position.set(0, sBase + h * 0.5, plinthW * 0.5 + (3 - i) * 0.44 + 0.22);
+    st.castShadow = st.receiveShadow = true;
+    group.add(st);
+  }
+
+  // Hollow sacred inner sanctum walls
+  const wy = plinthH + wallH * 0.5;
+  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(roomW, wallH, t)), mats.brickMat);
+  backW.position.set(0, wy, -roomD * 0.5 + t * 0.5);
+  backW.castShadow = true;
+  group.add(backW);
+
+  const sideGeo = track(new THREE.BoxGeometry(t, wallH, roomD));
+  const lWall = new THREE.Mesh(sideGeo, mats.brickMat);
+  lWall.position.set(-roomW * 0.5 + t * 0.5, wy, 0);
+  const rWall = new THREE.Mesh(sideGeo, mats.brickMat);
+  rWall.position.set(roomW * 0.5 - t * 0.5, wy, 0);
+  group.add(lWall, rWall);
+
+  // Open 2.2m front doorway with gilded torana lintel
+  const doorW = 2.2;
+  const segW = (roomW - doorW) * 0.5;
+  const fGeo = track(new THREE.BoxGeometry(segW, wallH, t));
+  const fL = new THREE.Mesh(fGeo, mats.brickMat);
+  fL.position.set(-(doorW * 0.5 + segW * 0.5), wy, roomD * 0.5 - t * 0.5);
+  const fR = new THREE.Mesh(fGeo, mats.brickMat);
+  fR.position.set(doorW * 0.5 + segW * 0.5, wy, roomD * 0.5 - t * 0.5);
+  const lintel = new THREE.Mesh(
+    track(new THREE.BoxGeometry(doorW + 0.35, 0.52, t + 0.12)),
+    mats.goldMat
+  );
+  lintel.position.set(0, plinthH + wallH - 0.26, roomD * 0.5 - t * 0.5);
+  group.add(fL, fR, lintel);
+
+  // Sacred golden Murti (idol) seated on a lotus pedestal inside the sanctum
+  const ped = new THREE.Mesh(track(new THREE.CylinderGeometry(0.75, 0.92, 0.55, 16)), mats.stoneMat);
+  ped.position.set(0, plinthH + 0.275, -0.85);
+  group.add(ped);
+
+  const lotus = new THREE.Mesh(track(new THREE.TorusGeometry(0.68, 0.1, 8, 18)), mats.goldMat);
+  lotus.rotation.x = Math.PI * 0.5;
+  lotus.position.set(0, plinthH + 0.58, -0.85);
+  group.add(lotus);
+
+  const idolBody = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.32, 0.48, 0.9, 14)),
+    mats.goldMat
+  );
+  idolBody.position.set(0, plinthH + 1.05, -0.85);
+  group.add(idolBody);
+
+  const idolHead = new THREE.Mesh(track(new THREE.SphereGeometry(0.26, 14, 12)), mats.goldMat);
+  idolHead.position.set(0, plinthH + 1.66, -0.85);
+  group.add(idolHead);
+
+  const halo = new THREE.Mesh(track(new THREE.TorusGeometry(0.46, 0.045, 8, 22)), mats.goldMat);
+  halo.position.set(0, plinthH + 1.66, -1.06);
+  group.add(halo);
+
+  // Glowing diya oil lamps flanking the Murti
+  const flameMat = track(new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+  for (const dx of [-0.95, 0.95]) {
+    const flame = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 8, 8)), flameMat);
+    flame.position.set(dx, plinthH + 0.65, -0.35);
+    group.add(flame);
+  }
+
+  // 3 classic flared Jhingati tile pagoda roofs + gilded gajur spire
+  const tiers = [
+    { y: plinthH + wallH + 0.35, span: 8.6, h: 1.55 },
+    { y: plinthH + wallH + 2.35, span: 6.2, h: 1.35 },
+    { y: plinthH + wallH + 4.15, span: 4.1, h: 1.15 },
+  ];
+  tiers.forEach((tr, i) => {
+    if (i > 0) {
+      const core = new THREE.Mesh(
+        track(new THREE.BoxGeometry(tr.span * 0.52, 1.35, tr.span * 0.52)),
+        mats.brickMat
+      );
+      core.position.y = tr.y - 0.65;
+      group.add(core);
+    }
+    const roofGeo = track(new THREE.ConeGeometry(tr.span * 0.72, tr.h, 4));
+    roofGeo.rotateY(Math.PI / 4);
+    const roof = new THREE.Mesh(roofGeo, mats.roofTileMat);
+    roof.position.y = tr.y + tr.h * 0.45;
+    roof.castShadow = true;
+    group.add(roof);
+  });
+
+  const gajur = new THREE.Mesh(
+    track(new THREE.ConeGeometry(0.26, 1.5, 12)),
+    mats.goldMat
+  );
+  gajur.position.y = plinthH + wallH + 5.95;
+  group.add(gajur);
+
+  // Exact colliders derived from SAME constants (solid outer walls, open front doorway!)
+  const boxes: BoxCollider[] = [];
+  const addBox = (lx: number, lz: number, hw: number, hd: number) => {
+    const wp = localToWorld(worldX, worldZ, rotY, lx * scale, lz * scale);
+    boxes.push({ x: wp.x, z: wp.z, halfW: hw * scale, halfD: hd * scale, rotY });
+  };
+  addBox(0, -roomD * 0.5 + t * 0.5, roomW * 0.5, t * 0.55);
+  addBox(-roomW * 0.5 + t * 0.5, 0, t * 0.55, roomD * 0.5);
+  addBox(roomW * 0.5 - t * 0.5, 0, t * 0.55, roomD * 0.5);
+  addBox(-(doorW * 0.5 + segW * 0.5), roomD * 0.5 - t * 0.5, segW * 0.5, t * 0.55);
+  addBox(doorW * 0.5 + segW * 0.5, roomD * 0.5 - t * 0.5, segW * 0.5, t * 0.55);
+  addBox(0, -0.85, 0.85, 0.85); // solid Murti pedestal
+
+  const platforms: WalkablePlatform[] = [
+    {
+      x: worldX,
+      z: worldZ,
+      halfW: plinthW * 0.5 * scale,
+      halfD: plinthW * 0.5 * scale,
+      rotY,
+      topY: baseY + plinthH * scale,
+    },
+  ];
+  const stairWorld = localToWorld(worldX, worldZ, rotY, 0, (plinthW * 0.5 + 0.88) * scale);
+  const ramps: WalkableRamp[] = [
+    {
+      x: stairWorld.x,
+      z: stairWorld.z,
+      halfW: 1.65 * scale,
+      halfLen: 0.95 * scale,
+      rotY,
+      lowY: baseY,
+      highY: baseY + plinthH * scale,
+    },
+  ];
+  return { group, boxes, platforms, ramps, bridgeDecks: [] };
 }
 
 /**
