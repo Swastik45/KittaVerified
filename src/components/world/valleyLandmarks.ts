@@ -575,13 +575,12 @@ export function buildPlayerScaledDharahara(
     doorMaxY: baseY + plazaH + lowerH,
   };
 
-  // EXACT circular ExtrudeGeometry balcony deck with a ONE-SIDED west-of-center stairwell hatch.
-  // Because counter-clockwise climbs UP (arriving from x < 0 heading east to x = 0 at y = balconyY),
-  // x >= 0 is SOLID flat balcony floor and x in [-2.2, 0] is the open stair landing — ZERO 5.8m drops!
-  const hatchMinX = -2.25;
+  // Wide, completely unobstructed west-of-center stairwell hatch (2.65m × 3.55m!)
+  // Clears the pavilion base completely (hatchMinZ 1.80 > pavBase 1.75) so entering/exiting has tons of space!
+  const hatchMinX = -2.65;
   const hatchMaxX = 0.0;
-  const hatchMinZ = 1.25;
-  const hatchMaxZ = 4.95;
+  const hatchMinZ = 1.8;
+  const hatchMaxZ = 5.35;
 
   const deckShape = new THREE.Shape();
   deckShape.absarc(0, 0, balconyR, 0, Math.PI * 2, false);
@@ -662,10 +661,11 @@ export function buildPlayerScaledDharahara(
   group.add(downSign);
 
   // Authentic real-Dharahara 8-column Mughal domed pavilion (Burj) perched cleanly on the central core
-  const pavR = 2.05;
+  // Sized to pavR = 1.60 so its stone base NEVER overhangs the open stairwell hatch (1.75 < hatchMinZ 1.80)!
+  const pavR = 1.6;
   const pavH = 3.2;
   const pavBase = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(pavR + 0.12, pavR + 0.18, 0.24, 24)),
+    track(new THREE.CylinderGeometry(pavR + 0.1, pavR + 0.15, 0.24, 24)),
     mats.stoneMat
   );
   pavBase.position.y = balconyLocalY + 0.12;
