@@ -403,7 +403,8 @@ export function buildPlayerScaledDharahara(
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
 
-  // Authentic real-Dharahara monumental proportions & generous interior headroom (10.5m per turn!)
+  // Clean ground-up Bhimsen Tower foundation: -6.0m deep circular stone drum + monolithic sloped entry wedge
+  // Zero separate floating step boxes, zero buried collar, zero gaps on any hillside slope!
   const plazaH = 0.22;
   const innerR = 5.4;
   const coreR = 0.85;
@@ -412,17 +413,25 @@ export function buildPlayerScaledDharahara(
   const balconyLocalY = plazaH + shaftH;
   const doorHalfAng = 0.56;
   const baseOuterR = 6.55;
+  const foundationDepth = 6.0;
 
-  // Sleek circular stepped Bhimsen-Tower stone base sunk deep into the sloped terrain (zero boxy square corners!)
+  // Monolithic -6.0m deep circular stone drum anchoring Dharahara solidly into any slope
   const circularPlinth = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(baseOuterR, baseOuterR + 0.45, 3.8 + plazaH, 40)),
+    track(
+      new THREE.CylinderGeometry(
+        baseOuterR,
+        baseOuterR + 0.55,
+        foundationDepth + plazaH,
+        44
+      )
+    ),
     mats.stoneMat
   );
-  circularPlinth.position.y = plazaH - (3.8 + plazaH) * 0.5;
+  circularPlinth.position.y = plazaH - (foundationDepth + plazaH) * 0.5;
   circularPlinth.receiveShadow = circularPlinth.castShadow = true;
   group.add(circularPlinth);
 
-  // Molded gold base collar wrapping cleanly OUTSIDE the white walls (leaves south doorway wide open!)
+  // Molded gold base collar wrapping cleanly OUTSIDE the white walls (south doorway 100% open & flat!)
   const baseCollar = new THREE.Mesh(
     track(
       new THREE.CylinderGeometry(
@@ -441,17 +450,21 @@ export function buildPlayerScaledDharahara(
   baseCollar.position.y = plazaH + 0.17;
   group.add(baseCollar);
 
-  // Compact 3-step grounded stone entry right in front of the south doorway (+Z)
-  // extending -4.0m deep into the slope so ZERO step can ever float above ground!
-  const entryStepBase = -4.0;
-  for (let i = 0; i < 3; i++) {
-    const stepTop = plazaH - i * 0.22;
-    const stepH = stepTop - entryStepBase;
-    const st = new THREE.Mesh(track(new THREE.BoxGeometry(4.5, stepH, 0.56)), mats.stoneMat);
-    st.position.set(0, entryStepBase + stepH * 0.5, baseOuterR - 0.1 + i * 0.48);
-    st.castShadow = st.receiveShadow = true;
-    group.add(st);
-  }
+  // Monolithic solid stone threshold ramp wedge anchored -6.0m deep straight into the south ground
+  const wedgeShape = new THREE.Shape();
+  wedgeShape.moveTo(0, -foundationDepth);
+  wedgeShape.lineTo(2.6, -foundationDepth);
+  wedgeShape.lineTo(2.6, -0.95);
+  wedgeShape.lineTo(0, plazaH);
+  wedgeShape.closePath();
+  const wedgeGeo = track(
+    new THREE.ExtrudeGeometry(wedgeShape, { depth: 4.5, bevelEnabled: false })
+  );
+  wedgeGeo.rotateY(-Math.PI * 0.5);
+  wedgeGeo.translate(2.25, 0, baseOuterR - 0.12);
+  const entryWedge = new THREE.Mesh(wedgeGeo, mats.stoneMat);
+  entryWedge.castShadow = entryWedge.receiveShadow = true;
+  group.add(entryWedge);
 
   const deckThick = 0.38;
 
@@ -839,13 +852,14 @@ export function buildPlayerScaledDharahara(
       allowUnder: true,
     },
   ];
+  // Exact matching WalkableRamp over the monolithic stone entry wedge
   ramps.push({
     x: worldX,
-    z: worldZ + baseOuterR + 0.55,
+    z: worldZ + baseOuterR + 1.18,
     halfW: 2.35,
-    halfLen: 0.9,
+    halfLen: 1.4,
     rotY: 0,
-    lowY: baseY - 0.66,
+    lowY: baseY - 0.95,
     highY: baseY + plazaH,
   });
 
