@@ -46,6 +46,7 @@ import {
   buildPlayerScaledHouse,
   buildPlayerScaledPagoda,
   buildPlayerScaledPati,
+  type HouseDoorHandle,
 } from '@/components/world/valleyLandmarks';
 import type {
   BoxCollider,
@@ -375,6 +376,7 @@ export default function LandWorld({
     const bridgeDecks: BridgeDeck[] = [];
     const walkablePlatforms: WalkablePlatform[] = [];
     const walkableRamps: WalkableRamp[] = [];
+    const houseDoors: HouseDoorHandle[] = [];
     const registerObstacle = (x: number, z: number, r: number) => {
       worldObstacles.push({ x, z, r });
     };
@@ -650,6 +652,7 @@ export default function LandWorld({
       boxColliders.push(...built.boxes);
       walkablePlatforms.push(...built.platforms);
       walkableRamps.push(...built.ramps);
+      if (built.doors) houseDoors.push(...built.doors);
       addNightLantern(hx, hy + 2.4, hz, 4.0, 2 + i * 1.4);
     });
 
@@ -1183,8 +1186,22 @@ export default function LandWorld({
     let fpsTimer = 0;
     let currentFps = 60;
     let chunkStats = { visible: 0, total: 0 };
+    // Glowing golden elevator pads at Dharahara ground doorway & upper 360° balcony
+    const liftPadGeo = track(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 20));
+    const liftPadMat = track(
+      new THREE.MeshBasicMaterial({ color: 0xf5cf6e, transparent: true, opacity: 0.72 })
+    );
+    const groundLiftPad = new THREE.Mesh(liftPadGeo, liftPadMat);
+    groundLiftPad.position.set(dhX, dhY + 0.78, dhZ + 0.45);
+    scene.add(groundLiftPad);
+    const balconyLiftPad = new THREE.Mesh(liftPadGeo, liftPadMat);
+    balconyLiftPad.position.set(dhX, dhBuilt.balconyY + 0.05, dhZ + 2.35);
+    scene.add(balconyLiftPad);
+
     let readyFired = false;
     let dhLiftCooldown = 0;
+    let dhLiftMode: 'idle' | 'up' | 'down' = 'idle';
+    let dhLiftT = 0;
 
     const animate = (now: number) => {
       if (disposed) return;
@@ -1209,17 +1226,53 @@ export default function LandWorld({
 
       const { speed, grounded, isSwimming, onBridge, elevationM } = player.update(delta, t, motion);
 
-      // Automatic Dharahara Tower lift: walk inside the open doorway to soar up to the 360° balcony!
-      if (dhLiftCooldown > 0) {
-        dhLiftCooldown -= delta;
-      } else {
-        const distToDh = Math.hypot(player.position.x - dhX, player.position.z - dhZ);
-        if (distToDh < 1.65 && Math.abs(player.position.y - (dhY + 0.72)) < 1.4) {
-          player.teleportTo(dhX, dhZ + 2.35, 0, -176);
-          audio.playTokenChime();
-          dhLiftCooldown = 2.6;
-        }
+      // Smoothly swing wooden Nepali house doors open when player approaches
+      for (let i = 0; i < houseDoors.length; i++) {
+        const d = houseDoors[i];
+        const near = Math.hypot(d.doorX - player.position.x, d.doorZ - player.position.z) < 4.0;
+        const targetAngle = near ? -1.48 : 0;
+        d.openAngle = THREE.MathUtils.damp(d.openAngle, targetAngle, 6.5, delta);
+        d.hinge.rotation.y = d.openAngle;
       }
+
+      // Smooth animated Dharahara Tower elevator ride (up to 360° balcony / back down to plaza)
+      const distGroundPad = Math.hypot(player.position.x - dhX, player.position.z - (dhZ + 0.45));
+      const distBalconyPad = Math.hypot(player.position.x - dhX, player.position.z - (dhZ + 2.35));
+      if (dhLiftMode === 'up') {
+        dhLiftT = Math.min(1, dhLiftT + delta / 2.4);
+        const eased = dhLiftT * dhLiftT * (3 - 2 * dhLiftT);
+        player.position.y = THREE.MathUtils.lerp(dhY + 0.72, dhBuilt.balconyY, eased);
+        player.position.z = THREE.MathUtils.lerp(dhZ + 0.45, dhZ + 2.35, eased);
+        if (dhLiftT >= 1) {
+          dhLiftMode = 'idle';
+          dhLiftCooldown = 2.8;
+          audio.playTokenChime();
+        }
+      } else if (dhLiftMode === 'down') {
+        dhLiftT = Math.min(1, dhLiftT + delta / 2.0);
+        const eased = dhLiftT * dhLiftT * (3 - 2 * dhLiftT);
+        player.position.y = THREE.MathUtils.lerp(dhBuilt.balconyY, dhY + 0.72, eased);
+        player.position.z = THREE.MathUtils.lerp(dhZ + 2.35, dhZ + 3.6, eased);
+        if (dhLiftT >= 1) {
+          dhLiftMode = 'idle';
+          dhLiftCooldown = 2.8;
+          audio.playLand(false);
+        }
+      } else if (dhLiftCooldown > 0) {
+        dhLiftCooldown -= delta;
+      } else if (distGroundPad < 1.3 && Math.abs(player.position.y - (dhY + 0.72)) < 1.2) {
+        dhLiftMode = 'up';
+        dhLiftT = 0;
+        audio.playJump();
+      } else if (distBalconyPad < 1.0 && Math.abs(player.position.y - dhBuilt.balconyY) < 1.2) {
+        dhLiftMode = 'down';
+        dhLiftT = 0;
+        audio.playJump();
+      }
+
+      // Pulse lift pads gently so they are unmistakably noticeable
+      const padPulse = 0.55 + Math.sin(t * 3.5) * 0.25;
+      liftPadMat.opacity = padPulse;
 
       // Automatic smooth day/night cycle (~90s full cycle)
       if (autoTimeRef.current) {

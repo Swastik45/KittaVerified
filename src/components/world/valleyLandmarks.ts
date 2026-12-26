@@ -3,12 +3,20 @@ import type { BoxCollider, BridgeDeck, WalkablePlatform, WalkableRamp } from './
 
 type DisposableItem = { dispose: () => void };
 
+export interface HouseDoorHandle {
+  hinge: THREE.Group;
+  doorX: number;
+  doorZ: number;
+  openAngle: number;
+}
+
 export interface LandmarkBuildResult {
   group: THREE.Group;
   boxes: BoxCollider[];
   platforms: WalkablePlatform[];
   ramps: WalkableRamp[];
   bridgeDecks: BridgeDeck[];
+  doors?: HouseDoorHandle[];
 }
 
 export interface LandmarkMats {
@@ -125,6 +133,29 @@ export function buildPlayerScaledHouse(
   header.position.set(0, plinthH + wallH - 0.36, D * 0.5 - t * 0.5);
   group.add(header);
 
+  // Real hinged swinging wooden Nepali door with brass ring handle
+  const doorHinge = new THREE.Group();
+  doorHinge.position.set(-doorW * 0.5, plinthH, D * 0.5 - t * 0.5);
+  const doorLeafH = wallH - 0.72;
+  const doorLeaf = new THREE.Mesh(
+    track(new THREE.BoxGeometry(doorW - 0.08, doorLeafH, 0.1)),
+    mats.darkWoodMat
+  );
+  doorLeaf.position.set(doorW * 0.5, doorLeafH * 0.5, 0);
+  doorLeaf.castShadow = true;
+  const handleRing = new THREE.Mesh(
+    track(new THREE.TorusGeometry(0.08, 0.02, 8, 12)),
+    mats.goldMat
+  );
+  handleRing.position.set(doorW - 0.28, doorLeafH * 0.45, 0.08);
+  doorHinge.add(doorLeaf, handleRing);
+  group.add(doorHinge);
+
+  const doorWorld = localToWorld(worldX, worldZ, rotY, 0, D * 0.5 * scale);
+  const doors: HouseDoorHandle[] = [
+    { hinge: doorHinge, doorX: doorWorld.x, doorZ: doorWorld.z, openAngle: 0 },
+  ];
+
   // Interior wooden bench & small tea table
   const bench = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.45, 0.55)), mats.darkWoodMat);
   bench.position.set(0, plinthH + 0.225, -D * 0.5 + 0.9);
@@ -196,7 +227,7 @@ export function buildPlayerScaledHouse(
     },
   ];
 
-  return { group, boxes, platforms, ramps, bridgeDecks: [] };
+  return { group, boxes, platforms, ramps, bridgeDecks: [], doors };
 }
 
 /**
