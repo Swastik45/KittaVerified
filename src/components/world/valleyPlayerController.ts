@@ -534,14 +534,27 @@ export function createPlayerController(
     const cx = THREE.MathUtils.clamp(x, VALLEY_WORLD_BOUNDS.minX, VALLEY_WORLD_BOUNDS.maxX);
     const cz = THREE.MathUtils.clamp(z, VALLEY_WORLD_BOUNDS.minZ, VALLEY_WORLD_BOUNDS.maxZ);
     const br = sampleBridgeDeckHeight(bridges, cx, cz);
-    const bridgeY = br ? br.y : null;
-    position.set(cx, bridgeY ?? terrainHeight(cx, cz), cz);
+    let targetY = br ? br.y : terrainHeight(cx, cz);
+    // If teleporting onto an elevated balcony platform (e.g., Dharahara Balcony View), land right on it!
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      const dx = cx - p.x;
+      const dz = cz - p.z;
+      const cosR = Math.cos(p.rotY);
+      const sinR = Math.sin(p.rotY);
+      const lx = dx * cosR - dz * sinR;
+      const lz = dx * sinR + dz * cosR;
+      if (Math.abs(lx) <= p.halfW && Math.abs(lz) <= p.halfD && p.topY > targetY) {
+        targetY = p.topY;
+      }
+    }
+    position.set(cx, targetY, cz);
     verticalVel = 0;
     grounded = true;
     coyoteTimer = 0.14;
     jumpsUsed = 0;
     isSwimming = false;
-    onBridge = bridgeY !== null;
+    onBridge = br !== null;
     speed = 0;
     if (lookX !== undefined && lookZ !== undefined) {
       yaw = Math.atan2(-(lookX - cx), -(lookZ - cz));

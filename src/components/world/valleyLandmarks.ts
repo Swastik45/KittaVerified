@@ -133,6 +133,18 @@ export function buildPlayerScaledHouse(
   table.position.set(1.6, plinthH + 0.29, 0.2);
   group.add(table);
 
+  // Interior warm glowing lantern so walking inside feels cozy day & night
+  const lampOrb = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.16, 10, 8)),
+    track(
+      new THREE.MeshBasicMaterial({
+        color: 0xffd57a,
+      })
+    )
+  );
+  lampOrb.position.set(0, plinthH + wallH - 0.5, 0);
+  group.add(lampOrb);
+
   // Sloped Jhingati tile gable roof
   const roofY = plinthH + wallH + 0.1;
   const slopeGeo = track(new THREE.BoxGeometry(W + 1.2, 0.2, D * 0.68));
@@ -278,9 +290,10 @@ export function buildPlayerScaledPati(
 }
 
 /**
- * 3) Player-scaled Dharahara Watchtower:
- * - Solid stepped square stone plaza with front steps
- * - Tapered whitewashed shaft (18m tall) + golden balcony ring + gilded gajur finial
+ * 3) Interactive climbable Dharahara Watchtower:
+ * - Grounded square stone plaza with 4 wide front steps
+ * - Real arched open southern doorway + hollow ground-floor chamber
+ * - Upper walkable 360° viewing balcony (accessible via waypoint / E key) overlooking the entire valley!
  */
 export function buildPlayerScaledDharahara(
   worldX: number,
@@ -288,14 +301,13 @@ export function buildPlayerScaledDharahara(
   worldZ: number,
   mats: LandmarkMats,
   track: <T extends DisposableItem>(x: T) => T
-): LandmarkBuildResult {
+): LandmarkBuildResult & { balconyY: number; interiorSpawn: { x: number; z: number } } {
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
 
-  const plazaSz = 9.6;
+  const plazaSz = 10.4;
   const plazaH = 0.72;
 
-  // Use exact terrain height for Dharahara plaza base — skirt goes -2.8m down so nothing floats!
   const skirt = new THREE.Mesh(track(new THREE.BoxGeometry(plazaSz + 0.4, 3.6, plazaSz + 0.4)), mats.stoneMat);
   skirt.position.y = -1.8;
   group.add(skirt);
@@ -305,76 +317,131 @@ export function buildPlayerScaledDharahara(
   plaza.receiveShadow = plaza.castShadow = true;
   group.add(plaza);
 
-  // Clean wide front steps facing south (+Z) — grounded 1.8m down so NO step ever floats in mid-air
+  // Clean wide front steps facing south (+Z) — grounded 1.8m down so zero floating
   const dhStepBase = -1.8;
   for (let i = 0; i < 4; i++) {
     const top = (i + 1) * (plazaH / 4);
     const h = top - dhStepBase;
-    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, h, 0.46)), mats.stoneMat);
+    const st = new THREE.Mesh(track(new THREE.BoxGeometry(3.6, h, 0.46)), mats.stoneMat);
     st.position.set(0, dhStepBase + h * 0.5, plazaSz * 0.5 + (3 - i) * 0.42 + 0.21);
     st.castShadow = st.receiveShadow = true;
     group.add(st);
   }
 
-  // Tapered whitewashed shaft
-  const shaftH = 16.5;
+  // Hollow octagonal ground-floor entry chamber with open south doorway (z = +2.35)
+  const roomR = 2.6;
+  const roomH = 3.6;
+  const wallT = 0.34;
+  // Back wall (north)
+  const bWall = new THREE.Mesh(track(new THREE.BoxGeometry(roomR * 2, roomH, wallT)), mats.whitewashMat);
+  bWall.position.set(0, plazaH + roomH * 0.5, -roomR + wallT * 0.5);
+  bWall.castShadow = true;
+  group.add(bWall);
+  // Left & right walls
+  const sGeo = track(new THREE.BoxGeometry(wallT, roomH, roomR * 2));
+  const lWall = new THREE.Mesh(sGeo, mats.whitewashMat);
+  lWall.position.set(-roomR + wallT * 0.5, plazaH + roomH * 0.5, 0);
+  const rWall = new THREE.Mesh(sGeo, mats.whitewashMat);
+  rWall.position.set(roomR - wallT * 0.5, plazaH + roomH * 0.5, 0);
+  group.add(lWall, rWall);
+  // Front wall split around wide 1.8m open doorway
+  const doorW = 1.8;
+  const segW = (roomR * 2 - doorW) * 0.5;
+  const fGeo = track(new THREE.BoxGeometry(segW, roomH, wallT));
+  const fL = new THREE.Mesh(fGeo, mats.whitewashMat);
+  fL.position.set(-(doorW * 0.5 + segW * 0.5), plazaH + roomH * 0.5, roomR - wallT * 0.5);
+  const fR = new THREE.Mesh(fGeo, mats.whitewashMat);
+  fR.position.set(doorW * 0.5 + segW * 0.5, plazaH + roomH * 0.5, roomR - wallT * 0.5);
+  const lintel = new THREE.Mesh(track(new THREE.BoxGeometry(doorW + 0.2, 0.8, wallT + 0.08)), mats.goldMat);
+  lintel.position.set(0, plazaH + roomH - 0.4, roomR - wallT * 0.5);
+  group.add(fL, fR, lintel);
+
+  // Upper tapered whitewashed shaft rising above the entry chamber
+  const shaftStart = plazaH + roomH;
+  const shaftH = 12.2;
   const shaft = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(1.45, 2.35, shaftH, 20)),
+    track(new THREE.CylinderGeometry(1.55, 2.55, shaftH, 22)),
     mats.whitewashMat
   );
-  shaft.position.y = plazaH + shaftH * 0.5;
+  shaft.position.y = shaftStart + shaftH * 0.5;
   shaft.castShadow = shaft.receiveShadow = true;
   group.add(shaft);
 
-  // Gold horizontal cornice bands + upper viewing balcony
+  // Gold horizontal cornice bands
   for (const [by, br] of [
-    [plazaH + 5.2, 2.12],
-    [plazaH + 10.6, 1.84],
-    [plazaH + 15.2, 1.98],
+    [shaftStart, 2.72],
+    [shaftStart + 4.4, 2.3],
+    [shaftStart + 8.8, 1.98],
   ]) {
-    const band = new THREE.Mesh(track(new THREE.CylinderGeometry(br, br, 0.28, 20)), mats.goldMat);
+    const band = new THREE.Mesh(track(new THREE.CylinderGeometry(br, br, 0.3, 22)), mats.goldMat);
     band.position.y = by;
     group.add(band);
   }
 
-  // Balcony railing + domed golden finial
+  // Wide walkable 360° upper viewing balcony deck (6.4m diameter!)
+  const balconyLocalY = shaftStart + shaftH;
+  const balconyDeck = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(3.3, 2.1, 0.55, 24)),
+    mats.whitewashMat
+  );
+  balconyDeck.position.y = balconyLocalY - 0.25;
+  balconyDeck.receiveShadow = balconyDeck.castShadow = true;
+  group.add(balconyDeck);
+
+  // Golden upper railing around viewing balcony
   const rail = new THREE.Mesh(
-    track(new THREE.TorusGeometry(1.88, 0.08, 8, 24)),
+    track(new THREE.TorusGeometry(3.15, 0.09, 8, 28)),
     mats.goldMat
   );
   rail.rotation.x = Math.PI * 0.5;
-  rail.position.y = plazaH + 15.9;
+  rail.position.y = balconyLocalY + 0.92;
   group.add(rail);
 
   const dome = new THREE.Mesh(
-    track(new THREE.SphereGeometry(1.32, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+    track(new THREE.SphereGeometry(1.45, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5)),
     mats.whitewashMat
   );
-  dome.position.y = plazaH + shaftH;
+  dome.position.y = balconyLocalY + 0.02;
   group.add(dome);
 
-  const finial = new THREE.Mesh(track(new THREE.ConeGeometry(0.24, 1.8, 12)), mats.goldMat);
-  finial.position.y = plazaH + shaftH + 2.05;
+  const finial = new THREE.Mesh(track(new THREE.ConeGeometry(0.24, 1.85, 12)), mats.goldMat);
+  finial.position.y = balconyLocalY + 2.25;
   group.add(finial);
 
+  // Ground-floor hollow chamber walls (leave doorway wide open!)
   const boxes: BoxCollider[] = [
-    { x: worldX, z: worldZ, halfW: 2.35, halfD: 2.35, rotY: 0 },
+    { x: worldX, z: worldZ - roomR + wallT * 0.5, halfW: roomR, halfD: wallT * 0.55, rotY: 0 },
+    { x: worldX - roomR + wallT * 0.5, z: worldZ, halfW: wallT * 0.55, halfD: roomR, rotY: 0 },
+    { x: worldX + roomR - wallT * 0.5, z: worldZ, halfW: wallT * 0.55, halfD: roomR, rotY: 0 },
+    { x: worldX - (doorW * 0.5 + segW * 0.5), z: worldZ + roomR - wallT * 0.5, halfW: segW * 0.5, halfD: wallT * 0.55, rotY: 0 },
+    { x: worldX + (doorW * 0.5 + segW * 0.5), z: worldZ + roomR - wallT * 0.5, halfW: segW * 0.5, halfD: wallT * 0.55, rotY: 0 },
   ];
+
   const platforms: WalkablePlatform[] = [
     { x: worldX, z: worldZ, halfW: plazaSz * 0.5, halfD: plazaSz * 0.5, rotY: 0, topY: baseY + plazaH },
+    // Upper 360° viewing balcony platform
+    { x: worldX, z: worldZ, halfW: 3.15, halfD: 3.15, rotY: 0, topY: baseY + balconyLocalY },
   ];
   const ramps: WalkableRamp[] = [
     {
       x: worldX,
       z: worldZ + plazaSz * 0.5 + 0.85,
-      halfW: 1.7,
+      halfW: 1.8,
       halfLen: 0.9,
       rotY: 0,
       lowY: baseY,
       highY: baseY + plazaH,
     },
   ];
-  return { group, boxes, platforms, ramps, bridgeDecks: [] };
+  return {
+    group,
+    boxes,
+    platforms,
+    ramps,
+    bridgeDecks: [],
+    balconyY: baseY + balconyLocalY,
+    interiorSpawn: { x: worldX, z: worldZ + 0.4 },
+  };
 }
 
 /**

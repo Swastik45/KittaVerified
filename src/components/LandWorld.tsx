@@ -759,17 +759,28 @@ export default function LandWorld({
     boxColliders.push(...dhBuilt.boxes);
     walkablePlatforms.push(...dhBuilt.platforms);
     walkableRamps.push(...dhBuilt.ramps);
-    addNightLantern(dhX, dhY + 17.6, dhZ, 3.2, 14.5);
+    addNightLantern(dhX, dhY + 18.0, dhZ, 3.2, 14.5);
     addWaypoint(
       'dharahara',
       'Dharahara Tower',
       'VALLEY LANDMARK',
-      'Historic white-washed watchtower soaring above the western hillside terrace.',
+      'Walk up the plaza steps and step right inside Dharahara’s open doorway chamber.',
       dhX,
       dhZ,
-      dhPt.x,
-      dhPt.z,
+      dhX,
+      dhZ + 8.6,
       '#fbbf24'
+    );
+    addWaypoint(
+      'dharahara-balcony',
+      'Dharahara Balcony View',
+      'SKYLINE OVERLOOK',
+      'Stand atop Dharahara’s 360° upper viewing deck overlooking Swayambhunath Stupa, the Bagmati river, and the Himalayas.',
+      dhX,
+      dhZ + 2.35,
+      dhX,
+      dhZ + 2.35,
+      '#fde047'
     );
 
     // Patis & Chautaras
