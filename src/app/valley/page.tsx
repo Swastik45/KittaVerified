@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Compass,
   Eye,
+  Map as MapIcon,
   MapPin,
   Navigation,
   Play,
@@ -22,6 +23,7 @@ import {
 import { KittaLogoMark } from '@/components/ui/KittaLogo';
 import type { LandWorldInitData } from '@/components/LandWorld';
 import ValleyMinimap from '@/components/world/ValleyMinimap';
+import ValleyFullMap from '@/components/world/ValleyFullMap';
 import MobileTouchControls from '@/components/world/MobileTouchControls';
 import {
   TIME_OF_DAY_PRESETS,
@@ -91,10 +93,12 @@ export default function ValleyDemoPage() {
   const [tokens, setTokens] = useState({ collected: 0, total: 12 });
   const [waypoints, setWaypoints] = useState<ValleyWaypoint[]>([]);
   const [roadPath, setRoadPath] = useState<{ x: number; z: number }[]>([]);
+  const [extraRoads, setExtraRoads] = useState<{ x: number; z: number }[][]>([]);
   const [riverPath, setRiverPath] = useState<{ x: number; z: number }[]>([]);
   const [nearbyWp, setNearbyWp] = useState<ValleyWaypoint | null>(null);
   const [inspectedWp, setInspectedWp] = useState<ValleyWaypoint | null>(null);
   const [showWaypoints, setShowWaypoints] = useState(false);
+  const [showFullMap, setShowFullMap] = useState(false);
 
   const targetRef = useRef(16);
   const readyRef = useRef(false);
@@ -171,7 +175,21 @@ export default function ValleyDemoPage() {
   const handleInit = useCallback((data: LandWorldInitData) => {
     setWaypoints(data.waypoints);
     setRoadPath(data.roadPath);
+    setExtraRoads(data.extraRoads ?? []);
     setRiverPath(data.riverPath);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'm' || e.key === 'M') {
+        setShowFullMap((v) => !v);
+      } else if (e.key === 'Escape') {
+        setShowFullMap(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const handleTelemetry = useCallback((tel: ValleyTelemetry) => {
@@ -285,34 +303,35 @@ export default function ValleyDemoPage() {
         </div>
       ) : null}
 
-      {/* Top HUD Bar */}
-      <header className="fixed top-0 inset-x-0 z-40 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      {/* Top HUD Bar — single sleek row on mobile, full bar on desktop */}
+      <header className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 px-3 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
+            aria-label="Home"
+            className="inline-flex items-center justify-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 p-2 sm:px-3 sm:py-1.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
           >
             <ArrowLeft size={12} />
-            <span>Home</span>
+            <span className="hidden sm:inline">Home</span>
           </Link>
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-[#f3cb68]/35 px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-semibold text-[#ffe8a3] tabular-nums">
+          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-[#f3cb68]/35 px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-semibold text-[#ffe8a3] tabular-nums">
             <Compass size={12} className="text-[#f3cb68]" />
             <span>{heading}</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-[#f3cb68]/35 px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold text-[#ffe8a3] tabular-nums">
+          <span className="inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-[#f3cb68]/35 px-2 sm:px-2.5 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold text-[#ffe8a3] tabular-nums">
             <Sparkles size={11} className="text-[#f3cb68]" />
             <span>
               {tokens.collected}/{tokens.total}
             </span>
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-2.5 py-1.5 font-mono text-[10px] text-white/80 tabular-nums">
+          <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-2.5 py-1.5 font-mono text-[10px] text-white/80 tabular-nums">
             <span>{fps} FPS</span>
             <span className="text-white/40">· {elevationM}m</span>
             {chunkLabel ? <span className="text-white/40">· {chunkLabel}</span> : null}
           </span>
           {statusBadge !== 'none' ? (
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border ${
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border ${
                 statusBadge === 'swimming'
                   ? 'bg-cyan-500/30 border-cyan-300/60 text-cyan-100'
                   : 'bg-amber-500/30 border-amber-300/60 text-amber-100'
@@ -354,24 +373,26 @@ export default function ValleyDemoPage() {
           ))}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={handleCycleTod}
-            className="lg:hidden inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider uppercase text-[#ffe8a3] hover:border-[#f3cb68] transition-colors"
+            className="lg:hidden inline-flex items-center justify-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 p-2 sm:px-2.5 sm:py-1.5 font-mono text-[10px] font-bold tracking-wider uppercase text-[#ffe8a3] hover:border-[#f3cb68] transition-colors"
             title="Cycle time of day"
+            aria-label="Cycle time of day"
           >
-            <Sun size={11} className="text-[#f3cb68]" />
-            <span>{activeTod}</span>
+            <Sun size={12} className="text-[#f3cb68]" />
+            <span className="hidden sm:inline">{activeTod}</span>
           </button>
           <button
             type="button"
             onClick={handleToggleCamera}
-            className="inline-flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 px-2.5 sm:px-3 py-1.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
+            className="inline-flex items-center justify-center gap-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 p-2 sm:px-3 sm:py-1.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
             title="Toggle 1st / 3rd person view (V)"
+            aria-label="Toggle camera view"
           >
             {cameraMode === 'third' ? <User size={12} /> : <Eye size={12} />}
-            <span>{cameraMode === 'third' ? '3rd View' : '1st View'}</span>
+            <span className="hidden sm:inline">{cameraMode === 'third' ? '3rd View' : '1st View'}</span>
           </button>
           <button
             type="button"
@@ -387,23 +408,24 @@ export default function ValleyDemoPage() {
             onClick={() => worldRef.current?.resetSpawn()}
             className="inline-flex items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-white/20 p-2 text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
             title="Reset to trailhead spawn"
+            aria-label="Reset to trailhead spawn"
           >
             <RotateCcw size={12} />
           </button>
         </div>
       </header>
 
-      {/* Nearby waypoint prompt */}
+      {/* Nearby waypoint prompt — sits cleanly under top bar on mobile (no keyboard E key), bottom-center on desktop */}
       {nearbyWp && !inspectedWp ? (
-        <div className="fixed bottom-44 md:bottom-24 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
+        <div className="fixed top-[max(3.4rem,calc(env(safe-area-inset-top)+2.75rem))] md:top-auto md:bottom-24 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
           <button
             type="button"
             onClick={() => setInspectedWp(nearbyWp)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#091d13]/90 backdrop-blur-md border border-[#f3cb68]/70 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[#ffe8a3] shadow-xl hover:scale-105 transition-transform"
+            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#091d13]/90 backdrop-blur-md border border-[#f3cb68]/70 px-3 sm:px-4 py-1.5 sm:py-2 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#ffe8a3] shadow-xl hover:scale-105 transition-transform whitespace-nowrap"
           >
-            <MapPin size={13} className="text-[#f3cb68]" />
+            <MapPin size={12} className="text-[#f3cb68]" />
             <span>{nearbyWp.label}</span>
-            <span className="rounded bg-[#f3cb68] px-1.5 py-0.5 text-[10px] text-[#091d13]">E</span>
+            <span className="hidden md:inline-block rounded bg-[#f3cb68] px-1.5 py-0.5 text-[10px] text-[#091d13]">E</span>
           </button>
         </div>
       ) : null}
@@ -459,11 +481,23 @@ export default function ValleyDemoPage() {
         ) : null}
         <button
           type="button"
+          onClick={() => setShowFullMap(true)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 px-2.5 sm:px-3.5 py-1.5 sm:py-2 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-[#ffe8a3] hover:border-[#f3cb68] transition-colors"
+          aria-label="Open full map"
+          title="Open full map (M)"
+        >
+          <MapIcon size={12} className="text-[#f3cb68]" />
+          <span className="hidden sm:inline">Map</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setShowWaypoints((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 px-3.5 py-2 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 px-2.5 sm:px-3.5 py-1.5 sm:py-2 font-mono text-[10px] sm:text-[11px] font-bold tracking-wider uppercase text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
+          aria-label="Toggle waypoints menu"
         >
           <Navigation size={12} className="text-[#f3cb68]" />
-          <span>Waypoints ({waypoints.length})</span>
+          <span className="hidden sm:inline">Waypoints</span>
+          <span className="tabular-nums">({waypoints.length})</span>
         </button>
       </div>
 
@@ -475,21 +509,34 @@ export default function ValleyDemoPage() {
         <span className="text-white/30">·</span>
         <span>Space Jump</span>
         <span className="text-white/30">·</span>
-        <span>Drag / Dbl-Click Look</span>
+        <span>M Map</span>
         <span className="text-white/30">·</span>
         <span>V View</span>
       </div>
 
-      {/* Bottom-right interactive radar minimap */}
-      <div className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] right-3 sm:right-5 z-40">
+      {/* Bottom-right interactive radar minimap (slightly compact on mobile) */}
+      <div className="fixed bottom-[max(0.6rem,env(safe-area-inset-bottom))] right-2.5 sm:right-5 z-40 scale-[0.76] origin-bottom-right sm:scale-100">
         <ValleyMinimap
           telemetryRef={telemetryRef}
           waypoints={waypoints}
           roadPath={roadPath}
+          extraRoads={extraRoads}
           riverPath={riverPath}
           onSelectWaypoint={handleSelectWaypoint}
+          onOpenFullMap={() => setShowFullMap(true)}
         />
       </div>
+
+      {/* Interactive Full Map overlay (M key or click minimap/Map button) */}
+      <ValleyFullMap
+        open={showFullMap}
+        onClose={() => setShowFullMap(false)}
+        telemetryRef={telemetryRef}
+        waypoints={waypoints}
+        roadPaths={[roadPath, ...extraRoads]}
+        riverPath={riverPath}
+        onSelectWaypoint={handleSelectWaypoint}
+      />
     </main>
   );
 }

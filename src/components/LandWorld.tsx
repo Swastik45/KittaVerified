@@ -37,17 +37,20 @@ import {
   terrainHeight,
 } from '@/components/world/valleyTerrain';
 import { createValleyEnvironment } from '@/components/world/valleyEnvironment';
+import { windUniforms } from '@/components/world/windSway';
 import { buildInstancedForest } from '@/components/world/valleyForest';
 import { createPlayerController } from '@/components/world/valleyPlayerController';
 import { ValleyChunkStreamer } from '@/components/world/valleyChunks';
 import { ValleyAudioEngine } from '@/components/world/valleyAudio';
 import { buildPlayerScaledStupa } from '@/components/world/valleyStupa';
 import {
+  buildBuddhistChorten,
   buildChiyaStall,
   buildHeritageToranaGate,
   buildManiPrayerWheelWall,
   buildStoneHiti,
 } from '@/components/world/valleyProps';
+import { buildKathmanduCityDistricts } from '@/components/world/valleyCity';
 import {
   buildPlayerScaledBridge,
   buildPlayerScaledDharahara,
@@ -73,6 +76,7 @@ type DisposableItem = { dispose: () => void };
 export interface LandWorldInitData {
   waypoints: ValleyWaypoint[];
   roadPath: { x: number; z: number }[];
+  extraRoads?: { x: number; z: number }[][];
   riverPath: { x: number; z: number }[];
 }
 
@@ -341,19 +345,19 @@ export default function LandWorld({
     const scene = new THREE.Scene();
     const initW = mount.clientWidth || window.innerWidth;
     const initH = mount.clientHeight || window.innerHeight;
-    const camera = new THREE.PerspectiveCamera(60, initW / Math.max(initH, 1), 0.2, 860);
+    const camera = new THREE.PerspectiveCamera(60, initW / Math.max(initH, 1), 0.2, 1450);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isCoarsePointer,
-      powerPreference: isCoarsePointer ? 'default' : 'high-performance',
+      antialias: true,
+      powerPreference: 'high-performance',
     });
-    const maxAniso = isCoarsePointer ? 1 : Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.0 : 2.0));
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0));
     renderer.setSize(initW, initH, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = !isCoarsePointer;
+    renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -361,8 +365,8 @@ export default function LandWorld({
     renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
-    const envRig = createValleyEnvironment(scene, renderer, isCoarsePointer, track);
-    const chunks = new ValleyChunkStreamer(52, isCoarsePointer ? 175 : 235);
+    const envRig = createValleyEnvironment(scene, renderer, false, track);
+    const chunks = new ValleyChunkStreamer(52, 310);
     const addStreamed = (obj: THREE.Object3D, x = obj.position.x, z = obj.position.z) => {
       scene.add(obj);
       chunks.add(obj, x, z);
@@ -515,7 +519,7 @@ export default function LandWorld({
         foothillMat: ktmMats.foothillMat,
         disposables: ktmMats.disposables,
       },
-      { zBase: -295, width: 560, heightScale: 1.12 }
+      { zBase: -475, width: 960, heightScale: 1.48 }
     );
     scene.add(himalayas);
 
@@ -649,16 +653,21 @@ export default function LandWorld({
     // ---------------------------------------------------------------
     // Layer 1: Reserve major anchor monuments FIRST (zero overlap!)
     // ---------------------------------------------------------------
+    // Relocate Dharahara into the Sundhara Urban City Center (-52, 6), ~190m south of Swayambhunath!
     reserveSpot(0, -176, 16.5); // Swayambhunath Stupa plateau
-    const dhPtPre = curve.getPointAt(0.76);
-    const dhTanPre = curve.getTangentAt(0.76);
-    const dhRightPre = new THREE.Vector3().crossVectors(dhTanPre, VALLEY_UP).normalize();
-    const dhXPre = dhPtPre.x - dhRightPre.x * 23.5;
-    const dhZPre = dhPtPre.z - dhRightPre.z * 23.5;
-    reserveSpot(dhXPre, dhZPre, 9.5); // Dharahara Tower clear plaza
+    const dhPtPre = new THREE.Vector3(-52, terrainHeight(-52, 6), 6);
+    const dhXPre = -52;
+    const dhZPre = 6;
+    reserveSpot(dhXPre, dhZPre, 10.5); // Dharahara Tower clear urban plaza
     reserveSpot(19.5, -172, 7.5); // Sanctuary Pagoda
 
-    // Traditional Newari houses spaced cleanly along both sides (never overlap Dharahara/temples/patis/river)
+    const houseWallVariants = [
+      ktmMats.brickMat,
+      ktmMats.ochreMat,
+      ktmMats.creamMat,
+      ktmMats.whitewashMat,
+    ];
+    // Traditional Newari houses spaced cleanly with varied wall materials (brick, ochre, cream, whitewash)
     [
       { t: 0.1, side: 1, off: 14.5, v: 0, s: 1.15 },
       { t: 0.14, side: -1, off: 22.0, v: 1, s: 1.18 },
@@ -683,7 +692,17 @@ export default function LandWorld({
       reserveSpot(hx, hz, 4.6 * hp.s);
       const houseRotY = Math.atan2(-right.x * hp.side, -right.z * hp.side);
       const hy = sampleBuildingGroundY(hx, hz, 3.1 * hp.s, 2.4 * hp.s);
-      const built = buildPlayerScaledHouse(hx, hy, hz, houseRotY, landmarkMats, track, hp.s * 0.96);
+      const built = buildPlayerScaledHouse(
+        hx,
+        hy,
+        hz,
+        houseRotY,
+        landmarkMats,
+        track,
+        hp.s * 0.96,
+        houseWallVariants[i % houseWallVariants.length],
+        i % 3 === 1 ? 2 : 1
+      );
       addStreamed(built.group, hx, hz);
       boxColliders.push(...built.boxes);
       walkablePlatforms.push(...built.platforms);
@@ -707,7 +726,17 @@ export default function LandWorld({
       reserveSpot(tx, tz, 6.2);
       const ty = terrainHeight(tx, tz) - 0.1;
       const pagRotY = Math.atan2(-right.x * tp.side, -right.z * tp.side);
-      const pagBuilt = buildPlayerScaledPagoda(tx, ty, tz, pagRotY, landmarkMats, track, 1.0);
+      const pagBuilt = buildPlayerScaledPagoda(
+        tx,
+        ty,
+        tz,
+        pagRotY,
+        landmarkMats,
+        track,
+        idx === 1 ? 1.08 : 0.94 + idx * 0.04,
+        houseWallVariants[idx % houseWallVariants.length],
+        idx === 1 ? 3 : 2
+      );
       addStreamed(pagBuilt.group, tx, tz);
       boxColliders.push(...pagBuilt.boxes);
       walkablePlatforms.push(...pagBuilt.platforms);
@@ -865,6 +894,381 @@ export default function LandWorld({
         boxColliders.push(...stall.boxes);
       }
     }
+
+    // ---------------------------------------------------------------
+    // Patan Bazaar Quarter — spacious east heritage square with breathing room
+    // ---------------------------------------------------------------
+    const bazaarHouses: [number, number, number, number][] = [
+      [38, 32, -Math.PI * 0.5, 1.28],
+      [38, -14, -Math.PI * 0.48, 1.12],
+      [66, 30, Math.PI * 0.5, 1.32],
+      [66, 4, Math.PI * 0.5, 1.04],
+      [66, -20, Math.PI * 0.52, 1.22],
+      [52, -34, 0, 1.36],
+    ];
+    bazaarHouses.forEach(([bx, bz, rotY, sc], idx) => {
+      if (!canPlaceSpot(bx, bz, 6.2 * sc)) return;
+      reserveSpot(bx, bz, 6.2 * sc);
+      const by = sampleBuildingGroundY(bx, bz, 3.1 * sc, 2.4 * sc);
+      const built = buildPlayerScaledHouse(
+        bx,
+        by,
+        bz,
+        rotY,
+        landmarkMats,
+        track,
+        sc * 0.96,
+        houseWallVariants[(idx + 1) % houseWallVariants.length],
+        idx % 2 === 0 ? 2 : 1
+      );
+      addStreamed(built.group, bx, bz);
+      boxColliders.push(...built.boxes);
+      walkablePlatforms.push(...built.platforms);
+      walkableRamps.push(...built.ramps);
+      if (built.doors) houseDoors.push(...built.doors);
+      if (idx % 2 === 0) addNightLantern(bx, by + 2.6, bz, 3.8, 90 + idx * 1.7);
+    });
+    // Bazaar central pagoda + hiti + chiya stall seated on highest footprint corner (zero ground clipping)
+    if (canPlaceSpot(52, 6, 8.0)) {
+      reserveSpot(52, 6, 8.0);
+      const bpy = sampleBuildingGroundY(52, 6, 4.8, 4.8);
+      const bp = buildPlayerScaledPagoda(
+        52,
+        bpy,
+        6,
+        -Math.PI * 0.5,
+        landmarkMats,
+        track,
+        1.16,
+        ktmMats.ochreMat,
+        3
+      );
+      addStreamed(bp.group, 52, 6);
+      boxColliders.push(...bp.boxes);
+      walkablePlatforms.push(...bp.platforms);
+      walkableRamps.push(...bp.ramps);
+      addNightLantern(52, bpy + 3.8, 6, 4.6, 112);
+    }
+    if (canPlaceSpot(52, 22, 4.2)) {
+      reserveSpot(52, 22, 4.2);
+      const bh = buildStoneHiti(52, sampleBuildingGroundY(52, 22, 2.2, 1.8), 22, 0, landmarkMats, track);
+      addStreamed(bh.group, 52, 22);
+      boxColliders.push(...bh.boxes);
+    }
+    if (canPlaceSpot(52, -14, 4.0)) {
+      reserveSpot(52, -14, 4.0);
+      const bs = buildChiyaStall(52, sampleBuildingGroundY(52, -14, 2.0, 1.5), -14, Math.PI, landmarkMats, track);
+      addStreamed(bs.group, 52, -14);
+      boxColliders.push(...bs.boxes);
+    }
+    if (canPlaceSpot(26, 20, 5.2)) {
+      reserveSpot(26, 20, 5.2);
+      const bGate = buildHeritageToranaGate(26, terrainHeight(26, 20), 20, Math.PI * 0.5, landmarkMats, track);
+      addStreamed(bGate.group, 26, 20);
+      boxColliders.push(...bGate.boxes);
+    }
+    reserveSpot(34, 6, 6.5); // keep Patan Bazaar spawn camera clear of trees
+    addWaypoint(
+      'patan-bazaar',
+      'Patan Bazaar Quarter',
+      'HERITAGE CITY',
+      'Explore the spacious east heritage square with varied Newari houses, a central pagoda courtyard, stone Hiti, and Chiya stall.',
+      52,
+      6,
+      34,
+      6,
+      '#f59e0b'
+    );
+
+    // ---------------------------------------------------------------
+    // Climbable Himalayan Pass Shrine & Chorten Trail (z: -215 -> -330)
+    // ---------------------------------------------------------------
+    const chortenTrail: [number, number, number][] = [
+      [-6, -218, 0.92],
+      [7, -228, 0.88],
+      [-5, -242, 0.96],
+      [8, -256, 0.9],
+      [-6, -270, 1.0],
+      [7, -282, 0.95],
+      [-10, -304, 0.92],
+      [10, -308, 0.92],
+    ];
+    chortenTrail.forEach(([cx, cz, sc]) => {
+      if (!canPlaceSpot(cx, cz, 2.2)) return;
+      reserveSpot(cx, cz, 2.2);
+      const ch = buildBuddhistChorten(
+        cx,
+        sampleBuildingGroundY(cx, cz, 1.5 * sc, 1.5 * sc),
+        cz,
+        landmarkMats,
+        track,
+        sc
+      );
+      addStreamed(ch.group, cx, cz);
+      boxColliders.push(...ch.boxes);
+    });
+    const passX = 12;
+    const passZ = -292;
+    const passY = sampleBuildingGroundY(passX, passZ, 4.8, 4.8);
+    reserveSpot(passX, passZ, 7.6);
+    const passPagoda = buildPlayerScaledPagoda(
+      passX,
+      passY,
+      passZ,
+      -Math.PI * 0.5,
+      landmarkMats,
+      track,
+      1.05,
+      ktmMats.whitewashMat,
+      2
+    );
+    scene.add(passPagoda.group);
+    boxColliders.push(...passPagoda.boxes);
+    walkablePlatforms.push(...passPagoda.platforms);
+    walkableRamps.push(...passPagoda.ramps);
+    addNightLantern(passX, passY + 3.6, passZ, 4.8, 130);
+    const passMani = buildManiPrayerWheelWall(
+      -6.8,
+      sampleBuildingGroundY(-6.8, -278, 1.2, 2.8),
+      -278,
+      Math.PI * 0.5,
+      landmarkMats,
+      track
+    );
+    scene.add(passMani.group);
+    boxColliders.push(...passMani.boxes);
+    reserveSpot(-6.8, -278, 3.8);
+    reserveSpot(0, -272, 6.0); // keep pass spawn camera clear
+    addWaypoint(
+      'himalayan-pass',
+      'Himalayan Pass Shrine',
+      'ALPINE SUMMIT',
+      'Climb the paved Himalayan pass road past sacred chortens and mani prayer wheels to the high-altitude summit pagoda.',
+      passX,
+      passZ,
+      0,
+      -278,
+      '#bae6fd'
+    );
+
+    // ---------------------------------------------------------------
+    // Beyond the Himalayas — Hidden Trans-Himalayan Sanctuary Village
+    // ---------------------------------------------------------------
+    const beyondHouses: [number, number, number, number][] = [
+      [-18, -378, 0.35, 1.12],
+      [18, -380, -0.35, 1.16],
+      [-22, -398, 0.6, 1.08],
+      [22, -398, -0.55, 1.14],
+    ];
+    beyondHouses.forEach(([bx, bz, rotY, sc], idx) => {
+      reserveSpot(bx, bz, 4.8 * sc);
+      const by = sampleBuildingGroundY(bx, bz, 3.0 * sc, 2.3 * sc);
+      const built = buildPlayerScaledHouse(
+        bx,
+        by,
+        bz,
+        rotY,
+        landmarkMats,
+        track,
+        sc * 0.94,
+        houseWallVariants[(idx + 2) % houseWallVariants.length],
+        idx % 2 === 1 ? 2 : 1
+      );
+      addStreamed(built.group, bx, bz);
+      boxColliders.push(...built.boxes);
+      walkablePlatforms.push(...built.platforms);
+      walkableRamps.push(...built.ramps);
+      if (built.doors) houseDoors.push(...built.doors);
+      addNightLantern(bx, by + 2.4, bz, 3.8, 145 + idx * 2.1);
+    });
+    const beyondStupaY = sampleBuildingGroundY(0, -395, 3.2, 3.2);
+    const beyondChorten = buildBuddhistChorten(0, beyondStupaY, -395, landmarkMats, track, 2.15);
+    scene.add(beyondChorten.group);
+    boxColliders.push(...beyondChorten.boxes);
+    reserveSpot(0, -376, 6.0); // keep hidden valley spawn view clear
+    addNightLantern(0, beyondStupaY + 7.2, -395, 4.4, 160);
+    addWaypoint(
+      'beyond-himalayas',
+      'Beyond the Himalayas',
+      'HIDDEN VALLEY',
+      'Descend north beyond the alpine pass into the serene trans-Himalayan sanctuary village framed by towering snow peaks.',
+      0,
+      -395,
+      0,
+      -376,
+      '#e0f2fe'
+    );
+
+    // ---------------------------------------------------------------
+    // Wide-Spread Regional Outposts covering the entire expanded map
+    // ---------------------------------------------------------------
+    const regionalVillages: {
+      id: string;
+      label: string;
+      kicker: string;
+      desc: string;
+      accent: string;
+      centerX: number;
+      centerZ: number;
+      spawnX: number;
+      spawnZ: number;
+      pagodaMat: THREE.MeshStandardMaterial;
+      pagodaTiers: 2 | 3;
+      houses: [number, number, number, number, 1 | 2][];
+      chorten: [number, number];
+      stall?: [number, number, number];
+      hiti?: [number, number, number];
+    }[] = [
+      {
+        id: 'kirtipur-ridge',
+        label: 'Kirtipur West Ridge',
+        kicker: 'WEST HILLSIDE',
+        desc: 'Wide-spaced hillside Newari homes overlooking the Bagmati river valley from the western ridge.',
+        accent: '#fb923c',
+        centerX: -95,
+        centerZ: 8,
+        spawnX: -72,
+        spawnZ: 8,
+        pagodaMat: ktmMats.creamMat,
+        pagodaTiers: 2,
+        houses: [
+          [-112, 34, 1.15, 1.18, 2],
+          [-82, 46, 2.2, 1.05, 1],
+          [-118, -18, 0.8, 1.24, 2],
+          [-84, -32, -0.6, 1.08, 1],
+        ],
+        chorten: [-76, -8],
+        stall: [-86, 24, 1.1],
+      },
+      {
+        id: 'bhaktapur-terrace',
+        label: 'Bhaktapur East Terrace',
+        kicker: 'EAST SANCTUARY',
+        desc: 'A spacious eastern heritage plateau featuring a grand 3-tier pagoda, townhouses, and carved stone Hiti.',
+        accent: '#f97316',
+        centerX: 132,
+        centerZ: -98,
+        spawnX: 112,
+        spawnZ: -98,
+        pagodaMat: ktmMats.ochreMat,
+        pagodaTiers: 3,
+        houses: [
+          [116, -68, 2.8, 1.22, 2],
+          [156, -72, -2.4, 1.16, 1],
+          [158, -124, -0.9, 1.26, 2],
+          [114, -128, 0.7, 1.12, 1],
+        ],
+        chorten: [118, -110],
+        hiti: [132, -78, Math.PI],
+      },
+      {
+        id: 'pharping-hamlet',
+        label: 'Pharping South Hamlet',
+        kicker: 'SOUTH FOOTHILLS',
+        desc: 'Peaceful southern valley hamlet greeting travelers with terraced homes and a whitewash hillside shrine.',
+        accent: '#fde047',
+        centerX: 46,
+        centerZ: 138,
+        spawnX: 28,
+        spawnZ: 138,
+        pagodaMat: ktmMats.whitewashMat,
+        pagodaTiers: 2,
+        houses: [
+          [-56, 128, 0.4, 1.14, 1],
+          [-42, 162, 0.9, 1.2, 2],
+          [72, 122, -0.8, 1.18, 2],
+          [66, 164, -1.6, 1.1, 1],
+        ],
+        chorten: [26, 152],
+        stall: [36, 122, -0.4],
+      },
+    ];
+
+    regionalVillages.forEach((v, vIdx) => {
+      reserveSpot(v.centerX, v.centerZ, 9.0);
+      reserveSpot(v.spawnX, v.spawnZ, 6.5);
+      const py = sampleBuildingGroundY(v.centerX, v.centerZ, 4.8, 4.8);
+      const vp = buildPlayerScaledPagoda(
+        v.centerX,
+        py,
+        v.centerZ,
+        vIdx * 1.1,
+        landmarkMats,
+        track,
+        v.pagodaTiers === 3 ? 1.18 : 1.0,
+        v.pagodaMat,
+        v.pagodaTiers
+      );
+      addStreamed(vp.group, v.centerX, v.centerZ);
+      boxColliders.push(...vp.boxes);
+      walkablePlatforms.push(...vp.platforms);
+      walkableRamps.push(...vp.ramps);
+      addNightLantern(v.centerX, py + 3.6, v.centerZ, 4.6, 175 + vIdx * 10);
+
+      v.houses.forEach(([hx, hz, rotY, sc, st], hIdx) => {
+        reserveSpot(hx, hz, 6.8 * sc);
+        const hy = sampleBuildingGroundY(hx, hz, 3.2 * sc, 2.5 * sc);
+        const hBuilt = buildPlayerScaledHouse(
+          hx,
+          hy,
+          hz,
+          rotY,
+          landmarkMats,
+          track,
+          sc,
+          houseWallVariants[(vIdx + hIdx) % houseWallVariants.length],
+          st
+        );
+        addStreamed(hBuilt.group, hx, hz);
+        boxColliders.push(...hBuilt.boxes);
+        walkablePlatforms.push(...hBuilt.platforms);
+        walkableRamps.push(...hBuilt.ramps);
+        if (hBuilt.doors) houseDoors.push(...hBuilt.doors);
+        if (hIdx % 2 === 0) addNightLantern(hx, hy + 2.5, hz, 3.8, 190 + vIdx * 7 + hIdx * 2);
+      });
+
+      const [cx, cz] = v.chorten;
+      reserveSpot(cx, cz, 3.0);
+      const ch = buildBuddhistChorten(cx, sampleBuildingGroundY(cx, cz, 1.5, 1.5), cz, landmarkMats, track, 1.1);
+      addStreamed(ch.group, cx, cz);
+      boxColliders.push(...ch.boxes);
+
+      if (v.stall) {
+        const [sx, sz, sRot] = v.stall;
+        reserveSpot(sx, sz, 3.8);
+        const stBuilt = buildChiyaStall(sx, sampleBuildingGroundY(sx, sz, 2.0, 1.5), sz, sRot, landmarkMats, track);
+        addStreamed(stBuilt.group, sx, sz);
+        boxColliders.push(...stBuilt.boxes);
+      }
+      if (v.hiti) {
+        const [ix, iz, iRot] = v.hiti;
+        reserveSpot(ix, iz, 4.0);
+        const hiBuilt = buildStoneHiti(ix, sampleBuildingGroundY(ix, iz, 2.2, 1.8), iz, iRot, landmarkMats, track);
+        addStreamed(hiBuilt.group, ix, iz);
+        boxColliders.push(...hiBuilt.boxes);
+      }
+
+      addWaypoint(v.id, v.label, v.kicker, v.desc, v.centerX, v.centerZ, v.spawnX, v.spawnZ, v.accent);
+    });
+
+    // ---------------------------------------------------------------
+    // Advanced Kathmandu City Districts (20 enterable multi-story buildings + avenues)
+    // ---------------------------------------------------------------
+    const cityOut = buildKathmanduCityDistricts({
+      scene,
+      addStreamed,
+      landmarkMats,
+      wallVariants: houseWallVariants,
+      stoneMat: ktmMats.stoneMat,
+      boxColliders,
+      walkablePlatforms,
+      walkableRamps,
+      houseDoors,
+      reserveSpot,
+      addNightLantern,
+      addWaypoint,
+      track,
+    });
 
     // Patis & Chautaras
     for (const ps of [
@@ -1113,7 +1517,7 @@ export default function LandWorld({
       speed: number;
       phase: number;
     }[] = [];
-    for (let i = 0; i < (isCoarsePointer ? 6 : 12); i++) {
+    for (let i = 0; i < 20; i++) {
       const g = new THREE.Group();
       const wl = new THREE.Mesh(birdGeo, birdMat);
       wl.position.x = -0.5;
@@ -1125,21 +1529,110 @@ export default function LandWorld({
         group: g,
         wl,
         wr,
-        cx: ((i % 3) - 1) * 32,
-        cz: -140 + i * 24,
+        cx: ((i % 4) - 1.5) * 28,
+        cz: -165 + i * 16,
         rx: 18 + (i % 4) * 6,
         rz: 16 + (i % 3) * 8,
-        y: 26 + (i % 4) * 6,
+        y: 22 + (i % 5) * 6,
         speed: 0.22 + (i % 3) * 0.08,
         phase: i * 1.3,
       });
     }
+
+    // Subtle drifting sunlit pollen / marigold petals floating on the valley breeze
+    const moteCount = 110;
+    const motePos = new Float32Array(moteCount * 3);
+    const moteColors = new Float32Array(moteCount * 3);
+    const moteSeeds = new Float32Array(moteCount);
+    const motePalette = [
+      new THREE.Color(0xfff4d1),
+      new THREE.Color(0xf7c96a),
+      new THREE.Color(0xf5e8c8),
+      new THREE.Color(0xe6f2d4),
+    ];
+    for (let i = 0; i < moteCount; i++) {
+      const mt = (i / moteCount) * 0.88 + 0.04;
+      const mp = curve.getPointAt(mt);
+      const offX = (Math.sin(i * 12.7) * 0.5) * 44;
+      const mx = mp.x + offX;
+      const mz = mp.z + Math.cos(i * 7.3) * 14;
+      const my = terrainHeight(mx, mz) + 1.2 + (i % 7) * 0.9;
+      motePos[i * 3] = mx;
+      motePos[i * 3 + 1] = my;
+      motePos[i * 3 + 2] = mz;
+      const mc = motePalette[i % motePalette.length];
+      moteColors[i * 3] = mc.r;
+      moteColors[i * 3 + 1] = mc.g;
+      moteColors[i * 3 + 2] = mc.b;
+      moteSeeds[i] = i * 1.71;
+    }
+    const moteGeo = track(new THREE.BufferGeometry());
+    const motePosAttr = new THREE.BufferAttribute(motePos, 3);
+    moteGeo.setAttribute('position', motePosAttr);
+    moteGeo.setAttribute('color', new THREE.BufferAttribute(moteColors, 3));
+    const moteMat = track(
+      new THREE.PointsMaterial({
+        size: 0.24,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      })
+    );
+    const motes = new THREE.Points(moteGeo, moteMat);
+    scene.add(motes);
+    const moteBasePos = motePos.slice();
 
     emitProgress(78);
 
     // GPU-instanced Himalayan forest across the huge basin (respects every reserved building spot!)
     buildInstancedForest(scene, curve, samples, worldObstacles, placedSpots, isCoarsePointer, track);
     emitProgress(92);
+
+    // ---------------------------------------------------------------
+    // Connecting paved road ribbons:
+    //  1) Himalayan Pass Road (z: -242 -> -395 over summit pass into hidden valley)
+    //  2) Patan Bazaar Spur Road (connects main valley road into east city square)
+    // ---------------------------------------------------------------
+    const makeTerrainCurve = (pts: [number, number][]) =>
+      new THREE.CatmullRomCurve3(
+        pts.map(([px, pz]) => new THREE.Vector3(px, terrainHeight(px, pz) + 0.2, pz))
+      );
+
+    const passRoadCurve = makeTerrainCurve([
+      [2, -249],
+      [0, -262],
+      [0, -276],
+      [0, -292],
+      [2, -314],
+      [4, -338],
+      [1, -365],
+      [0, -395],
+    ]);
+    scene.add(
+      buildCorridorRibbon(passRoadCurve, 0, VALLEY_ROAD_WIDTH * 0.78, 0.14, ktmMats.stoneMat, track, 56)
+    );
+
+    const bazaarRoadCurve = makeTerrainCurve([
+      [6.4, 20],
+      [16, 20],
+      [28, 20],
+      [40, 20],
+      [52, 20],
+      [52, 6],
+      [52, -10],
+      [52, -24],
+    ]);
+    scene.add(
+      buildCorridorRibbon(bazaarRoadCurve, 0, VALLEY_ROAD_WIDTH * 0.72, 0.13, ktmMats.stoneMat, track, 36)
+    );
+
+    const passRoadPath = sampleCorridor(passRoadCurve, 36).map((s) => ({ x: s.x, z: s.z }));
+    const bazaarRoadPath = sampleCorridor(bazaarRoadCurve, 24).map((s) => ({ x: s.x, z: s.z }));
+
+    // Reserve all secondary road points so trees/bushes/rocks never grow through paved roads
+    for (const p of passRoadPath) reserveSpot(p.x, p.z, 4.8);
+    for (const p of bazaarRoadPath) reserveSpot(p.x, p.z, 4.6);
 
     const roadPath = samples.filter((_, i) => i % 2 === 0).map((s) => ({ x: s.x, z: s.z }));
     const riverPath = samples
@@ -1148,7 +1641,12 @@ export default function LandWorld({
         x: s.x + s.rx * VALLEY_RIVER_OFFSET,
         z: s.z + s.rz * VALLEY_RIVER_OFFSET,
       }));
-    onInitRef.current?.({ waypoints, roadPath, riverPath });
+    onInitRef.current?.({
+      waypoints,
+      roadPath,
+      extraRoads: [passRoadPath, bazaarRoadPath, ...cityOut.extraRoadPaths],
+      riverPath,
+    });
 
     // Procedural Web Audio soundscape (bansuri music, birds, river, footsteps, jump, chimes)
     const audio = new ValleyAudioEngine();
@@ -1238,6 +1736,21 @@ export default function LandWorld({
       lastTime = now;
       const t = now * 0.001;
       const motion = reducedMotion ? 0 : 1;
+
+      // Advance shared GPU wind clock so all instanced trees & bushes sway alive in the breeze
+      if (motion) windUniforms.uWindTime.value += delta;
+      windUniforms.uWindStrength.value = motion;
+
+      // Drift sunlit pollen/petal motes lazily on the valley breeze
+      if (motion) {
+        for (let i = 0; i < moteCount; i++) {
+          const s = moteSeeds[i];
+          motePos[i * 3] = moteBasePos[i * 3] + Math.sin(t * 0.55 + s) * 1.8;
+          motePos[i * 3 + 1] = moteBasePos[i * 3 + 1] + Math.sin(t * 0.8 + s * 1.3) * 0.65;
+          motePos[i * 3 + 2] = moteBasePos[i * 3 + 2] + Math.cos(t * 0.45 + s * 0.7) * 1.4;
+        }
+        motePosAttr.needsUpdate = true;
+      }
 
       fpsFrames++;
       fpsTimer += delta;

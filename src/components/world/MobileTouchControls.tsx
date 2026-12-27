@@ -88,7 +88,7 @@ export default function MobileTouchControls({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-44 z-40 flex items-end justify-between px-4 md:hidden">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(3.5rem,calc(env(safe-area-inset-bottom)+3rem))] z-40 flex items-end justify-between px-3 md:hidden">
       {/* Virtual Thumbstick */}
       <div
         ref={baseRef}
@@ -96,36 +96,36 @@ export default function MobileTouchControls({
         onTouchMove={handleMove}
         onTouchEnd={handleEnd}
         onTouchCancel={handleEnd}
-        className="pointer-events-auto relative h-24 w-24 rounded-full bg-black/40 backdrop-blur-md border border-[#f3cb68]/45 flex items-center justify-center touch-none shadow-lg"
+        className="pointer-events-auto relative h-20 w-20 rounded-full bg-black/35 backdrop-blur-md border border-[#f3cb68]/40 flex items-center justify-center touch-none shadow-lg"
         aria-label="Movement joystick"
       >
         <div
-          className="h-10 w-10 rounded-full bg-[#f3cb68]/85 border border-white/60 shadow-md transition-transform duration-75"
+          className="h-9 w-9 rounded-full bg-[#f3cb68]/80 border border-white/60 shadow-md transition-transform duration-75"
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
         />
       </div>
 
       {/* Run + Jump Action Buttons */}
-      <div className="pointer-events-auto flex flex-col gap-2.5">
+      <div className="pointer-events-auto flex flex-col gap-2">
         <button
           type="button"
           onTouchStart={toggleSprint}
-          className={`h-11 w-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition-colors ${
+          className={`h-10 w-10 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg transition-colors ${
             sprinting
               ? 'bg-[#f3cb68] border-white text-[#0b1e14]'
-              : 'bg-black/45 border-white/25 text-white'
+              : 'bg-black/40 border-white/25 text-white'
           }`}
           aria-label="Toggle sprint"
         >
-          <Zap size={17} />
+          <Zap size={16} />
         </button>
         <button
           type="button"
           onTouchStart={handleJump}
-          className="h-12 w-12 rounded-full bg-black/50 backdrop-blur-md border border-[#f3cb68]/55 text-[#ffe8a3] flex items-center justify-center shadow-lg active:scale-95"
+          className="h-11 w-11 rounded-full bg-black/45 backdrop-blur-md border border-[#f3cb68]/50 text-[#ffe8a3] flex items-center justify-center shadow-lg active:scale-95"
           aria-label="Jump"
         >
-          <ArrowUp size={20} />
+          <ArrowUp size={18} />
         </button>
       </div>
     </div>

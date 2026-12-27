@@ -61,8 +61,11 @@ export function buildPlayerScaledHouse(
   rotY: number,
   mats: LandmarkMats,
   track: <T extends DisposableItem>(x: T) => T,
-  scale = 1.0
+  scale = 1.0,
+  wallMatOverride?: THREE.MeshStandardMaterial,
+  stories: 1 | 2 = 1
 ): LandmarkBuildResult {
+  const wallMat = wallMatOverride ?? mats.brickMat;
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
   group.rotation.y = rotY;
@@ -101,17 +104,17 @@ export function buildPlayerScaledHouse(
 
   const wallY = plinthH + wallH * 0.5;
   // Back wall
-  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(W, wallH, t)), mats.brickMat);
+  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(W, wallH, t)), wallMat);
   backW.position.set(0, wallY, -D * 0.5 + t * 0.5);
   backW.castShadow = backW.receiveShadow = true;
   group.add(backW);
 
   // Left & Right walls
   const sideGeo = track(new THREE.BoxGeometry(t, wallH, D));
-  const leftW = new THREE.Mesh(sideGeo, mats.brickMat);
+  const leftW = new THREE.Mesh(sideGeo, wallMat);
   leftW.position.set(-W * 0.5 + t * 0.5, wallY, 0);
   leftW.castShadow = leftW.receiveShadow = true;
-  const rightW = new THREE.Mesh(sideGeo, mats.brickMat);
+  const rightW = new THREE.Mesh(sideGeo, wallMat);
   rightW.position.set(W * 0.5 - t * 0.5, wallY, 0);
   rightW.castShadow = rightW.receiveShadow = true;
   group.add(leftW, rightW);
@@ -120,10 +123,10 @@ export function buildPlayerScaledHouse(
   const doorW = 2.2;
   const segW = (W - doorW) * 0.5;
   const fSegGeo = track(new THREE.BoxGeometry(segW, wallH, t));
-  const fL = new THREE.Mesh(fSegGeo, mats.brickMat);
+  const fL = new THREE.Mesh(fSegGeo, wallMat);
   fL.position.set(-(doorW * 0.5 + segW * 0.5), wallY, D * 0.5 - t * 0.5);
   fL.castShadow = true;
-  const fR = new THREE.Mesh(fSegGeo, mats.brickMat);
+  const fR = new THREE.Mesh(fSegGeo, wallMat);
   fR.position.set(doorW * 0.5 + segW * 0.5, wallY, D * 0.5 - t * 0.5);
   fR.castShadow = true;
   group.add(fL, fR);
@@ -176,8 +179,28 @@ export function buildPlayerScaledHouse(
   lampOrb.position.set(0, plinthH + wallH - 0.5, 0);
   group.add(lampOrb);
 
+  // Optional 2nd story Newari townhouse massing + carved timber cornice + upper windows
+  const extraH = stories === 2 ? 2.65 : 0;
+  if (stories === 2) {
+    const band = new THREE.Mesh(track(new THREE.BoxGeometry(W + 0.36, 0.22, D + 0.36)), mats.darkWoodMat);
+    band.position.set(0, plinthH + wallH + 0.06, 0);
+    band.castShadow = true;
+    const upperBox = new THREE.Mesh(track(new THREE.BoxGeometry(W - 0.08, extraH, D - 0.08)), wallMat);
+    upperBox.position.set(0, plinthH + wallH + 0.14 + extraH * 0.5, 0);
+    upperBox.castShadow = upperBox.receiveShadow = true;
+    group.add(band, upperBox);
+    const winGeo = track(new THREE.BoxGeometry(0.95, 1.05, 0.12));
+    for (const wx of [-1.7, 0, 1.7]) {
+      const wf = new THREE.Mesh(winGeo, mats.darkWoodMat);
+      wf.position.set(wx, plinthH + wallH + extraH * 0.55, D * 0.5 - 0.02);
+      const wb = new THREE.Mesh(winGeo, mats.darkWoodMat);
+      wb.position.set(wx, plinthH + wallH + extraH * 0.55, -D * 0.5 + 0.02);
+      group.add(wf, wb);
+    }
+  }
+
   // Sloped Jhingati tile gable roof
-  const roofY = plinthH + wallH + 0.1;
+  const roofY = plinthH + wallH + extraH + 0.1;
   const slopeGeo = track(new THREE.BoxGeometry(W + 1.2, 0.2, D * 0.68));
   const rFront = new THREE.Mesh(slopeGeo, mats.roofTileMat);
   rFront.position.set(0, roofY + 0.72, D * 0.24);
@@ -395,8 +418,11 @@ export function buildPlayerScaledPagoda(
   rotY: number,
   mats: LandmarkMats,
   track: <T extends DisposableItem>(x: T) => T,
-  scale = 1.0
+  scale = 1.0,
+  wallMatOverride?: THREE.MeshStandardMaterial,
+  tierCount: 2 | 3 = 3
 ): LandmarkBuildResult {
+  const wallMat = wallMatOverride ?? mats.brickMat;
   const group = new THREE.Group();
   group.position.set(worldX, baseY, worldZ);
   group.rotation.y = rotY;
@@ -439,15 +465,15 @@ export function buildPlayerScaledPagoda(
 
   // Hollow sacred inner sanctum walls
   const wy = plinthH + wallH * 0.5;
-  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(roomW, wallH, t)), mats.brickMat);
+  const backW = new THREE.Mesh(track(new THREE.BoxGeometry(roomW, wallH, t)), wallMat);
   backW.position.set(0, wy, -roomD * 0.5 + t * 0.5);
   backW.castShadow = true;
   group.add(backW);
 
   const sideGeo = track(new THREE.BoxGeometry(t, wallH, roomD));
-  const lWall = new THREE.Mesh(sideGeo, mats.brickMat);
+  const lWall = new THREE.Mesh(sideGeo, wallMat);
   lWall.position.set(-roomW * 0.5 + t * 0.5, wy, 0);
-  const rWall = new THREE.Mesh(sideGeo, mats.brickMat);
+  const rWall = new THREE.Mesh(sideGeo, wallMat);
   rWall.position.set(roomW * 0.5 - t * 0.5, wy, 0);
   group.add(lWall, rWall);
 
@@ -455,9 +481,9 @@ export function buildPlayerScaledPagoda(
   const doorW = 2.2;
   const segW = (roomW - doorW) * 0.5;
   const fGeo = track(new THREE.BoxGeometry(segW, wallH, t));
-  const fL = new THREE.Mesh(fGeo, mats.brickMat);
+  const fL = new THREE.Mesh(fGeo, wallMat);
   fL.position.set(-(doorW * 0.5 + segW * 0.5), wy, roomD * 0.5 - t * 0.5);
-  const fR = new THREE.Mesh(fGeo, mats.brickMat);
+  const fR = new THREE.Mesh(fGeo, wallMat);
   fR.position.set(doorW * 0.5 + segW * 0.5, wy, roomD * 0.5 - t * 0.5);
   const lintel = new THREE.Mesh(
     track(new THREE.BoxGeometry(doorW + 0.35, 0.52, t + 0.12)),
@@ -525,26 +551,27 @@ export function buildPlayerScaledPagoda(
   bell.position.set(bx, plinthH + 1.48, bz);
   group.add(bellBeam, bell);
 
-  // Carved gilded torana arch crowning the open 2.2m sanctum doorway
+  // Carved gilded torana arch crowning the open 2.2m sanctum doorway (tucked cleanly under the eave)
   const torana = new THREE.Mesh(
-    track(new THREE.TorusGeometry(1.12, 0.11, 8, 18, Math.PI)),
+    track(new THREE.TorusGeometry(0.95, 0.09, 8, 18, Math.PI)),
     mats.goldMat
   );
-  torana.position.set(0, plinthH + wallH - 0.12, roomD * 0.5 + 0.04);
+  torana.position.set(0, plinthH + wallH - 0.96, roomD * 0.5 + 0.14);
   group.add(torana);
 
-  // 3 classic flared Jhingati tile pagoda roofs + gilded eave trim + corner bells + gajur spire
-  const tiers = [
+  // 2 or 3 classic flared Jhingati tile pagoda roofs + gilded eave trim + corner bells + gajur spire
+  const allTiers = [
     { y: plinthH + wallH + 0.35, span: 8.6, h: 1.55 },
     { y: plinthH + wallH + 2.35, span: 6.2, h: 1.35 },
     { y: plinthH + wallH + 4.15, span: 4.1, h: 1.15 },
   ];
+  const tiers = tierCount === 2 ? allTiers.slice(0, 2) : allTiers;
   const cornerBellGeo = track(new THREE.ConeGeometry(0.08, 0.2, 6));
   tiers.forEach((tr, i) => {
     if (i > 0) {
       const core = new THREE.Mesh(
         track(new THREE.BoxGeometry(tr.span * 0.52, 1.35, tr.span * 0.52)),
-        mats.brickMat
+        wallMat
       );
       core.position.y = tr.y - 0.65;
       group.add(core);

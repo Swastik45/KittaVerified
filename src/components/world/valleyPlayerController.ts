@@ -433,6 +433,8 @@ export function createPlayerController(
   const camTargetPos = new THREE.Vector3();
   const lookTarget = new THREE.Vector3();
   const smoothPivot = new THREE.Vector3(position.x, position.y + 1.65, position.z);
+  let smoothCamDist = 6.8;
+  let smoothCamHeight = 1.45;
 
   const updatePointerState = () => {
     pointerLocked = document.pointerLockElement === domElement;
@@ -1040,10 +1042,17 @@ export function createPlayerController(
       avatar.body.rotation.x = THREE.MathUtils.damp(avatar.body.rotation.x, targetBodyPitch, 10, delta);
 
       const swing = moving && !reducedMotion ? Math.sin(stridePhase) * (isSwimming ? 0.85 : sprinting ? 0.65 : 0.42) : 0;
+      const idleBreath = !moving && !isSwimming ? Math.sin(t * 1.9) * motion : 0;
+      const walkBounce = moving && grounded && !isSwimming ? Math.abs(Math.sin(stridePhase)) * 0.045 * motion : 0;
+      avatar.body.position.y = walkBounce + idleBreath * 0.012;
+      avatar.body.scale.set(1, 1 + idleBreath * 0.012, 1);
+      avatar.body.rotation.z = !moving && !isSwimming ? Math.sin(t * 0.95) * 0.008 * motion : 0;
       avatar.legL.rotation.x = swing;
       avatar.legR.rotation.x = -swing;
-      avatar.armL.rotation.x = isSwimming ? -swing * 1.1 - 0.5 : -swing * 0.7;
-      avatar.armR.rotation.x = isSwimming ? swing * 1.1 - 0.5 : swing * 0.7;
+      avatar.armL.rotation.x = isSwimming ? -swing * 1.1 - 0.5 : moving ? -swing * 0.7 : idleBreath * 0.035;
+      avatar.armR.rotation.x = isSwimming ? swing * 1.1 - 0.5 : moving ? swing * 0.7 : -idleBreath * 0.035;
+      avatar.armL.rotation.z = !moving && !isSwimming ? 0.02 + Math.sin(t * 1.6) * 0.012 * motion : 0;
+      avatar.armR.rotation.z = !moving && !isSwimming ? -0.02 - Math.sin(t * 1.6) * 0.012 * motion : 0;
 
       const bob =
         cameraMode === 'first' && moving && grounded && !isSwimming && motion > 0
@@ -1100,8 +1109,42 @@ export function createPlayerController(
             }
           }
         }
-        const dist = insideTower ? 2.65 : 6.8;
-        const camHeight = insideTower ? 0.28 : 1.45 + Math.max(0, -pitch) * 4.2;
+        // Detect if player is inside ANY enterable house, temple sanctum, or city shop platform
+        let activePlatform: WalkablePlatform | null = null;
+        if (!insideTower) {
+          for (let i = 0; i < platforms.length; i++) {
+            const p = platforms[i];
+            // Only apply snug indoor camera to smaller enclosed interiors (skip wide open stupa terraces)
+            if (p.halfW > 6.5 || p.halfD > 6.5) continue;
+            const dx = position.x - p.x;
+            const dz = position.z - p.z;
+            const cosR = Math.cos(-p.rotY);
+            const sinR = Math.sin(-p.rotY);
+            const lx = dx * cosR - dz * sinR;
+            const lz = dx * sinR + dz * cosR;
+            if (
+              Math.abs(lx) < p.halfW - 0.15 &&
+              Math.abs(lz) < p.halfD - 0.15 &&
+              Math.abs(position.y - p.topY) < 1.8
+            ) {
+              activePlatform = p;
+              break;
+            }
+          }
+        }
+        const insideAnyBuilding = insideTower || activePlatform !== null;
+
+        const targetDist = insideTower ? 2.65 : activePlatform ? 2.45 : 6.8;
+        const targetHeight = insideTower
+          ? 0.28
+          : activePlatform
+            ? 0.34
+            : 1.45 + Math.max(0, -pitch) * 4.2;
+        smoothCamDist = THREE.MathUtils.damp(smoothCamDist, targetDist, 9.5, delta);
+        smoothCamHeight = THREE.MathUtils.damp(smoothCamHeight, targetHeight, 9.5, delta);
+
+        const dist = smoothCamDist;
+        const camHeight = smoothCamHeight;
         let idealX = smoothPivot.x + Math.sin(yaw) * Math.cos(pitch) * dist;
         let idealZ = smoothPivot.z + Math.cos(yaw) * Math.cos(pitch) * dist;
         if (insideTower && indoorZone) {
@@ -1117,20 +1160,36 @@ export function createPlayerController(
             idealX = indoorZone.x + (cdx / cd) * minCamR;
             idealZ = indoorZone.z + (cdz / cd) * minCamR;
           }
+        } else if (activePlatform) {
+          // Clamp camera strictly inside the building's oriented walls so walls never block interior view
+          const p = activePlatform;
+          const dx = idealX - p.x;
+          const dz = idealZ - p.z;
+          const cosR = Math.cos(-p.rotY);
+          const sinR = Math.sin(-p.rotY);
+          let lx = dx * cosR - dz * sinR;
+          let lz = dx * sinR + dz * cosR;
+          const pad = 0.65;
+          lx = THREE.MathUtils.clamp(lx, -(p.halfW - pad), p.halfW - pad);
+          lz = THREE.MathUtils.clamp(lz, -(p.halfD - pad), p.halfD - pad);
+          const fCos = Math.cos(p.rotY);
+          const fSin = Math.sin(p.rotY);
+          idealX = p.x + lx * fCos - lz * fSin;
+          idealZ = p.z + lx * fSin + lz * fCos;
         }
-        const idealY = insideTower
-          ? smoothPivot.y + camHeight - Math.sin(pitch) * 0.45
+        const idealY = insideAnyBuilding
+          ? Math.min(smoothPivot.y + camHeight + (insideTower ? -Math.sin(pitch) * 0.45 : -Math.sin(pitch) * 0.3), position.y + 2.55)
           : Math.max(
               terrainHeight(idealX, idealZ) + 1.35,
               smoothPivot.y + camHeight - Math.sin(pitch) * 1.9
             );
         camTargetPos.set(idealX, idealY, idealZ);
         camera.position.copy(camTargetPos);
-        if (insideTower) {
-          // Aim slightly ahead of the avatar so the stairs curving upward stay clearly in view
+        if (insideAnyBuilding) {
+          // Aim slightly ahead of the avatar so stairs, counters, shelves & sanctum stay cleanly framed
           lookTarget.set(
             smoothPivot.x - Math.sin(yaw) * 1.25,
-            smoothPivot.y + 0.12 + Math.sin(pitch) * 0.8,
+            smoothPivot.y + 0.1 + Math.sin(pitch) * 0.75,
             smoothPivot.z - Math.cos(yaw) * 1.25
           );
           camera.lookAt(lookTarget);

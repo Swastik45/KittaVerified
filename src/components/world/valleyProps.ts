@@ -238,3 +238,151 @@ export function buildChiyaStall(
     boxes: [{ x: worldX, z: worldZ, halfW: 2.0, halfD: 1.45, rotY }],
   };
 }
+
+/**
+ * Sacred Himalayan Buddhist Chorten (small stupa shrine) used to line mountain passes
+ * and heritage city courtyards.
+ */
+export function buildBuddhistChorten(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T,
+  scale = 1.0
+): PropBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.scale.setScalar(scale);
+
+  const plinth1 = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 0.9, 2.8)), mats.stoneMat);
+  plinth1.position.y = 0.05;
+  plinth1.castShadow = plinth1.receiveShadow = true;
+  const plinth2 = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.6, 2.1)), mats.whitewashMat);
+  plinth2.position.y = 0.78;
+  plinth2.castShadow = plinth2.receiveShadow = true;
+  const dome = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.92, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62)),
+    mats.whitewashMat
+  );
+  dome.position.y = 1.08;
+  dome.castShadow = true;
+  const harmika = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.42, 0.68)), mats.goldMat);
+  harmika.position.y = 2.05;
+  const spire = new THREE.Mesh(track(new THREE.ConeGeometry(0.28, 1.35, 10)), mats.goldMat);
+  spire.position.y = 2.88;
+  spire.castShadow = true;
+  const baseOrb = new THREE.Mesh(track(new THREE.SphereGeometry(0.14, 10, 8)), mats.goldMat);
+  baseOrb.position.y = 3.62;
+
+  group.add(plinth1, plinth2, dome, harmika, spire, baseOrb);
+  return {
+    group,
+    boxes: [{ x: worldX, z: worldZ, halfW: 1.45 * scale, halfD: 1.45 * scale, rotY: 0 }],
+  };
+}
+
+/**
+ * Multi-story Kathmandu urban building (3–5 floors) with shop awning, lit window rows,
+ * concrete parapet roof, and rooftop water tank so the city districts feel truly urban
+ * rather than small village cottages.
+ */
+export function buildKathmanduCityBuilding(
+  worldX: number,
+  baseY: number,
+  worldZ: number,
+  rotY: number,
+  width: number,
+  depth: number,
+  floors: number,
+  wallMat: THREE.MeshStandardMaterial,
+  mats: LandmarkMats,
+  track: <T extends DisposableItem>(x: T) => T,
+  awningColor = 0x9b2226
+): PropBuildResult {
+  const group = new THREE.Group();
+  group.position.set(worldX, baseY, worldZ);
+  group.rotation.y = rotY;
+
+  const floorH = 2.75;
+  const totalH = floors * floorH;
+
+  // Deep grounded foundation skirt (zero slope gaps)
+  const skirt = new THREE.Mesh(
+    track(new THREE.BoxGeometry(width + 0.3, 2.6, depth + 0.3)),
+    mats.stoneMat
+  );
+  skirt.position.y = -1.3;
+  group.add(skirt);
+
+  // Main multi-story building mass
+  const body = new THREE.Mesh(track(new THREE.BoxGeometry(width, totalH, depth)), wallMat);
+  body.position.y = totalH * 0.5;
+  body.castShadow = body.receiveShadow = true;
+  group.add(body);
+
+  // Horizontal concrete slab ledges between floors
+  const ledgeGeo = track(new THREE.BoxGeometry(width + 0.28, 0.16, depth + 0.28));
+  for (let f = 1; f <= floors; f++) {
+    const ledge = new THREE.Mesh(ledgeGeo, mats.stoneMat);
+    ledge.position.y = f * floorH;
+    group.add(ledge);
+  }
+
+  // Rooftop parapet wall + iconic Kathmandu rooftop water tank
+  const parapetH = 0.72;
+  const pF = new THREE.Mesh(track(new THREE.BoxGeometry(width + 0.2, parapetH, 0.24)), mats.stoneMat);
+  pF.position.set(0, totalH + parapetH * 0.5, depth * 0.5);
+  const pB = pF.clone();
+  pB.position.z = -depth * 0.5;
+  const pL = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, parapetH, depth + 0.2)), mats.stoneMat);
+  pL.position.set(-width * 0.5, totalH + parapetH * 0.5, 0);
+  const pR = pL.clone();
+  pR.position.x = width * 0.5;
+  group.add(pF, pB, pL, pR);
+
+  const tankMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 }));
+  const tank = new THREE.Mesh(track(new THREE.CylinderGeometry(0.65, 0.65, 1.35, 12)), tankMat);
+  tank.position.set(width * 0.22, totalH + 0.72, -depth * 0.18);
+  tank.castShadow = true;
+  group.add(tank);
+
+  // Ground-floor Kathmandu shop shutter + colored fabric awning
+  const awning = new THREE.Mesh(
+    track(new THREE.BoxGeometry(width * 0.86, 0.14, 1.35)),
+    track(new THREE.MeshStandardMaterial({ color: awningColor, roughness: 0.82 }))
+  );
+  awning.position.set(0, 2.35, depth * 0.5 + 0.58);
+  awning.rotation.x = 0.25;
+  awning.castShadow = true;
+  group.add(awning);
+
+  // Warm recessed window rows on front & back facades
+  const winMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x26323f,
+      roughness: 0.22,
+      metalness: 0.35,
+      emissive: new THREE.Color(0x523915),
+      emissiveIntensity: 0.18,
+    })
+  );
+  const winGeo = track(new THREE.BoxGeometry(1.15, 1.15, 0.1));
+  const cols = Math.max(2, Math.floor((width - 1.4) / 2.2));
+  for (let f = 1; f < floors; f++) {
+    const wy = f * floorH + floorH * 0.52;
+    for (let c = 0; c < cols; c++) {
+      const wx = ((c + 0.5) / cols - 0.5) * (width - 1.2);
+      const wf = new THREE.Mesh(winGeo, winMat);
+      wf.position.set(wx, wy, depth * 0.5 + 0.02);
+      const wb = new THREE.Mesh(winGeo, winMat);
+      wb.position.set(wx, wy, -depth * 0.5 - 0.02);
+      group.add(wf, wb);
+    }
+  }
+
+  return {
+    group,
+    boxes: [{ x: worldX, z: worldZ, halfW: width * 0.5 + 0.2, halfD: depth * 0.5 + 0.2, rotY }],
+  };
+}

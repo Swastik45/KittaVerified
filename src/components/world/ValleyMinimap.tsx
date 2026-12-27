@@ -7,16 +7,20 @@ interface ValleyMinimapProps {
   telemetryRef: React.MutableRefObject<ValleyTelemetry>;
   waypoints: ValleyWaypoint[];
   roadPath: { x: number; z: number }[];
+  extraRoads?: { x: number; z: number }[][];
   riverPath: { x: number; z: number }[];
   onSelectWaypoint: (wp: ValleyWaypoint) => void;
+  onOpenFullMap?: () => void;
 }
 
 export default function ValleyMinimap({
   telemetryRef,
   waypoints,
   roadPath,
+  extraRoads = [],
   riverPath,
   onSelectWaypoint,
+  onOpenFullMap,
 }: ValleyMinimapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -96,14 +100,16 @@ export default function ValleyMinimap({
         ctx.stroke();
       }
 
-      // Paved valley road
-      if (roadPath.length > 1) {
+      // Paved valley road + Himalayan pass & bazaar spur roads
+      const allRoads = extraRoads.length > 0 ? [roadPath, ...extraRoads] : [roadPath];
+      for (const path of allRoads) {
+        if (path.length <= 1) continue;
         ctx.strokeStyle = 'rgba(226,214,185,0.78)';
         ctx.lineWidth = 3.2;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        roadPath.forEach((p, idx) => {
+        path.forEach((p, idx) => {
           const m = worldToMap(p.x, p.z, tel.x, tel.z, size);
           if (idx === 0) ctx.moveTo(m.x, m.y);
           else ctx.lineTo(m.x, m.y);
@@ -168,7 +174,7 @@ export default function ValleyMinimap({
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [telemetryRef, waypoints, roadPath, riverPath]);
+  }, [telemetryRef, waypoints, roadPath, extraRoads, riverPath]);
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -189,6 +195,7 @@ export default function ValleyMinimap({
       }
     }
     if (hit) onSelectWaypoint(hit);
+    else onOpenFullMap?.();
   };
 
   return (
@@ -197,7 +204,7 @@ export default function ValleyMinimap({
         ref={canvasRef}
         onClick={handleClick}
         className="w-[136px] h-[136px] sm:w-[152px] sm:h-[152px] rounded-full cursor-pointer block"
-        title="Click a gold marker to fast travel"
+        title="Click to open full map (M) or click a gold marker to fast travel"
       />
     </div>
   );

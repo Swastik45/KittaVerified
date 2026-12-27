@@ -7,10 +7,10 @@ export const VALLEY_RIVER_OFFSET = -10.4;
 export const VALLEY_RIVER_WIDTH = 6.2;
 
 export const VALLEY_WORLD_BOUNDS = {
-  minX: -165,
-  maxX: 165,
-  minZ: -215,
-  maxZ: 142,
+  minX: -300,
+  maxX: 300,
+  minZ: -440,
+  maxZ: 240,
 };
 
 export const VALLEY_UP = new THREE.Vector3(0, 1, 0);
@@ -49,9 +49,9 @@ export function registerTerrainFlatPad(x: number, z: number, innerR: number, out
  */
 export function terrainHeight(x: number, z: number): number {
   const north = THREE.MathUtils.smoothstep(-z, 35, 185);
-  const southRim = THREE.MathUtils.smoothstep(z, 105, 220) * 14.0;
+  const southRim = THREE.MathUtils.smoothstep(z, 125, 290) * 16.0;
   const rolling = Math.sin(x * 0.032) * 1.15 + Math.cos(z * 0.028 + x * 0.016) * 0.85;
-  const sideBowl = THREE.MathUtils.smoothstep(Math.abs(x), 42, 185) * 16.5;
+  const sideBowl = THREE.MathUtils.smoothstep(Math.abs(x), 72, 290) * 20.0;
   const hills = north * (Math.sin(x * 0.022 + 1.4) * 1.4 + 4.2);
   const ridge = Math.pow(north, 1.9) * (6.2 + Math.cos(x * 0.035) * 1.2);
   let h = rolling * 0.7 + hills + ridge + sideBowl + southRim - 0.35;
@@ -60,6 +60,15 @@ export function terrainHeight(x: number, z: number): number {
   const corridorBlend = (1 - THREE.MathUtils.smoothstep(Math.abs(x), 14, 34)) * (1 - north * 0.85);
   const terraceH = hills + ridge * 0.45 + 0.25;
   h = h * (1 - corridorBlend * 0.55) + terraceH * (corridorBlend * 0.55);
+
+  // Climbable Himalayan ridge pass (z: -215 -> -335) and hidden trans-Himalayan valley beyond (-335 -> -460)
+  const himalRise = THREE.MathUtils.smoothstep(-z, 215, 315);
+  const himalDrop = THREE.MathUtils.smoothstep(-z, 335, 430);
+  const passSaddle = 1 - Math.exp(-(x * x) / 3800) * 0.38; // walkable central pass dipping between peaks
+  const alpinePeaks =
+    (Math.sin(x * 0.028 + 0.4) * 7.5 + Math.cos(x * 0.052 - z * 0.018) * 4.5) *
+    THREE.MathUtils.clamp(Math.abs(x) / 95, 0.2, 1.2);
+  h += (himalRise * (1 - himalDrop * 0.78)) * (26.0 * passSaddle + Math.max(0, alpinePeaks));
 
   const stupaDist = Math.hypot(x * 0.78, z + 176);
   const plateauBlend = 1 - THREE.MathUtils.smoothstep(stupaDist, 16, 40);
@@ -341,9 +350,11 @@ export function buildValleyGroundMesh(
   const MEADOW_LIGHT = new THREE.Color(0x63b83c);
   const MUSTARD_GOLD = new THREE.Color(0xd6b84c);
   const HILL_EARTH = new THREE.Color(0x888169);
+  const ALPINE_ROCK = new THREE.Color(0x6c737a);
+  const ALPINE_SNOW = new THREE.Color(0xeef5fc);
 
   const groundGeo = track(
-    new THREE.PlaneGeometry(560, 620, isCoarsePointer ? 76 : 124, isCoarsePointer ? 84 : 138)
+    new THREE.PlaneGeometry(880, 980, 156, 172)
   );
   const groundPos = groundGeo.attributes.position;
   const colors = new Float32Array(groundPos.count * 3);
@@ -352,7 +363,7 @@ export function buildValleyGroundMesh(
   for (let i = 0; i < groundPos.count; i++) {
     const x = groundPos.getX(i);
     const y = groundPos.getY(i);
-    const worldZ = -y - 40;
+    const worldZ = -y - 110;
     const h = terrainHeight(x, worldZ);
     groundPos.setZ(i, h);
 
@@ -371,6 +382,12 @@ export function buildValleyGroundMesh(
 
     const upperBlend = THREE.MathUtils.smoothstep(h, 12.5, 22.0);
     tmpColor.lerp(HILL_EARTH, upperBlend * 0.36);
+
+    // Real alpine rock & snowline on the climbable Himalayan ridge pass (clearly snow-dusted at pass summit!)
+    const rockBlend = THREE.MathUtils.smoothstep(h, 16.0, 24.0);
+    tmpColor.lerp(ALPINE_ROCK, rockBlend * 0.85);
+    const snowBlend = THREE.MathUtils.smoothstep(h, 22.0, 31.0);
+    tmpColor.lerp(ALPINE_SNOW, snowBlend * 0.94);
 
     const jitter = 0.96 + cellHash(i, 7) * 0.08;
     colors[i * 3] = tmpColor.r * jitter;
@@ -394,7 +411,7 @@ export function buildValleyGroundMesh(
 
   const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, 0, -40);
+  ground.position.set(0, 0, -110);
   ground.receiveShadow = true;
   return ground;
 }

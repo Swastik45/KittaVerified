@@ -5,7 +5,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline' https://unpkg.com",
   "img-src 'self' data: blob: https://*.arcgisonline.com https://*.tile.openstreetmap.org https://*.supabase.co",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co https://nominatim.openstreetmap.org https://*.arcgisonline.com https://*.tile.openstreetmap.org",
+  "connect-src 'self' blob: https://*.supabase.co https://nominatim.openstreetmap.org https://*.arcgisonline.com https://*.tile.openstreetmap.org",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

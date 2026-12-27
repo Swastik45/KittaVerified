@@ -68,12 +68,12 @@ export function buildPlayerScaledDharahara(
   interiorFloor.receiveShadow = true;
   group.add(interiorFloor);
 
-  // Open-front gilded base collar wrapping cleanly outside the solid walls
+  // Open-front gilded base collar wrapping cleanly outside the 12-sided wall corners (zero clipping)
   const baseCollar = new THREE.Mesh(
     track(
       new THREE.CylinderGeometry(
-        innerR + 0.54,
-        innerR + 0.64,
+        innerR + 0.68,
+        innerR + 0.78,
         0.34,
         40,
         1,
@@ -188,11 +188,11 @@ export function buildPlayerScaledDharahara(
     }
   }
 
-  // Horizontal gilded cornice rings aligned strictly with solid piers
+  // Horizontal gilded cornice rings aligned strictly outside the 12-sided wall corners
   for (const [by, br] of [
-    [plazaH + lowerH, innerR + 0.42],
-    [plazaH + lowerH + 5.8, innerR + 0.4],
-    [balconyLocalY - deckThick, innerR + 0.52],
+    [plazaH + lowerH, innerR + 0.62],
+    [plazaH + lowerH + 5.8, innerR + 0.62],
+    [balconyLocalY - deckThick, innerR + 0.66],
   ]) {
     const band = new THREE.Mesh(
       track(new THREE.CylinderGeometry(br, br, 0.3, 36, 1, true)),

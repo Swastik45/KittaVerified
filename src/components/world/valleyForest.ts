@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { fetchCachedAssetBuffer } from '@/lib/assetCache';
 import type { CorridorSample, WorldObstacle } from './valleyTypes';
+import { applyWindSway } from './windSway';
 import {
   VALLEY_RIVER_OFFSET,
   VALLEY_RIVER_WIDTH,
@@ -30,12 +33,72 @@ interface Placement {
   tint: THREE.Color;
 }
 
+interface NormalizedPart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.MeshStandardMaterial;
+  isFoliage: boolean;
+}
+
+function normalizeModelParts(root: THREE.Object3D, isRock = false): NormalizedPart[] {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const invH = 1 / Math.max(size.y, 0.001);
+  const offset = new THREE.Vector3(-center.x, -box.min.y, -center.z);
+
+  const parts: NormalizedPart[] = [];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = (mesh.geometry as THREE.BufferGeometry).clone();
+    geo.applyMatrix4(mesh.matrixWorld);
+    geo.translate(offset.x, offset.y, offset.z);
+    geo.scale(invH, invH, invH);
+    geo.computeVertexNormals();
+
+    const srcMat = (
+      Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+    ) as THREE.MeshStandardMaterial;
+    const mat = srcMat.clone();
+    const name = (mat.name || '').toLowerCase();
+    const isFoliage =
+      !isRock &&
+      (name.includes('green') ||
+        name.includes('leaf') ||
+        name.includes('leaves') ||
+        name.includes('foliage'));
+
+    // Override default exported metallicFactor (0.4) & low roughness (0.41) for natural matte shading
+    mat.metalness = 0.0;
+    mat.roughness = isRock ? 0.92 : isFoliage ? 0.86 : 0.92;
+    mat.envMapIntensity = 0.25;
+
+    if (isFoliage) {
+      // Brighten slightly from dark linear export so foliage reads lush green in Kathmandu sunlight
+      mat.color.multiplyScalar(1.35);
+      applyWindSway(mat, 0.036, 1.05);
+    } else if (!isRock) {
+      if (name.includes('wood')) mat.color.multiplyScalar(1.25);
+      // Subtle matched trunk bend keeps canopy seamlessly anchored while swaying in the breeze
+      applyWindSway(mat, 0.012, 1.05);
+    }
+    mat.needsUpdate = true;
+    parts.push({ geometry: geo, material: mat, isFoliage });
+  });
+
+  return parts;
+}
+
 /**
- * Renders an open-world Himalayan forest using GPU-instanced meshes (InstancedMesh):
- * - Layered conifers (Himalayan pine / deodar) on mid/high slopes
- * - Broadleaf valley trees near meadows & villages
- * - Low shrubs & weathered valley boulders
- * Uses only a handful of draw calls for 350+ instanced assets with real shadow casting.
+ * Renders the lush Kathmandu Valley forest using GPU-instanced GLB models from `/public/models/`:
+ * - `PineTree_1.glb` (Himalayan conifers across rolling slopes)
+ * - `CommonTree_1.glb` & `BirchTree_1.glb` (broadleaf valley trees)
+ * - `Bush_1.glb` (lush undergrowth & roadside greenery)
+ * - `Rock_1.glb`, `Rock_2.glb`, `Rock_3.glb` (weathered valley boulders)
  */
 export function buildInstancedForest(
   scene: THREE.Scene,
@@ -48,11 +111,22 @@ export function buildInstancedForest(
 ): void {
   const rand = seeded(4099);
   const dummy = new THREE.Object3D();
+  const forestGroup = new THREE.Group();
+  forestGroup.name = 'ValleyModelsForest';
+  scene.add(forestGroup);
+
+  let disposed = false;
+  track({
+    dispose: () => {
+      disposed = true;
+      scene.remove(forestGroup);
+    },
+  });
 
   const hitsObstacle = (x: number, z: number, r: number) => {
     for (let i = 0; i < reservedSpots.length; i++) {
       const s = reservedSpots[i];
-      if (Math.hypot(s.x - x, s.z - z) < s.r + r + 1.2) return true;
+      if (Math.hypot(s.x - x, s.z - z) < s.r + r + 1.1) return true;
     }
     for (let i = 0; i < obstacles.length; i++) {
       const o = obstacles[i];
@@ -70,7 +144,7 @@ export function buildInstancedForest(
     minSpacing: number,
     maxH: number,
     registerCollision: boolean,
-    palette: number[]
+    sink = 0.14
   ): Placement[] => {
     const out: Placement[] = [];
     const placed: { x: number; z: number }[] = [];
@@ -89,214 +163,145 @@ export function buildInstancedForest(
       const x = pt.x + right.x * off * side + (rand() - 0.5) * 6;
       const z = pt.z + right.z * off * side + (rand() - 0.5) * 6;
 
-      // Keep road, river, and Swayambhunath plateau clear
       if (isNearCorridor(samples, x, z, VALLEY_ROAD_OFFSET, VALLEY_ROAD_WIDTH * 1.15)) continue;
-      if (isNearCorridor(samples, x, z, VALLEY_RIVER_OFFSET, VALLEY_RIVER_WIDTH * 0.95)) continue;
+      if (isNearCorridor(samples, x, z, VALLEY_RIVER_OFFSET, VALLEY_RIVER_WIDTH * 0.96)) continue;
       if (Math.hypot(x * 0.85, z + 176) < 16.5) continue;
 
       const y = terrainHeight(x, z);
       if (y > maxH) continue;
-      if (hitsObstacle(x, z, minSpacing * 0.55)) continue;
+      if (hitsObstacle(x, z, minSpacing * 0.45)) continue;
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < minSpacing)) continue;
 
       const scale = minScale + rand() * (maxScale - minScale);
-      const hex = palette[Math.floor(rand() * palette.length)];
-      const tint = new THREE.Color(hex);
-      tint.offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.06);
+      const l = 0.88 + rand() * 0.28;
+      const tint = new THREE.Color(l * (0.94 + rand() * 0.1), l * (1.0 + rand() * 0.08), l * 0.92);
 
       placed.push({ x, z });
       out.push({
         x,
-        y: y - 0.14,
+        y: y - sink,
         z,
         scale,
         yaw: rand() * Math.PI * 2,
-        tilt: (rand() - 0.5) * 0.06,
+        tilt: (rand() - 0.5) * 0.05,
         tint,
       });
 
       if (registerCollision) {
-        obstacles.push({ x, z, r: Math.max(0.7, scale * 0.45) });
+        obstacles.push({ x, z, r: Math.max(0.55, scale * 0.1) });
       }
     }
     return out;
   };
 
-  // Shared materials
-  const trunkMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.96, metalness: 0.0 })
-  );
-  const pineLeafMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.0 })
-  );
-  const broadLeafMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.0, flatShading: true })
-  );
-  const bushMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, flatShading: true })
-  );
-  const rockMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.04, flatShading: true })
-  );
+  // Wide-spread Himalayan forest covering the entire expanded map ([-280..280, -420..220])
+  const sampleWide = (
+    count: number,
+    minScale: number,
+    maxScale: number,
+    minSpacing: number,
+    maxH: number,
+    registerCollision: boolean,
+    sink = 0.18
+  ): Placement[] => {
+    const out: Placement[] = [];
+    const placed: { x: number; z: number }[] = [];
+    let attempts = 0;
+    const maxAttempts = count * 12;
+    while (out.length < count && attempts < maxAttempts) {
+      attempts++;
+      const x = -275 + rand() * 550;
+      const z = -425 + rand() * 645;
+      if (isNearCorridor(samples, x, z, VALLEY_ROAD_OFFSET, VALLEY_ROAD_WIDTH * 1.18)) continue;
+      if (isNearCorridor(samples, x, z, VALLEY_RIVER_OFFSET, VALLEY_RIVER_WIDTH * 0.98)) continue;
+      if (Math.hypot(x * 0.85, z + 176) < 16.5) continue;
+      const y = terrainHeight(x, z);
+      if (y > maxH) continue;
+      if (hitsObstacle(x, z, minSpacing * 0.48)) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < minSpacing)) continue;
+      const scale = minScale + rand() * (maxScale - minScale);
+      const l = 0.88 + rand() * 0.28;
+      const tint = new THREE.Color(l * (0.94 + rand() * 0.1), l * (1.0 + rand() * 0.08), l * 0.92);
+      placed.push({ x, z });
+      out.push({ x, y: y - sink, z, scale, yaw: rand() * Math.PI * 2, tilt: (rand() - 0.5) * 0.05, tint });
+      if (registerCollision) obstacles.push({ x, z, r: Math.max(0.55, scale * 0.1) });
+    }
+    return out;
+  };
 
-  // 1) Himalayan layered deodar pines (4 fuller overlapping tiers + sunlit gradient)
-  const pineCount = isCoarsePointer ? 110 : 240;
-  const pines = sampleZone(
-    pineCount,
-    18,
-    145,
-    0.9,
-    1.68,
-    5.6,
-    34.0,
-    true,
-    [0x21572d, 0x2a6635, 0x1b4a26, 0x31703b, 0x265e32]
-  );
-  if (pines.length > 0) {
-    const pTrunkGeo = track(new THREE.CylinderGeometry(0.16, 0.36, 3.4, 7));
-    pTrunkGeo.translate(0, 1.7, 0);
-    const tier1Geo = track(new THREE.ConeGeometry(2.25, 2.7, 8));
-    tier1Geo.translate(0, 2.9, 0);
-    const tier2Geo = track(new THREE.ConeGeometry(1.85, 2.6, 8));
-    tier2Geo.translate(0, 4.4, 0);
-    const tier3Geo = track(new THREE.ConeGeometry(1.38, 2.3, 7));
-    tier3Geo.translate(0, 5.8, 0);
-    const tier4Geo = track(new THREE.ConeGeometry(0.86, 1.9, 7));
-    tier4Geo.translate(0, 7.0, 0);
+  // Blend corridor framing + whole-map wilderness coverage across hills, ridges & far villages
+  const pinePlaces = [
+    ...sampleZone(130, 12, 130, 6.2, 12.2, 5.2, 36.0, true, 0.22),
+    ...sampleWide(140, 6.8, 13.0, 7.5, 30.0, true, 0.24),
+  ];
+  const commonPlaces = [
+    ...sampleZone(85, 9, 110, 5.5, 10.2, 5.4, 27.0, true, 0.2),
+    ...sampleWide(95, 5.8, 10.8, 8.0, 24.0, true, 0.22),
+  ];
+  const birchPlaces = [
+    ...sampleZone(55, 10, 110, 5.8, 10.8, 5.6, 29.0, true, 0.2),
+    ...sampleWide(60, 6.0, 11.2, 8.5, 25.0, true, 0.22),
+  ];
+  const bushPlaces = [
+    ...sampleZone(140, 5.4, 98, 1.0, 2.35, 2.6, 29.0, false, 0.08),
+    ...sampleWide(120, 1.1, 2.4, 5.5, 26.0, false, 0.08),
+  ];
+  const rock1Places = sampleWide(52, 0.9, 2.3, 6.0, 38.0, false, 0.1);
+  const rock2Places = sampleWide(52, 0.9, 2.2, 6.0, 38.0, false, 0.1);
+  const rock3Places = sampleWide(48, 0.9, 2.4, 6.0, 38.0, false, 0.1);
 
-    const pTrunks = new THREE.InstancedMesh(pTrunkGeo, trunkMat, pines.length);
-    const pT1 = new THREE.InstancedMesh(tier1Geo, pineLeafMat, pines.length);
-    const pT2 = new THREE.InstancedMesh(tier2Geo, pineLeafMat, pines.length);
-    const pT3 = new THREE.InstancedMesh(tier3Geo, pineLeafMat, pines.length);
-    const pT4 = new THREE.InstancedMesh(tier4Geo, pineLeafMat, pines.length);
-    pTrunks.castShadow = !isCoarsePointer;
-    pT1.castShadow = pT2.castShadow = pT3.castShadow = pT4.castShadow = !isCoarsePointer;
-    pT1.receiveShadow = pT2.receiveShadow = pT3.receiveShadow = true;
+  const gltfLoader = new GLTFLoader();
+  const spawnGlb = (url: string, placements: Placement[], castShadow: boolean, isRock = false) => {
+    if (placements.length === 0) return;
 
-    pines.forEach((p, i) => {
-      dummy.position.set(p.x, p.y, p.z);
-      dummy.rotation.set(p.tilt, p.yaw, -p.tilt * 0.5);
-      dummy.scale.setScalar(p.scale);
-      dummy.updateMatrix();
-      pTrunks.setMatrixAt(i, dummy.matrix);
-      pT1.setMatrixAt(i, dummy.matrix);
-      pT2.setMatrixAt(i, dummy.matrix);
-      pT3.setMatrixAt(i, dummy.matrix);
-      pT4.setMatrixAt(i, dummy.matrix);
-      pT1.setColorAt(i, p.tint.clone().offsetHSL(0, 0, -0.04));
-      pT2.setColorAt(i, p.tint);
-      pT3.setColorAt(i, p.tint.clone().offsetHSL(0.01, 0.02, 0.04));
-      pT4.setColorAt(i, p.tint.clone().offsetHSL(0.02, 0.04, 0.09));
-    });
-    scene.add(pTrunks, pT1, pT2, pT3, pT4);
-  }
+    fetchCachedAssetBuffer(url)
+      .then((buf) => {
+        if (disposed) return;
+        gltfLoader.parse(
+          buf,
+          '',
+          (gltf: GLTF) => {
+            if (disposed) return;
+            const parts = normalizeModelParts(gltf.scene, isRock);
+            for (const part of parts) {
+              track(part.geometry);
+              track(part.material);
 
-  // 2) Broadleaf valley trees (3 overlapping smooth rounded lobes for lush canopies)
-  const broadCount = isCoarsePointer ? 80 : 170;
-  const broads = sampleZone(
-    broadCount,
-    11,
-    115,
-    0.85,
-    1.46,
-    5.8,
-    21.0,
-    true,
-    [0x3f822b, 0x529934, 0x357025, 0x62a638, 0x4b8f30]
-  );
-  if (broads.length > 0) {
-    const bTrunkGeo = track(new THREE.CylinderGeometry(0.15, 0.34, 2.5, 7));
-    bTrunkGeo.translate(0, 1.25, 0);
-    const crownA = track(new THREE.IcosahedronGeometry(1.72, 1));
-    crownA.scale(1.12, 0.88, 1.04);
-    crownA.translate(0, 3.45, 0);
-    const crownB = track(new THREE.IcosahedronGeometry(1.22, 1));
-    crownB.translate(0.92, 2.95, 0.52);
-    const crownC = track(new THREE.IcosahedronGeometry(1.14, 1));
-    crownC.translate(-0.82, 3.05, -0.42);
+              const mesh = new THREE.InstancedMesh(part.geometry, part.material, placements.length);
+              mesh.castShadow = castShadow;
+              mesh.receiveShadow = true;
 
-    const bTrunks = new THREE.InstancedMesh(bTrunkGeo, trunkMat, broads.length);
-    const bCA = new THREE.InstancedMesh(crownA, broadLeafMat, broads.length);
-    const bCB = new THREE.InstancedMesh(crownB, broadLeafMat, broads.length);
-    const bCC = new THREE.InstancedMesh(crownC, broadLeafMat, broads.length);
-    bTrunks.castShadow = !isCoarsePointer;
-    bCA.castShadow = bCB.castShadow = bCC.castShadow = !isCoarsePointer;
-    bCA.receiveShadow = bCB.receiveShadow = bCC.receiveShadow = true;
+              placements.forEach((p, i) => {
+                dummy.position.set(p.x, p.y, p.z);
+                dummy.rotation.set(p.tilt, p.yaw, -p.tilt * 0.5);
+                dummy.scale.setScalar(p.scale);
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+                if (part.isFoliage || isRock) {
+                  mesh.setColorAt(i, p.tint);
+                }
+              });
+              mesh.instanceMatrix.needsUpdate = true;
+              if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+              mesh.computeBoundingSphere();
+              forestGroup.add(mesh);
+            }
+          },
+          (err) => {
+            console.warn('[valleyForest] Failed to parse GLB:', url, err);
+          }
+        );
+      })
+      .catch((err) => {
+        console.warn('[valleyForest] Failed to fetch GLB:', url, err);
+      });
+  };
 
-    broads.forEach((p, i) => {
-      dummy.position.set(p.x, p.y, p.z);
-      dummy.rotation.set(p.tilt, p.yaw, 0);
-      dummy.scale.setScalar(p.scale);
-      dummy.updateMatrix();
-      bTrunks.setMatrixAt(i, dummy.matrix);
-      bCA.setMatrixAt(i, dummy.matrix);
-      bCB.setMatrixAt(i, dummy.matrix);
-      bCC.setMatrixAt(i, dummy.matrix);
-      bCA.setColorAt(i, p.tint.clone().offsetHSL(0.01, 0.02, 0.04));
-      bCB.setColorAt(i, p.tint);
-      bCC.setColorAt(i, p.tint.clone().offsetHSL(-0.01, 0, -0.04));
-    });
-    scene.add(bTrunks, bCA, bCB, bCC);
-  }
-
-  // 3) Shrubs & low undergrowth
-  const bushCount = isCoarsePointer ? 95 : 220;
-  const bushes = sampleZone(
-    bushCount,
-    6.5,
-    92,
-    0.58,
-    1.22,
-    2.6,
-    24.0,
-    false,
-    [0x3f7a2d, 0x4e8f34, 0x5c9c3a]
-  );
-  if (bushes.length > 0) {
-    const bGeo = track(new THREE.DodecahedronGeometry(0.72, 0));
-    bGeo.scale(1.25, 0.72, 1.15);
-    bGeo.translate(0, 0.36, 0);
-    const bMesh = new THREE.InstancedMesh(bGeo, bushMat, bushes.length);
-    bMesh.receiveShadow = true;
-    bushes.forEach((p, i) => {
-      dummy.position.set(p.x, p.y + 0.04, p.z);
-      dummy.rotation.set(0, p.yaw, 0);
-      dummy.scale.set(p.scale * 1.1, p.scale * 0.85, p.scale);
-      dummy.updateMatrix();
-      bMesh.setMatrixAt(i, dummy.matrix);
-      bMesh.setColorAt(i, p.tint);
-    });
-    scene.add(bMesh);
-  }
-
-  // 4) Weathered Himalayan boulders
-  const rockCount = isCoarsePointer ? 40 : 90;
-  const rocks = sampleZone(
-    rockCount,
-    12,
-    125,
-    0.65,
-    1.75,
-    4.4,
-    28.0,
-    false,
-    [0x7d7a72, 0x8f8a80, 0x6b6862, 0x999286]
-  );
-  if (rocks.length > 0) {
-    const rGeo = track(new THREE.DodecahedronGeometry(0.85, 0));
-    rGeo.scale(1.3, 0.72, 1.0);
-    rGeo.translate(0, 0.32, 0);
-    const rMesh = new THREE.InstancedMesh(rGeo, rockMat, rocks.length);
-    rMesh.castShadow = !isCoarsePointer;
-    rMesh.receiveShadow = true;
-    rocks.forEach((p, i) => {
-      dummy.position.set(p.x, p.y - 0.05, p.z);
-      dummy.rotation.set(p.tilt * 3, p.yaw, p.tilt * 2);
-      dummy.scale.set(p.scale, p.scale * 0.82, p.scale * 1.12);
-      dummy.updateMatrix();
-      rMesh.setMatrixAt(i, dummy.matrix);
-      rMesh.setColorAt(i, p.tint);
-    });
-    scene.add(rMesh);
-  }
+  spawnGlb('/models/PineTree_1.glb', pinePlaces, true);
+  spawnGlb('/models/CommonTree_1.glb', commonPlaces, true);
+  spawnGlb('/models/BirchTree_1.glb', birchPlaces, true);
+  spawnGlb('/models/Bush_1.glb', bushPlaces, false);
+  spawnGlb('/models/Rock_1.glb', rock1Places, true, true);
+  spawnGlb('/models/Rock_2.glb', rock2Places, true, true);
+  spawnGlb('/models/Rock_3.glb', rock3Places, true, true);
 }
