@@ -16,16 +16,16 @@ model User {
   companyName         String?
   role                Role               @default(USER)
   isActive            Boolean            @default(true)
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  createdAt           DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(6)
   citizenshipId       String?
   kycVerified         Boolean            @default(false)
   taxId               String?
   otpCodeHash         String?
-  otpExpiresAt        DateTime?
-  otpAttempts         Int                 @default(0)
-  otpSentAt           DateTime?
-  resetOtpExpiresAt   DateTime?
+  otpExpiresAt        DateTime?          @db.Timestamptz(6)
+  otpAttempts         Int                @default(0)
+  otpSentAt           DateTime?          @db.Timestamptz(6)
+  resetOtpExpiresAt   DateTime?          @db.Timestamptz(6)
   resetOtpHash        String?
   otpPreviousCodeHash String?
   LandVerification    LandVerification[]
@@ -35,7 +35,6 @@ model User {
   messagesSent        Message[]
   offersMade          Offer[]
 
-  @@index([email])
   @@index([role])
   @@index([isActive])
 }
@@ -53,8 +52,8 @@ model ParcelListing {
   status               VerificationStatus @default(PENDING)
   listingStatus        ListingStatus      @default(DRAFT)
   price                Float?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  createdAt            DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @db.Timestamptz(6)
   boundaryGeoJson      String?
   landParcelId         String?
   rejectionReason      String?
@@ -64,9 +63,10 @@ model ParcelListing {
   threads              InquiryThread[]
   owner                User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  @@index([ownerId])
-  @@index([status])
-  @@index([listingStatus])
+  @@index([ownerId, createdAt])
+  @@index([status, createdAt])
+  @@index([listingStatus, createdAt])
+  @@index([latitude, longitude])
   @@index([landParcelId])
   @@index([createdAt])
 }
@@ -77,30 +77,29 @@ model ListingPhoto {
   fileKey   String
   caption   String?
   sortOrder Int           @default(0)
-  createdAt DateTime      @default(now())
+  createdAt DateTime      @default(now()) @db.Timestamptz(6)
   listing   ParcelListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
 
   @@index([listingId])
 }
 
 model InquiryThread {
-  id        String        @id @default(cuid())
+  id        String              @id @default(cuid())
   listingId String
   buyerId   String
   ownerId   String
-  status    String        @default("OPEN")
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  listing   ParcelListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
-  buyer     User          @relation("BuyerThreads", fields: [buyerId], references: [id], onDelete: Cascade)
-  owner     User          @relation("OwnerThreads", fields: [ownerId], references: [id], onDelete: Cascade)
+  status    InquiryThreadStatus @default(OPEN)
+  createdAt DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime            @updatedAt @db.Timestamptz(6)
+  listing   ParcelListing       @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  buyer     User                @relation("BuyerThreads", fields: [buyerId], references: [id], onDelete: Cascade)
+  owner     User                @relation("OwnerThreads", fields: [ownerId], references: [id], onDelete: Cascade)
   messages  Message[]
   offers    Offer[]
 
   @@unique([listingId, buyerId], map: "InquiryThread_listingId_buyerId_key")
-  @@index([buyerId])
-  @@index([ownerId])
-  @@index([listingId])
+  @@index([buyerId, updatedAt])
+  @@index([ownerId, updatedAt])
 }
 
 model Message {
@@ -109,12 +108,12 @@ model Message {
   senderId      String
   body          String?
   attachmentKey String?
-  createdAt     DateTime      @default(now())
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
   thread        InquiryThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender        User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
-  @@index([threadId])
-  @@index([createdAt])
+  @@index([threadId, createdAt])
+  @@index([senderId])
 }
 
 model Offer {
@@ -123,18 +122,19 @@ model Offer {
   fromUserId String
   amount     Decimal       @db.Decimal(18, 2)
   terms      String?
-  status     String        @default("PENDING")
-  createdAt  DateTime      @default(now())
+  status     OfferStatus   @default(PENDING)
+  createdAt  DateTime      @default(now()) @db.Timestamptz(6)
   thread     InquiryThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   fromUser   User          @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
 
   @@index([threadId])
+  @@index([fromUserId])
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model LandVerification {
-  id                     String         @id
-  listingId              String?        @unique(map: "LandVerification_listingId_key")
+  id                     String             @id @default(cuid())
+  listingId              String?            @unique(map: "LandVerification_listingId_key")
   district               String
   municipality           String
   wardNo                 String
@@ -146,20 +146,23 @@ model LandVerification {
   citizenshipFileKey     String?
   naksaFileKey           String?
   taxReceiptFileKey      String?
-  malpotVerified         Boolean        @default(false)
-  noEncumbranceConfirmed Boolean        @default(false)
-  napiMapVerified        Boolean        @default(false)
-  taxCleared             Boolean        @default(false)
-  status                 String         @default("PENDING")
+  malpotVerified         Boolean            @default(false)
+  noEncumbranceConfirmed Boolean            @default(false)
+  napiMapVerified        Boolean            @default(false)
+  taxCleared             Boolean            @default(false)
+  status                 VerificationStatus @default(PENDING)
   verifiedByUserId       String?
-  verifiedAt             DateTime?      @db.Timestamptz(6)
-  revokedAt              DateTime?      @db.Timestamptz(6)
+  verifiedAt             DateTime?          @db.Timestamptz(6)
+  revokedAt              DateTime?          @db.Timestamptz(6)
   rejectionReason        String?
-  createdAt              DateTime       @default(now()) @db.Timestamptz(6)
-  User                   User?          @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
-  listing                ParcelListing? @relation(fields: [listingId], references: [id], onDelete: Restrict, map: "LandVerification_listing_fkey")
+  createdAt              DateTime           @default(now()) @db.Timestamptz(6)
+  User                   User?              @relation(fields: [verifiedByUserId], references: [id], onDelete: Restrict, map: "LandVerification_reviewer_fkey")
+  listing                ParcelListing?     @relation(fields: [listingId], references: [id], onDelete: Restrict, map: "LandVerification_listing_fkey")
 
   @@unique([district, municipality, wardNo, kittaNo], map: "LandVerification_parcel_key")
+  @@index([status])
+  @@index([verifiedByUserId])
+  @@index([lalpurjaSha256])
 }
 
 enum Role {
@@ -184,4 +187,18 @@ enum ListingStatus {
   UNDER_OFFER
   SOLD
   WITHDRAWN
+}
+
+enum InquiryThreadStatus {
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
 }
