@@ -4,7 +4,7 @@ import { sendContactEmail } from '@/lib/email';
 import { noStoreJson } from '@/lib/http';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 
 const CONTACT_RATE_LIMIT = {
   name: 'contact:submit',

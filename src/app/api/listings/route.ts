@@ -48,7 +48,7 @@ async function districtMismatch(
         headers: {
           'User-Agent': 'KittaVerified/1.0 (parcel-district-check)',
           // Ask for English names; the canonicaliser below still handles
-          // Devanagari responses (e.g. "à¤ªà¤°à¥à¤¸à¤¾ à¤œà¤¿à¤²à¥à¤²à¤¾" â†’ "parsa").
+          // Devanagari responses (e.g. "Ã Â¤ÂªÃ Â¤Â°Ã Â¥ÂÃ Â¤Â¸Ã Â¤Â¾ Ã Â¤Å“Ã Â¤Â¿Ã Â¤Â²Ã Â¥ÂÃ Â¤Â²Ã Â¤Â¾" Ã¢â€ â€™ "parsa").
           'accept-language': 'en',
         },
         signal: controller.signal,
@@ -71,7 +71,7 @@ async function districtMismatch(
 
 // Pin functions near the Supabase pooler region (ap-northeast-2 = Seoul)
 // to minimise per-query round-trip latency.
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {

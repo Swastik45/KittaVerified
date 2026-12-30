@@ -47,7 +47,7 @@ const TIMEOUT_MS = Number(process.env.LATENCY_TIMEOUT_MS || 15000);
 const STRICT = process.env.LATENCY_STRICT === '1';
 const JSON_OUT = process.argv.includes('--json');
 const COLD_FLAG_MS = Number(process.env.LATENCY_COLD_FLAG_MS || 1000);
-const EXPECT_REGION = process.env.LATENCY_EXPECT_REGION ?? 'bom1';
+const EXPECT_REGION = process.env.LATENCY_EXPECT_REGION ?? 'icn1';
 const SPIKE_MS = Number(process.env.LATENCY_SPIKE_MS || 1000);
 // CDN cache behaves like a fresh visitor by default (Node fetch has no local
 // cache). Set LATENCY_BYPASS_CACHE=1 to force origin (Cache-Control: no-cache).

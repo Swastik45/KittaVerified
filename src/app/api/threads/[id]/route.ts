@@ -17,7 +17,7 @@ if (process.env.NODE_ENV !== 'production') globalForSignedUrls.threadAttachmentU
 
 type RouteContext = { params: { id: string } };
 
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {

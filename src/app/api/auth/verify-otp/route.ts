@@ -3,7 +3,7 @@ import { verifyAccountOtp } from '@/lib/auth';
 import { attachSessionCookie } from '@/lib/session';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 
 export async function POST(request: Request) {
   try {

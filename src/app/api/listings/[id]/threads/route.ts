@@ -6,7 +6,7 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 type RouteContext = { params: { id: string } };
 
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
 /** Create (or fetch existing) inquiry thread for a LIVE listing. Buyer-initiated only. */

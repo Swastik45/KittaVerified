@@ -25,7 +25,7 @@ function mimeFromKey(fileKey: string): string {
   return 'image/jpeg';
 }
 
-export const preferredRegion = 'bom1';
+export const preferredRegion = 'icn1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {

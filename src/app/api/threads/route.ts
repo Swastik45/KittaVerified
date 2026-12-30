@@ -3,8 +3,8 @@ import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 import { noStoreJson } from '@/lib/http';
 
-export const preferredRegion = 'bom1';
-// Reads session cookies â€” must never be statically prerendered at build.
+export const preferredRegion = 'icn1';
+// Reads session cookies Ã¢â‚¬â€ must never be statically prerendered at build.
 export const dynamic = 'force-dynamic';
 
 /** List threads for the current user (buyer or owner side). Admin context not listed here. */
