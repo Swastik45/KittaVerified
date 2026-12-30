@@ -8,6 +8,7 @@ import {
   clearSessionCache,
   readSessionCache,
   SESSION_USER_CACHE_KEY,
+  threadDetailCacheKey,
   writeSessionCache,
 } from '@/hooks/useSession';
 import type { ThreadDetail, UserProfile } from '@/types/parcel';
@@ -26,14 +27,18 @@ export default function ThreadPage() {
   useLayoutEffect(() => {
     const cachedUser = readSessionCache<UserProfile>(SESSION_USER_CACHE_KEY);
     if (cachedUser) setUser(cachedUser);
-  }, []);
+    const cachedThread = readSessionCache<ThreadDetail>(threadDetailCacheKey(params.id));
+    if (cachedThread) setThread(cachedThread);
+  }, [params.id]);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/threads/${params.id}`, { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load thread.');
-      setThread(data.thread as ThreadDetail);
+      const nextThread = data.thread as ThreadDetail;
+      setThread(nextThread);
+      writeSessionCache(threadDetailCacheKey(params.id), nextThread);
     } catch (err: any) {
       setError(err?.message || 'Failed to load thread.');
     }

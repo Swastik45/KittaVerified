@@ -8,6 +8,7 @@ import AppHeader from '@/components/layout/AppHeader';
 import {
   clearSessionCache,
   readSessionCache,
+  SESSION_THREADS_CACHE_KEY,
   SESSION_USER_CACHE_KEY,
   writeSessionCache,
 } from '@/hooks/useSession';
@@ -24,6 +25,11 @@ export default function InboxPage() {
   useLayoutEffect(() => {
     const cachedUser = readSessionCache<UserProfile>(SESSION_USER_CACHE_KEY);
     if (cachedUser) setUser(cachedUser);
+    const cachedThreads = readSessionCache<ThreadSummary[]>(SESSION_THREADS_CACHE_KEY);
+    if (cachedThreads) {
+      setThreads(cachedThreads);
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -50,7 +56,11 @@ export default function InboxPage() {
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Failed to load inquiries.');
-        if (!cancelled) setThreads((data.threads || []) as ThreadSummary[]);
+        if (!cancelled) {
+          const nextThreads = (data.threads || []) as ThreadSummary[];
+          setThreads(nextThreads);
+          writeSessionCache(SESSION_THREADS_CACHE_KEY, nextThreads);
+        }
       } catch (err: any) {
         if (!cancelled) setError(err?.message || 'Failed to load inquiries.');
       } finally {
