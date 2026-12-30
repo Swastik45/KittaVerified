@@ -254,7 +254,7 @@ export default function ValleyDemoPage() {
   }, [activeTod]);
 
   return (
-    <main className="relative h-[100svh] w-screen overflow-hidden bg-[#06150d] text-white font-sans select-none">
+    <main className="relative h-[100svh] w-screen overflow-hidden overscroll-none touch-none bg-[#06150d] text-white font-sans select-none">
       {/* Live interactive open-world 3D canvas */}
       <div className="fixed inset-0 z-0">
         <LandWorld

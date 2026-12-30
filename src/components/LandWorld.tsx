@@ -51,6 +51,7 @@ import {
   buildStoneHiti,
 } from '@/components/world/valleyProps';
 import { buildKathmanduCityDistricts } from '@/components/world/valleyCity';
+import { buildValleyOuterDistricts } from '@/components/world/valleyOuterDistricts';
 import {
   buildPlayerScaledBridge,
   buildPlayerScaledDharahara,
@@ -351,22 +352,22 @@ export default function LandWorld({
       antialias: true,
       powerPreference: 'high-performance',
     });
-    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0));
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), isCoarsePointer ? 4 : 8);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1.35 : 2.0));
     renderer.setSize(initW, initH, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = isCoarsePointer ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.touchAction = 'none';
     mount.appendChild(renderer.domElement);
 
-    const envRig = createValleyEnvironment(scene, renderer, false, track);
-    const chunks = new ValleyChunkStreamer(52, 310);
+    const envRig = createValleyEnvironment(scene, renderer, isCoarsePointer, track);
+    const chunks = new ValleyChunkStreamer(52, isCoarsePointer ? 210 : 310);
     const addStreamed = (obj: THREE.Object3D, x = obj.position.x, z = obj.position.z) => {
       scene.add(obj);
       chunks.add(obj, x, z);
@@ -1270,6 +1271,24 @@ export default function LandWorld({
       track,
     });
 
+    // Outer valley towns (Kirtipur, East Ridge Sanctuary, South Gateway, Highland Crest)
+    // + cohesive Ring Road network connecting the whole map
+    const outerOut = buildValleyOuterDistricts({
+      scene,
+      addStreamed,
+      landmarkMats,
+      wallVariants: houseWallVariants,
+      stoneMat: ktmMats.stoneMat,
+      boxColliders,
+      walkablePlatforms,
+      walkableRamps,
+      houseDoors,
+      reserveSpot,
+      addNightLantern,
+      addWaypoint,
+      track,
+    });
+
     // Patis & Chautaras
     for (const ps of [
       { t: 0.47, side: 1, off: 9.2, id: 'newari-pati', label: 'Newari Pati' },
@@ -1644,7 +1663,7 @@ export default function LandWorld({
     onInitRef.current?.({
       waypoints,
       roadPath,
-      extraRoads: [passRoadPath, bazaarRoadPath, ...cityOut.extraRoadPaths],
+      extraRoads: [passRoadPath, bazaarRoadPath, ...cityOut.extraRoadPaths, ...outerOut.extraRoadPaths],
       riverPath,
     });
 
