@@ -1,7 +1,7 @@
 import { getUserFromRequest } from '@/lib/session';
 import { noStoreJson } from '@/lib/http';
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {

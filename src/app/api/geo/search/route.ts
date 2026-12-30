@@ -3,7 +3,7 @@ import { getCache, setCache } from '@/lib/redis';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
 // Run beside the Supabase DB (ap-northeast-2 / Seoul) and cache Nominatim responses.
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 export const dynamic = 'force-dynamic';
 
 const GEO_CACHE_TTL_SECONDS = 3600;

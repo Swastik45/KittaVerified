@@ -4,21 +4,26 @@ import { getUserFromRequest } from '@/lib/session';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 import { noStoreJson } from '@/lib/http';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
+import { LRUCache } from 'lru-cache';
 import { LISTING_PHOTOS_BUCKET } from '@/lib/landVerification';
+
+const SIGNED_URL_TTL_SECONDS = 3600;
+const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000;
+const globalForSignedUrls = globalThis as unknown as { threadAttachmentUrlCache?: LRUCache<string, string> };
+const signedUrlCache =
+  globalForSignedUrls.threadAttachmentUrlCache ??
+  new LRUCache<string, string>({ max: 5000, ttl: SIGNED_URL_CACHE_TTL_MS });
+if (process.env.NODE_ENV !== 'production') globalForSignedUrls.threadAttachmentUrlCache = signedUrlCache;
 
 type RouteContext = { params: { id: string } };
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return noStoreJson({ error: 'Unauthorized.' }, { status: 401 });
-    if (request.method === 'POST') {
-      const rl = await checkRateLimit(request, { name: 'threads:message', limit: 30, windowMs: 10 * 60 * 1000, keySuffix: user.id });
-      if (!rl.allowed) return rateLimitResponse(rl, 'Too many messages sent. Please slow down.');
-    }
 
     const thread = await prisma.inquiryThread.findUnique({
       where: { id: params.id },
@@ -42,19 +47,30 @@ export async function GET(request: Request, { params }: RouteContext) {
       return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    const supabase = getSupabaseAdmin();
-    const messages = await Promise.all(
-      thread.messages.map(async (message) => {
-        let attachmentUrl: string | null = null;
-        if (message.attachmentKey) {
-          const { data } = await supabase.storage
-            .from(LISTING_PHOTOS_BUCKET)
-            .createSignedUrl(message.attachmentKey, 3600);
-          attachmentUrl = data?.signedUrl ?? null;
-        }
-        return { ...message, attachmentUrl };
-      })
+    const missingKeys = Array.from(
+      new Set(
+        thread.messages
+          .map((m) => m.attachmentKey)
+          .filter((k): k is string => typeof k === 'string' && k.length > 0 && !signedUrlCache.has(k))
+      )
     );
+    if (missingKeys.length > 0) {
+      const supabase = getSupabaseAdmin();
+      const { data } = await supabase.storage
+        .from(LISTING_PHOTOS_BUCKET)
+        .createSignedUrls(missingKeys, SIGNED_URL_TTL_SECONDS);
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          if (item?.path && item?.signedUrl) {
+            signedUrlCache.set(item.path, item.signedUrl);
+          }
+        }
+      }
+    }
+    const messages = thread.messages.map((message) => ({
+      ...message,
+      attachmentUrl: message.attachmentKey ? (signedUrlCache.get(message.attachmentKey) ?? null) : null,
+    }));
 
     const { messages: _raw, ...rest } = thread;
     return noStoreJson({ thread: { ...rest, messages } });

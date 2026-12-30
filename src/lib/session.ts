@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { LRUCache } from 'lru-cache';
 import { NextResponse } from 'next/server';
 import type { User } from '@prisma/client';
 
@@ -7,6 +8,28 @@ export type SessionUser = Pick<User, 'id' | 'name' | 'email' | 'companyName' | '
 
 export const SESSION_COOKIE_NAME = 'carbon_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const SESSION_USER_CACHE_TTL_MS = 20 * 1000; // 20s L1 cache to absorb page-load bursts
+
+const globalForSessionCache = globalThis as unknown as {
+  sessionUserCache?: LRUCache<string, SessionUser>;
+};
+
+const sessionUserCache =
+  globalForSessionCache.sessionUserCache ??
+  new LRUCache<string, SessionUser>({
+    max: 5000,
+    ttl: SESSION_USER_CACHE_TTL_MS,
+  });
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForSessionCache.sessionUserCache = sessionUserCache;
+}
+
+/** Drop a cached session user (e.g. on logout or account deactivation). */
+export function invalidateSessionUserCache(userId?: string): void {
+  if (userId) sessionUserCache.delete(userId);
+  else sessionUserCache.clear();
+}
 
 export type SessionPayload = {
   userId: string;
@@ -99,6 +122,11 @@ export async function getUserFromRequest(request: Request): Promise<SessionUser 
   const payload = verifySessionToken(token);
   if (!payload) return null;
 
+  const cached = sessionUserCache.get(payload.userId);
+  if (cached) {
+    return cached.isActive === false ? null : cached;
+  }
+
   try {
     // Lazy-load Prisma only when there is a verified session token. Logged-out
     // requests (e.g. the unauthenticated /api/auth/me 401) never pay the
@@ -118,6 +146,7 @@ export async function getUserFromRequest(request: Request): Promise<SessionUser 
     });
 
     if (!user || user.isActive === false) return null;
+    sessionUserCache.set(payload.userId, user);
     return user;
   } catch {
     return null;

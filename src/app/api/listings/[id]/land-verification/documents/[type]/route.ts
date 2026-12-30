@@ -25,7 +25,7 @@ function mimeFromKey(fileKey: string): string {
   return 'image/jpeg';
 }
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {
@@ -36,20 +36,23 @@ export async function GET(request: Request, { params }: RouteContext) {
       return noStoreJson({ error: 'Document type not found.' }, { status: 404 });
     }
 
+    const docField = DOCUMENT_FIELD[params.type as LandDocumentType];
     const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, ownerId: true },
+      select: {
+        id: true,
+        ownerId: true,
+        landVerification: {
+          select: { [docField]: true },
+        },
+      },
     });
     if (!listing) return noStoreJson({ error: 'Listing not found.' }, { status: 404 });
     if (user.role !== Role.ADMIN && listing.ownerId !== user.id) {
       return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    const verification = await prisma.landVerification.findUnique({
-      where: { listingId: listing.id },
-      select: { [DOCUMENT_FIELD[params.type as LandDocumentType]]: true },
-    });
-    const rawKey = verification?.[DOCUMENT_FIELD[params.type as LandDocumentType]];
+    const rawKey = listing.landVerification?.[docField];
     if (typeof rawKey !== 'string' || !rawKey) {
       return noStoreJson({ error: 'Document not found.' }, { status: 404 });
     }
@@ -67,17 +70,17 @@ export async function GET(request: Request, { params }: RouteContext) {
       if (error || !blob) {
         return noStoreJson({ error: 'Document could not be downloaded.' }, { status: 404 });
       }
-      const bytes = await blob.arrayBuffer();
       const contentType = blob.type || mimeFromKey(fileKey);
-      return new Response(bytes, {
-        status: 200,
-        headers: {
-          'Content-Type': contentType,
-          'Content-Disposition': `inline; filename="${params.type}.${fileKey.split('.').pop() || 'bin'}"`,
-          'Cache-Control': 'private, no-store',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
+      const headers: Record<string, string> = {
+        'Content-Type': contentType,
+        'Content-Disposition': `inline; filename="${params.type}.${fileKey.split('.').pop() || 'bin'}"`,
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+      };
+      if (blob.size > 0) {
+        headers['Content-Length'] = String(blob.size);
+      }
+      return new Response(blob.stream(), { status: 200, headers });
     }
 
     const SIGNED_URL_TTL_SECONDS = 600;

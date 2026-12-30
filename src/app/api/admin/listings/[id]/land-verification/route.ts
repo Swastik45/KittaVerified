@@ -5,7 +5,7 @@ import prisma from '@/lib/dbconnect';
 import { getUserFromRequest } from '@/lib/session';
 import { clearPlatformCaches } from '@/lib/redis';
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 
 type RouteContext = { params: { id: string } };
 

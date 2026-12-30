@@ -10,7 +10,7 @@ const CDN_TTL_SECONDS = 30;
 export const dynamic = 'force-dynamic';
 // Run beside the Supabase DB (ap-northeast-2 / Seoul). Without this the function
 // ran in the default US region and every cache miss crossed the Pacific.
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 
 // Edge cache: the landing page fetches this on every visit, so let Vercel's CDN
 // answer most requests without invoking the function at all.

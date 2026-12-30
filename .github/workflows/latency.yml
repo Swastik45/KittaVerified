@@ -48,9 +48,10 @@ jobs:
           LATENCY_STRICT: '1'
           LATENCY_SAMPLES: '7'
           LATENCY_BYPASS_CACHE: ${{ inputs.bypass_cache || '0' }}
+          LATENCY_ACCOUNTS: ${{ secrets.LATENCY_ACCOUNTS }}
         run: |
           node tests/latency.mjs --json > latency.json || RC=$?
-          cat latency.json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log('target:',d.target,'ok:',d.ok); for(const e of d.endpoints||[]) console.log(' ', e.id.padEnd(10), 'cold', Math.round(e.cold.ttfb||0)+'ms', 'p50', Math.round(e.warm.ttfb.p50)+'ms', 'p95', Math.round(e.warm.ttfb.p95)+'ms', e.pass?'PASS':'FAIL'); if(d.burst) console.log('  burst wall', Math.round(d.burst.wallMs)+'ms', d.burst.pass?'PASS':'FAIL'); for(const f of d.failures||[]) console.log('  FAIL:', f);"
+          cat latency.json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); const ms=v=>v==null?'—':Math.round(v)+'ms'; console.log('target:',d.target,'ok:',d.ok); for(const e of d.endpoints||[]) console.log(' ', e.id.padEnd(28), 'cold', ms(e.cold.ttfb).padStart(8), 'p50', ms(e.warm.ttfb.p50).padStart(8), 'p95', ms(e.warm.ttfb.p95).padStart(8), e.pass?'PASS':'FAIL'); for(const p of d.panels||[]) console.log('  panel', p.panel, p.account, 'role', p.role, 'login', p.login?.ok?'OK':'FAIL', ms(p.login?.total)); for(const b of d.panelBursts||[]) console.log('  burst', b.label, ms(b.wallMs), b.pass?'PASS':'FAIL'); if(d.burst) console.log('  public burst wall', ms(d.burst.wallMs), d.burst.pass?'PASS':'FAIL'); for(const f of d.failures||[]) console.log('  FAIL:', f);"
           exit ${RC:-0}
 
       - name: Upload latency report

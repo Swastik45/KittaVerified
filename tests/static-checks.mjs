@@ -37,10 +37,10 @@ check('no legacy strings in src (carbon-credit/FARMER/BUSINESS/plantation)', off
 const tsconfig = JSON.parse(readFileSync(join(ROOT, 'tsconfig.json'), 'utf8'));
 check('tsconfig target is ES2017+', /^es(2017|2018|2019|2020|2021|2022)$/i.test(tsconfig.compilerOptions?.target ?? ''), `got ${tsconfig.compilerOptions?.target}`);
 
-// 3. Preferred region pinned on hot API routes (DB region: ap-northeast-2)
+// 3. Preferred region pinned on hot API routes (DB region: ap-south-1 / Mumbai)
 for (const route of ['src/app/api/listings/route.ts', 'src/app/api/threads/route.ts', 'src/app/api/auth/me/route.ts']) {
   const text = readFileSync(join(ROOT, route), 'utf8');
-  check(`${route} pins icn1 region`, text.includes("preferredRegion = 'icn1'"));
+  check(`${route} pins bom1 region`, text.includes("preferredRegion = 'bom1'"));
 }
 
 // 4. Stats route is dynamic (no DB at build time)
@@ -64,7 +64,7 @@ for (const route of [
   check(`${route} is force-dynamic`, text.includes("dynamic = 'force-dynamic'"));
 }
 
-// 7. Every API route runs beside the Seoul DB (icn1). Unpinned routes execute in
+// 7. Every API route runs beside the Mumbai DB (bom1). Unpinned routes execute in
 //    Vercel's default US region and turn tiny fetches into 1s+ round-trips.
 const apiRoot = join(ROOT, 'src', 'app', 'api');
 const unpinned = [];
@@ -78,9 +78,9 @@ const apiRoutes = [];
 })(apiRoot);
 for (const file of apiRoutes) {
   const text = readFileSync(file, 'utf8');
-  if (!text.includes("preferredRegion = 'icn1'")) unpinned.push(file.slice(ROOT.length));
+  if (!text.includes("preferredRegion = 'bom1'")) unpinned.push(file.slice(ROOT.length));
 }
-check(`all ${apiRoutes.length} API routes pin preferredRegion = 'icn1'`, unpinned.length === 0, unpinned.join(', '));
+check(`all ${apiRoutes.length} API routes pin preferredRegion = 'bom1'`, unpinned.length === 0, unpinned.join(', '));
 
 // 8. Landing stats endpoint is CDN-cacheable and never cached as an error
 const statsRoute = readFileSync(join(ROOT, 'src/app/api/stats/route.ts'), 'utf8');

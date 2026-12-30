@@ -5,8 +5,8 @@ import { getUserFromRequest } from '@/lib/session';
 import { ListingStatus, VerificationStatus, Role } from '@prisma/client';
 import { clearPlatformCaches } from '@/lib/redis';
 
-// DB-backed route — run beside the Supabase DB (ap-northeast-2 / Seoul).
-export const preferredRegion = 'icn1';
+// DB-backed route â€” run beside the Supabase DB (ap-northeast-2 / Seoul).
+export const preferredRegion = 'bom1';
 
 /**
  * Admin publish/reject for a parcel listing.
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Listing rejected.', listing: updated }, { headers: { 'Cache-Control': 'no-store' } });
     }
 
-    // APPROVE — publishing precondition: completed land verification
+    // APPROVE â€” publishing precondition: completed land verification
     const landVerification = await prisma.landVerification.findUnique({
       where: { listingId },
       select: {

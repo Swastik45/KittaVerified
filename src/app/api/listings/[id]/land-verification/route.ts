@@ -10,7 +10,7 @@ import {
 
 type RouteContext = { params: { id: string } };
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, { params }: RouteContext) {
@@ -20,7 +20,33 @@ export async function GET(request: Request, { params }: RouteContext) {
 
     const listing = await prisma.parcelListing.findUnique({
       where: { id: params.id },
-      select: { id: true, ownerId: true },
+      select: {
+        id: true,
+        ownerId: true,
+        landVerification: {
+          select: {
+            id: true,
+            district: true,
+            municipality: true,
+            wardNo: true,
+            kittaNo: true,
+            sheetNo: true,
+            ownerCitizenshipNo: true,
+            malpotVerified: true,
+            noEncumbranceConfirmed: true,
+            napiMapVerified: true,
+            taxCleared: true,
+            status: true,
+            verifiedAt: true,
+            revokedAt: true,
+            rejectionReason: true,
+            lalpurjaFileKey: true,
+            citizenshipFileKey: true,
+            naksaFileKey: true,
+            taxReceiptFileKey: true,
+          },
+        },
+      },
     });
     if (!listing) return noStoreJson({ error: 'Listing not found.' }, { status: 404 });
 
@@ -29,30 +55,7 @@ export async function GET(request: Request, { params }: RouteContext) {
       return noStoreJson({ error: 'Forbidden.' }, { status: 403 });
     }
 
-    const verification = await prisma.landVerification.findUnique({
-      where: { listingId: listing.id },
-      select: {
-        id: true,
-        district: true,
-        municipality: true,
-        wardNo: true,
-        kittaNo: true,
-        sheetNo: true,
-        ownerCitizenshipNo: true,
-        malpotVerified: true,
-        noEncumbranceConfirmed: true,
-        napiMapVerified: true,
-        taxCleared: true,
-        status: true,
-        verifiedAt: true,
-        revokedAt: true,
-        rejectionReason: true,
-        lalpurjaFileKey: true,
-        citizenshipFileKey: true,
-        naksaFileKey: true,
-        taxReceiptFileKey: true,
-      },
-    });
+    const verification = listing.landVerification;
 
     if (!verification) {
       return noStoreJson({ verification: null });

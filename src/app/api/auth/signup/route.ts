@@ -5,7 +5,7 @@ import { isValidEmail } from '@/lib/email';
 import { Role } from '@prisma/client';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
 
-export const preferredRegion = 'icn1';
+export const preferredRegion = 'bom1';
 
 export async function POST(request: Request) {
   try {
