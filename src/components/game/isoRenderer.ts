@@ -1348,6 +1348,7 @@ export function renderKittaTown(params: RenderParams): void {
   const drawQueue: DrawItem[] = [];
   for (const tile of tiles) {
     if (tile.buildingId === 'path_stone') continue;
+    const isBeingDragged = Boolean(draggingTile && draggingTile.gx === tile.x && draggingTile.gy === tile.y);
     drawQueue.push({
       kind: 'building',
       depth: tile.x + tile.y,
@@ -1355,17 +1356,21 @@ export function renderKittaTown(params: RenderParams): void {
       tile,
     });
 
-    // Add lived-in potted marigold next to shop/house front corners facing empty/path space
-    if (tile.buildingId === 'chiya_stall' || tile.buildingId === 'momo_shop' || tile.buildingId === 'newari_home' || tile.buildingId === 'homestay') {
+    // Add lived-in potted marigold next to shop/house front corners (skip while lifted/dragged!)
+    if (
+      !isBeingDragged &&
+      (tile.buildingId === 'chiya_stall' || tile.buildingId === 'momo_shop' || tile.buildingId === 'newari_home' || tile.buildingId === 'homestay')
+    ) {
       const px = tile.x + 0.36;
       const py = tile.y + 0.38;
       drawQueue.push({ kind: 'prop', depth: px + py, tie: px, prop: 'pot', gx: px, gy: py });
     }
   }
 
-  // Soft feathered ambient occlusion shadows right beneath every building footprint
+  // Soft feathered ambient occlusion shadows right beneath every building footprint (skip while lifted!)
   for (const tile of tiles) {
     if (tile.buildingId === 'path_stone') continue;
+    if (draggingTile && draggingTile.gx === tile.x && draggingTile.gy === tile.y) continue;
     const { sx, sy } = gridToIso(tile.x, tile.y);
     const ao = ctx.createRadialGradient(sx + 6, sy + 5, 6, sx + 6, sy + 5, 52);
     ao.addColorStop(0, 'rgba(18, 34, 16, 0.34)');
@@ -1432,6 +1437,7 @@ export function renderKittaTown(params: RenderParams): void {
   drawQueue.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
 
   const readyBubbles: { tile: PlacedTile; sx: number; sy: number }[] = [];
+  const progressBars: { tile: PlacedTile; sx: number; sy: number; pct: number }[] = [];
 
   for (const item of drawQueue) {
     if (item.kind === 'prop') {
@@ -1501,16 +1507,11 @@ export function renderKittaTown(params: RenderParams): void {
     ctx.restore();
 
     const def = BUILDING_MAP[tile.buildingId];
-    if (def && def.cycleSeconds > 0) {
+    if (def && def.cycleSeconds > 0 && !isLifted) {
       if (isTileReady(tile, nowMs)) {
         readyBubbles.push({ tile, sx, sy });
       } else {
-        const pct = getTileProgress(tile, nowMs);
-        const bw = 28;
-        ctx.fillStyle = 'rgba(24, 16, 10, 0.72)';
-        ctx.fillRect(sx - bw * 0.5 - 1, sy + 15, bw + 2, 5.5);
-        ctx.fillStyle = '#6ad84c';
-        ctx.fillRect(sx - bw * 0.5, sy + 16, bw * pct, 3.5);
+        progressBars.push({ tile, sx, sy, pct: getTileProgress(tile, nowMs) });
       }
     }
   }
@@ -1546,6 +1547,15 @@ export function renderKittaTown(params: RenderParams): void {
       drawBuilding(ctx, 0, 0, liftedTile, skin, timeSec);
       ctx.restore();
     }
+  }
+
+  // Always render progress bars cleanly above potted plants & ground props
+  for (const { sx, sy, pct } of progressBars) {
+    const bw = 28;
+    ctx.fillStyle = 'rgba(24, 16, 10, 0.78)';
+    ctx.fillRect(sx - bw * 0.5 - 1, sy + 19, bw + 2, 5.5);
+    ctx.fillStyle = '#6ad84c';
+    ctx.fillRect(sx - bw * 0.5, sy + 20, bw * pct, 3.5);
   }
 
   // Always render ready collect bubbles cleanly above roofs & characters
