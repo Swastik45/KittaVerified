@@ -5,13 +5,11 @@ import { usePathname } from 'next/navigation';
 
 /**
  * Lightweight pure-CSS backdrop mounted inside RootLayout.
- * Zero Three.js / WebGL overhead anywhere in the global app shell.
- * The interactive 3D Kathmandu Valley demo lives on-demand at '/valley'.
  */
 export default function PersistentWorld() {
   const pathname = usePathname() || '/';
-  // Landing page and /valley manage their own bespoke backgrounds
-  if (pathname === '/' || pathname === '/valley') {
+  // Landing page manages its own bespoke background
+  if (pathname === '/') {
     return null;
   }
 

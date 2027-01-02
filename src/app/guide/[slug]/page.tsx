@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import KittaLogo from '@/components/ui/KittaLogo';
 import { LandingThemeToggle } from '@/components/landing/LandingClient';
 import GuidePlateArt, { type GuideSlug } from '@/components/guide/GuidePlateArt';
-import { VALLEY_SIGNBOARDS } from '@/components/world/kathmanduSignboard';
+import { GUIDE_CHAPTERS } from '@/lib/guideContent';
 
 const CHAPTER_META: {
   slug: GuideSlug;
@@ -73,7 +73,7 @@ export default function GuideChapterPage({ params }: { params: { slug: string } 
   if (idx === -1) notFound();
 
   const meta = CHAPTER_META[idx];
-  const board = VALLEY_SIGNBOARDS[meta.boardIndex];
+  const board = GUIDE_CHAPTERS[meta.boardIndex];
 
   return (
     <main className="relative z-10 min-h-[100svh] bg-[#f4efe4] dark:bg-[#08130e] text-[#0e2418] dark:text-[#f5f0e6] font-sans transition-colors duration-200 selection:bg-[#0e2418] selection:text-[#f4efe4] dark:selection:bg-[#e6b35a] dark:selection:text-[#08130e]">

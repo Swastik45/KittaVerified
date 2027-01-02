@@ -99,29 +99,8 @@ check('no getPublicUrl usage in uploads', uploadSources.every((s) => !s.includes
 //    with the mobile URL bar → phantom extra scroll + reflow while scrolling)
 const landing = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8');
 check('landing sections use stable 100svh (not 100dvh/100vh)', landing.includes('100svh') && !landing.includes('[100dvh]'));
-const valley = readFileSync(join(ROOT, 'src/app/valley/page.tsx'), 'utf8');
-check('3D valley demo mounts open-world HUD and minimap', valley.includes('ValleyMinimap') && valley.includes('waypoints'));
 check('landing has no hard opacity clamps (no scroll pops)', !landing.includes('opacity = 1;'));
 
-// 9. LandWorld open-world scene regressions
-const landWorld = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
-const valleyEnv = readFileSync(join(ROOT, 'src/components/world/valleyEnvironment.ts'), 'utf8');
-const valleyForest = readFileSync(join(ROOT, 'src/components/world/valleyForest.ts'), 'utf8');
-check('LandWorld uses modular free-roam player controller', landWorld.includes('createPlayerController('));
-check('scroll damping is frame-rate independent', landWorld.includes('MathUtils.damp('));
-check(
-  'LandWorld uses Kathmandu Valley landmarks and instanced forest',
-  landWorld.includes('buildPlayerScaledStupa(') &&
-    landWorld.includes('buildPlayerScaledPagoda(') &&
-    landWorld.includes('buildHimalayanRange(') &&
-    landWorld.includes('buildPlayerScaledBridge(') &&
-    landWorld.includes('buildInstancedForest(') &&
-    valleyForest.includes('InstancedMesh')
-);
-check(
-  'valley renderer enables PMREM IBL and atmospheric distance fog',
-  valleyEnv.includes('PMREMGenerator') && valleyEnv.includes('FogExp2')
-);
 
 // 10. Session resolution lazily imports Prisma (logged-out requests / 401s
 //     must not pay the Prisma client cold-start cost) and only selects safe columns
@@ -178,20 +157,9 @@ const missingAcceptLanguage = nominatimFiles.filter(
 );
 check('all Nominatim requests ask for English names', missingAcceptLanguage.length === 0, missingAcceptLanguage.join(', '));
 
-// 15. Persistent 3D world never unmounts across '/' <-> inner routes (zero black flash)
+// 15. RootLayout backdrop stays pure 2D with zero Three.js overhead
 const persistentWorld = readFileSync(join(ROOT, 'src/components/layout/PersistentWorld.tsx'), 'utf8');
-check(
-  'PersistentWorld keeps landing pure 2D (3D lives on-demand at /valley)',
-  !persistentWorld.includes('LandWorld') && valley.includes('LandWorld')
-);
-check(
-  'LandWorld uses refs for callbacks so prop updates never rebuild WebGL',
-  landWorld.includes('onTelemetryRef.current = onTelemetry') && landWorld.includes('}, []);')
-);
-check(
-  'landing page delegates LandWorld to RootLayout PersistentWorld',
-  !landing.includes('<LandWorld')
-);
+check('PersistentWorld keeps layout pure 2D (no 3D game bundle)', !persistentWorld.includes('LandWorld') && !persistentWorld.includes('three'));
 
 // 16. Public geo routes use L1/L2 cache + CDN s-maxage (errors remain no-store)
 for (const geoRoute of ['src/app/api/geo/search/route.ts', 'src/app/api/geo/reverse/route.ts']) {

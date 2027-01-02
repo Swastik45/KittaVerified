@@ -112,12 +112,6 @@ export default function HomePage() {
             <a href="#contact" className="hover:text-[#0e2418] dark:hover:text-[#f5f0e6] transition-colors">
               Contact
             </a>
-            <Link
-              href="/valley"
-              className="font-bold text-[#a83228] dark:text-[#d49a45] hover:opacity-80 transition-opacity"
-            >
-              3D Valley ↗
-            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
@@ -593,91 +587,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 05 — 3D Kathmandu Valley Demo Plate */}
-      <section className="mx-auto max-w-7xl px-5 sm:px-8 py-16 sm:py-24 border-b border-[#0e2418]/20 dark:border-[#f2ede2]/15">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="lg:col-span-7">
-            <Link
-              href="/valley"
-              className="group block border border-[#0e2418] dark:border-[#f2ede2]/30 bg-[#0e2418] dark:bg-[#050d09] p-3 rounded-sm hover:border-[#a83228] dark:hover:border-[#d49a45] transition-colors"
-            >
-              <svg
-                viewBox="0 0 640 300"
-                className="w-full h-auto block"
-                role="img"
-                aria-label="Topographic plate preview of the Kathmandu Valley 3D demo"
-              >
-                <rect width="640" height="300" fill="#0b1f15" />
-                <g stroke="#f4efe4" strokeOpacity="0.08" strokeWidth="1">
-                  <line x1="0" y1="75" x2="640" y2="75" />
-                  <line x1="0" y1="150" x2="640" y2="150" />
-                  <line x1="0" y1="225" x2="640" y2="225" />
-                  <line x1="160" y1="0" x2="160" y2="300" />
-                  <line x1="320" y1="0" x2="320" y2="300" />
-                  <line x1="480" y1="0" x2="480" y2="300" />
-                </g>
-                <path
-                  d="M0,180 L78,118 L142,154 L224,80 L298,138 L368,94 L448,144 L524,104 L640,166"
-                  fill="none"
-                  stroke="#f4efe4"
-                  strokeOpacity="0.72"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M0,204 L92,148 L174,182 L262,120 L344,170 L424,132 L512,178 L640,188"
-                  fill="none"
-                  stroke="#f4efe4"
-                  strokeOpacity="0.35"
-                  strokeWidth="1.2"
-                />
-                <path
-                  d="M0,228 Q160,195 320,226 T640,214"
-                  fill="none"
-                  stroke="#d49a45"
-                  strokeWidth="1.8"
-                />
-                <g stroke="#f4efe4" strokeOpacity="0.6" strokeWidth="1">
-                  <line x1="224" y1="70" x2="224" y2="90" />
-                  <line x1="214" y1="80" x2="234" y2="80" />
-                  <line x1="368" y1="84" x2="368" y2="104" />
-                  <line x1="358" y1="94" x2="378" y2="94" />
-                </g>
-                <text x="20" y="30" fill="#f4efe4" fillOpacity="0.6" fontSize="11" fontFamily="monospace" letterSpacing="2">
-                  PLATE 03 · KATHMANDU VALLEY (INTERACTIVE 3D)
-                </text>
-                <text x="20" y="280" fill="#f4efe4" fillOpacity="0.55" fontSize="10" fontFamily="monospace" letterSpacing="1.5">
-                  27.7172° N, 85.3240° E — DAY TO NIGHT FLIGHT
-                </text>
-              </svg>
-            </Link>
-          </div>
-
-          <div className="lg:col-span-5 space-y-5">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#a83228] dark:text-[#d49a45]">
-              Interactive Feature Demo
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] leading-[1.05]">
-              Walk the valley in 3D when you want to.
-            </h2>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-[#0e2418]/75 dark:text-[#d5cec0]">
-              This landing page stays pure 2D so it paints instantly on any connection. Launch the standalone WebGL Kathmandu Valley demo anytime to fly past Dharahara, Newari pagodas, suspension bridges, and Swayambhunath from day to night.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/valley"
-                className="inline-flex items-center gap-2 bg-[#0e2418] dark:bg-[#d49a45] px-5 py-3 text-sm font-bold text-[#f4efe4] dark:text-[#08130e] hover:bg-[#a83228] dark:hover:bg-[#f2ede2] transition-colors rounded-sm"
-              >
-                Launch 3D Valley
-                <ArrowUpRight size={15} />
-              </Link>
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#0e2418]/55 dark:text-[#b8b09f]">
-                Loads on demand
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* SECTION 06 — FAQ */}
       <section id="faq" className="mx-auto max-w-7xl px-5 sm:px-8 py-16 sm:py-24 border-b border-[#0e2418]/20 dark:border-[#f2ede2]/15">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
@@ -755,7 +664,6 @@ export default function HomePage() {
               <li><Link href="/map" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">Parcel Map</Link></li>
               <li><Link href="/list-parcel" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">List a Parcel</Link></li>
               <li><Link href="/converter" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">Unit Converter</Link></li>
-              <li><Link href="/valley" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">3D Valley Demo</Link></li>
             </ul>
           </div>
 

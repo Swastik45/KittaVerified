@@ -56,7 +56,6 @@ try {
     ['/', 'landing page'],
     ['/legal', 'legal index'],
     ['/converter', 'unit converter'],
-    ['/valley', '3D valley demo'],
     ['/login', 'login page'],
     ['/signup', 'signup page'],
     ['/guide/privacy', 'privacy dossier'],

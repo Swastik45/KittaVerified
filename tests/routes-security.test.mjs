@@ -26,7 +26,6 @@ console.log('\nRoutes & Session Security Test Suite\n');
 
 const REQUIRED_PAGE_ROUTES = [
   'src/app/page.tsx',
-  'src/app/valley/page.tsx',
   'src/app/legal/page.tsx',
   'src/app/converter/page.tsx',
   'src/app/login/page.tsx',
@@ -96,13 +95,6 @@ test('buyers can view /map in both map page and AppHeader', () => {
   assert.match(headerSrc, /isOwner \|\| isAdmin \|\| isBuyer/);
 });
 
-test('3D LandWorld uses modular InstancedMesh forest and no forceContextLoss', () => {
-  const src = readFileSync(join(ROOT, 'src/components/LandWorld.tsx'), 'utf8');
-  const forest = readFileSync(join(ROOT, 'src/components/world/valleyForest.ts'), 'utf8');
-  assert.match(src, /buildInstancedForest/);
-  assert.match(forest, /new THREE\.InstancedMesh/);
-  assert.doesNotMatch(src, /forceContextLoss\(/);
-});
 
 test('landing page and legal page expose Swastik Paudel contact details', () => {
   const home = readFileSync(join(ROOT, 'src/app/page.tsx'), 'utf8');

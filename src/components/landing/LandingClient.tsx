@@ -253,10 +253,6 @@ const FAQS = [
     q: 'How do you stop duplicate or fake listings of the same land?',
     a: 'Every Lalpurja upload is hashed with SHA-256 to catch identical deeds, boundary polygons are checked for overlaps against existing listings, and a named admin signs off before going live.',
   },
-  {
-    q: 'Why is the 3D Kathmandu Valley scene on its own page?',
-    a: 'Keeping the main landing page pure 2D makes it load instantly on any phone or connection. The interactive WebGL valley demo loads on demand at /valley whenever you want to explore it.',
-  },
 ] as const;
 
 export function FaqAccordion() {
