@@ -42,11 +42,11 @@ export default function KittaTownCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const camRef = useRef({
     x: 0,
-    y: -95,
-    zoom: 1.28,
+    y: 0,
+    zoom: 1.05,
     tx: 0,
-    ty: -95,
-    tz: 1.28,
+    ty: 0,
+    tz: 1.05,
     vx: 0,
     vy: 0,
   });
@@ -89,16 +89,15 @@ export default function KittaTownCanvas({
     preloadAllHeroPortraits();
     preloadAllHeroSprites();
 
-    // CoC-style closer framing so player feels RIGHT INSIDE the living town
+    // Village is mathematically centered at (0, 0) in renderer!
+    camRef.current.x = camRef.current.tx = 0;
+    camRef.current.y = camRef.current.ty = 0;
     if (window.innerWidth < 640) {
-      camRef.current.zoom = camRef.current.tz = 0.95;
-      camRef.current.y = camRef.current.ty = -55;
+      camRef.current.zoom = camRef.current.tz = 0.78;
     } else if (window.innerWidth < 1024) {
-      camRef.current.zoom = camRef.current.tz = 1.18;
-      camRef.current.y = camRef.current.ty = -95;
+      camRef.current.zoom = camRef.current.tz = 0.96;
     } else {
-      camRef.current.zoom = camRef.current.tz = 1.42;
-      camRef.current.y = camRef.current.ty = -140;
+      camRef.current.zoom = camRef.current.tz = 1.1;
     }
 
     const clampCam = () => {
@@ -122,12 +121,15 @@ export default function KittaTownCanvas({
     resize();
     window.addEventListener('resize', resize);
 
+    const centerIso = gridToIso((GRID_SIZE - 1) * 0.5, (GRID_SIZE - 1) * 0.5);
     const screenToCell = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
       const px = clientX - rect.left;
       const py = clientY - rect.top;
-      const worldX = (px - (rect.width * 0.5 + camRef.current.x)) / camRef.current.zoom;
-      const worldY = (py - (rect.height * 0.25 + camRef.current.y)) / camRef.current.zoom;
+      const worldX =
+        (px - (rect.width * 0.5 + camRef.current.x)) / camRef.current.zoom + centerIso.sx;
+      const worldY =
+        (py - (rect.height * 0.43 + camRef.current.y)) / camRef.current.zoom + centerIso.sy;
       const { gx, gy } = isoToGrid(worldX, worldY);
       if (gx < 0 || gy < 0 || gx >= GRID_SIZE || gy >= GRID_SIZE) return null;
       return { gx, gy };

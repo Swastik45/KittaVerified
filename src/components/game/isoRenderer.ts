@@ -833,141 +833,48 @@ export function renderKittaTown(params: RenderParams): void {
   const district = DISTRICT_MAP[districtId];
   const timeSec = nowMs * 0.001;
 
-  // 1) Rich atmospheric Himalayan morning sky
+  // 1) Pure edge-to-edge Clash-of-Clans sunlit valley meadow filling 100% of viewport
+  // (No floating green pyramid, no flat sky cut behind a top-down village!)
   const isTihar = globalSkin === 'tihar';
-  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  const meadowBg = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.42,
+    Math.min(width, height) * 0.1,
+    width * 0.5,
+    height * 0.48,
+    Math.max(width, height) * 0.85
+  );
   if (isTihar) {
-    sky.addColorStop(0, '#0c142c');
-    sky.addColorStop(0.45, '#1e2c54');
-    sky.addColorStop(0.82, '#47364c');
-    sky.addColorStop(1, '#261e2e');
+    meadowBg.addColorStop(0, '#36563b');
+    meadowBg.addColorStop(0.55, '#233b29');
+    meadowBg.addColorStop(1, '#142419');
   } else {
-    sky.addColorStop(0, '#1f4f6e');
-    sky.addColorStop(0.28, '#4e8ea8');
-    sky.addColorStop(0.56, '#9ec0c7');
-    sky.addColorStop(0.82, '#e3d9c3');
-    sky.addColorStop(1, '#c8bfa6');
+    meadowBg.addColorStop(0, '#72ad4f');
+    meadowBg.addColorStop(0.55, '#548c3e');
+    meadowBg.addColorStop(1, '#39642c');
   }
-  ctx.fillStyle = sky;
+  ctx.fillStyle = meadowBg;
   ctx.fillRect(0, 0, width, height);
 
-  // Warm diffused sun / moon glow
-  const sunX = width * 0.8;
-  const sunY = height * 0.15;
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 220);
-  sunGrad.addColorStop(0, isTihar ? 'rgba(255,244,200,0.85)' : 'rgba(255,248,224,0.85)');
-  sunGrad.addColorStop(0.25, isTihar ? 'rgba(245,190,85,0.28)' : 'rgba(255,222,150,0.34)');
-  sunGrad.addColorStop(1, 'rgba(255,222,150,0)');
-  ctx.fillStyle = sunGrad;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 220, 0, Math.PI * 2);
-  ctx.fill();
+  // Subtle top-left warm golden daylight wash across the whole valley
+  const sunWash = ctx.createRadialGradient(0, 0, 20, width * 0.15, height * 0.1, width * 0.75);
+  sunWash.addColorStop(0, isTihar ? 'rgba(255,200,90,0.08)' : 'rgba(255,244,185,0.22)');
+  sunWash.addColorStop(1, 'rgba(255,244,185,0)');
+  ctx.fillStyle = sunWash;
+  ctx.fillRect(0, 0, width, height);
 
-  // Layered feathered clouds (warm sunlit tops, cool soft undersides)
-  for (let i = 0; i < 4; i++) {
-    const cx = ((timeSec * (5 + i * 1.4) + i * width * 0.31) % (width + 320)) - 160;
-    const cy = height * (0.09 + (i % 3) * 0.06);
-    const s = 0.85 + (i % 2) * 0.35;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(s, s);
-    ctx.fillStyle = isTihar ? 'rgba(195,205,235,0.08)' : 'rgba(255,252,244,0.38)';
-    for (const [ox, oy, rx, ry] of [
-      [-34, 6, 34, 11],
-      [-10, -2, 30, 15],
-      [18, -4, 34, 16],
-      [42, 6, 30, 11],
-      [6, 10, 56, 10],
-    ]) {
-      ctx.beginPath();
-      ctx.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // Soft organic Himalayan ridge helper (faceted sunlit + shaded alpine slopes)
-  const drawRidge = (
-    baseY: number,
-    amp: number,
-    freq: number,
-    phase: number,
-    fillLeft: string,
-    mistAlpha: number
-  ) => {
-    ctx.beginPath();
-    ctx.moveTo(0, height);
-    const steps = 42;
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const x = u * width;
-      const n =
-        Math.sin(u * freq + phase) * 0.52 +
-        Math.sin(u * freq * 2.13 + phase * 1.7) * 0.28 +
-        Math.sin(u * freq * 4.3 + phase * 0.6) * 0.14;
-      const y = baseY - (n * 0.5 + 0.5) * amp;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(width, height);
-    ctx.closePath();
-    ctx.fillStyle = fillLeft;
-    ctx.fill();
-
-    // Aerial haze blending base into valley mist
-    const mist = ctx.createLinearGradient(0, baseY - amp * 0.4, 0, baseY + height * 0.22);
-    mist.addColorStop(0, 'rgba(227,217,195,0)');
-    mist.addColorStop(1, isTihar ? `rgba(38,30,52,${mistAlpha})` : `rgba(227,217,195,${mistAlpha})`);
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, baseY - amp * 0.4, width, height * 0.35);
-  };
-
-  drawRidge(height * 0.36, height * 0.17, 9.5, 0.8, isTihar ? '#334268' : '#b7ccd4', 0.52);
-  drawRidge(height * 0.43, height * 0.13, 7.2, 2.4, isTihar ? '#263452' : '#6c929c', 0.48);
-  drawRidge(height * 0.52, height * 0.11, 5.8, 4.1, isTihar ? '#1c2938' : '#4a7060', 0.4);
-  drawRidge(height * 0.63, height * 0.1, 4.6, 1.3, isTihar ? '#152420' : '#355740', 0.25);
-
-  // Subtle soaring mountain birds
-  ctx.strokeStyle = isTihar ? 'rgba(255,235,190,0.45)' : 'rgba(30,48,38,0.45)';
-  ctx.lineWidth = 1.4;
-  for (let i = 0; i < 3; i++) {
-    const bx = ((timeSec * 24 + i * 190) % (width + 120)) - 60;
-    const by = height * (0.16 + i * 0.04) + Math.sin(timeSec * 2 + i) * 5;
-    const flap = Math.sin(timeSec * 6 + i * 1.4) * 3;
-    ctx.beginPath();
-    ctx.moveTo(bx - 7, by + flap);
-    ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
-    ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by + flap);
-    ctx.stroke();
-  }
-
+  // Mathematically center the 14x14 village plaza right in the middle of the screen!
+  const centerIso = gridToIso((GRID_SIZE - 1) * 0.5, (GRID_SIZE - 1) * 0.5);
   ctx.save();
-  ctx.translate(width * 0.5 + cameraX, height * 0.25 + cameraY);
+  ctx.translate(width * 0.5 + cameraX, height * 0.43 + cameraY);
   ctx.scale(zoom, zoom);
+  ctx.translate(-centerIso.sx, -centerIso.sy);
 
-  // 2) Continuous edge-to-edge Kathmandu Valley meadow (NO floating square board!)
+  // 2) Buildable plot coordinates & outer river
   const top = gridToIso(0, 0);
   const right = gridToIso(GRID_SIZE, 0);
   const bottom = gridToIso(GRID_SIZE, GRID_SIZE);
   const left = gridToIso(0, GRID_SIZE);
-  const pad = 7;
-  const oTop = gridToIso(-pad, -pad);
-  const oRight = gridToIso(GRID_SIZE + pad, -pad);
-  const oBottom = gridToIso(GRID_SIZE + pad, GRID_SIZE + pad);
-  const oLeft = gridToIso(-pad, GRID_SIZE + pad);
-
-  // Expansive outer valley floor extending seamlessly past the viewport
-  ctx.beginPath();
-  ctx.moveTo(oTop.sx, oTop.sy);
-  ctx.lineTo(oRight.sx, oRight.sy);
-  ctx.lineTo(oBottom.sx, oBottom.sy);
-  ctx.lineTo(oLeft.sx, oLeft.sy);
-  ctx.closePath();
-  const outerGrad = ctx.createRadialGradient(0, bottom.sy * 0.48, 120, 0, bottom.sy * 0.48, 1200);
-  outerGrad.addColorStop(0, isTihar ? '#324f35' : '#6ca84c');
-  outerGrad.addColorStop(0.55, isTihar ? '#223828' : '#4e843c');
-  outerGrad.addColorStop(1, isTihar ? '#16261d' : '#3a6630');
-  ctx.fillStyle = outerGrad;
-  ctx.fill();
 
   // Gentle meandering outer Bagmati river beyond the southeast edge
   const rA = gridToIso(GRID_SIZE + 2.1, -3);
