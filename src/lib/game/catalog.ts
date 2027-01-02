@@ -172,7 +172,7 @@ export const SKINS: SkinDef[] = [
   {
     id: 'golden',
     name: 'Golden Pagoda',
-    description: 'Ivory plaster walls with burnished brass & gilded roofs.',
+    description: 'Gilded brass aura, golden shimmer & +15% coin yield.',
     unlockCost: 8500,
     wallColor: '#f3ead8',
     wallShade: '#c9bc9e',
@@ -187,7 +187,7 @@ export const SKINS: SkinDef[] = [
   {
     id: 'tihar',
     name: 'Tihar Lights',
-    description: 'Festive midnight-indigo trim glowing with marigold string lights.',
+    description: 'Midnight marigold glow, festival lights & +30% coin yield.',
     unlockCost: 28000,
     wallColor: '#b84a39',
     wallShade: '#7d2f24',
@@ -202,7 +202,7 @@ export const SKINS: SkinDef[] = [
   {
     id: 'slate',
     name: 'Himalayan Slate',
-    description: 'Crisp mountain stone with cool teal-slate shingles.',
+    description: 'Mountain mist, drifting snow motes & +20% coin yield.',
     unlockCost: 15000,
     wallColor: '#dbe2e6',
     wallShade: '#9aa8b0',
@@ -369,6 +369,22 @@ export function getTileProgress(tile: PlacedTile, nowMs: number): number {
   const def = BUILDING_MAP[tile.buildingId];
   if (!def || def.cycleSeconds <= 0) return 0;
   return Math.max(0, Math.min(1, (nowMs - tile.lastCollectedAt) / (def.cycleSeconds * 1000)));
+}
+
+/** Real income bonus so premium skins are genuinely worth saving for! */
+export function getSkinIncomeMultiplier(skinId: SkinId): number {
+  if (skinId === 'golden') return 1.15;
+  if (skinId === 'slate') return 1.2;
+  if (skinId === 'tihar') return 1.3;
+  return 1;
+}
+
+/** Real beauty bonus from premium skins */
+export function getSkinBeautyMultiplier(skinId: SkinId): number {
+  if (skinId === 'golden') return 1.15;
+  if (skinId === 'slate') return 1.25;
+  if (skinId === 'tihar') return 1.35;
+  return 1;
 }
 
 export function getTotalBeauty(tiles: PlacedTile[]): number {

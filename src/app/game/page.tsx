@@ -47,6 +47,8 @@ import {
   getLevelProgress,
   getLevelRewardCoins,
   getPlayerLevel,
+  getSkinBeautyMultiplier,
+  getSkinIncomeMultiplier,
   getTileSynergy,
   getTotalBeauty,
   getTownPowerBalance,
@@ -272,7 +274,10 @@ export default function KittaTownGamePage() {
     }, 600);
   }, []);
 
-  const beauty = useMemo(() => getTotalBeauty(state.tiles), [state.tiles]);
+  const beauty = useMemo(
+    () => Math.round(getTotalBeauty(state.tiles) * getSkinBeautyMultiplier(state.globalSkin)),
+    [state.tiles, state.globalSkin]
+  );
   const levelInfo = useMemo(() => getLevelProgress(state.xp), [state.xp]);
   const level = levelInfo.level;
   const district = DISTRICT_MAP[state.districtId];
@@ -341,9 +346,10 @@ export default function KittaTownGamePage() {
         amt *= syn.mult;
       }
       if (power.bonusActive && def.category === 'shop') amt *= 1.15;
+      amt *= getSkinIncomeMultiplier(state.globalSkin);
       return Math.round(amt);
     },
-    [state.districtId, state.tiles, heroMults, power.bonusActive]
+    [state.districtId, state.tiles, state.globalSkin, heroMults, power.bonusActive]
   );
 
   const advanceOrder = useCallback(
@@ -1424,8 +1430,17 @@ export default function KittaTownGamePage() {
                           <span className="truncate">{s.name}</span>
                           {active ? <Check size={14} strokeWidth={3} className="text-[#2e6f1c] shrink-0" /> : null}
                         </p>
+                        <p className="text-[9px] font-bold text-[#2e6f1c] mt-0.5 leading-snug">
+                          {s.id === 'golden'
+                            ? '+15% Coins · +15% Beauty'
+                            : s.id === 'slate'
+                              ? '+20% Coins · +25% Beauty'
+                              : s.id === 'tihar'
+                                ? '+30% Coins · +35% Beauty'
+                                : 'Standard Kathmandu'}
+                        </p>
                         <p className="text-[10px] font-extrabold text-[#5c3b20] mt-0.5 truncate">
-                          {active ? 'Equipped' : unlocked ? 'Tap to equip' : `Unlock रू ${s.unlockCost}`}
+                          {active ? 'Equipped' : unlocked ? 'Tap to equip' : `Unlock रू ${s.unlockCost.toLocaleString()}`}
                         </p>
                       </button>
                     );

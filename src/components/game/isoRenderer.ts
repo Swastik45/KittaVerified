@@ -449,7 +449,7 @@ function drawBuilding(
       ctx.fill();
     }
 
-    // Tihar festival glow halo
+    // Distinct visual aura & base trim per premium skin!
     if (skin.id === 'tihar' && !isOrchard) {
       const g = ctx.createRadialGradient(cx, cy - drawH * 0.38, 6, cx, cy - drawH * 0.38, 52);
       g.addColorStop(0, 'rgba(255, 195, 45, 0.38)');
@@ -458,12 +458,69 @@ function drawBuilding(
       ctx.beginPath();
       ctx.arc(cx, cy - drawH * 0.38, 52, 0, Math.PI * 2);
       ctx.fill();
+    } else if (skin.id === 'golden') {
+      const g = ctx.createRadialGradient(cx, cy - drawH * 0.42, 6, cx, cy - drawH * 0.42, 54);
+      g.addColorStop(0, 'rgba(255, 224, 110, 0.42)');
+      g.addColorStop(0.55, 'rgba(232, 172, 42, 0.16)');
+      g.addColorStop(1, 'rgba(232, 172, 42, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy - drawH * 0.42, 54, 0, Math.PI * 2);
+      ctx.fill();
+      // Burnished gold base plinth trim
+      drawDiamond(ctx, cx, cy + 2, TILE_W + 4, TILE_H + 2);
+      ctx.strokeStyle = 'rgba(255, 218, 102, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (skin.id === 'slate') {
+      const g = ctx.createRadialGradient(cx, cy - drawH * 0.42, 6, cx, cy - drawH * 0.42, 52);
+      g.addColorStop(0, 'rgba(186, 230, 253, 0.36)');
+      g.addColorStop(0.55, 'rgba(56, 128, 152, 0.16)');
+      g.addColorStop(1, 'rgba(56, 128, 152, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy - drawH * 0.42, 52, 0, Math.PI * 2);
+      ctx.fill();
+      // Frosted silver-teal stone plinth trim
+      drawDiamond(ctx, cx, cy + 2, TILE_W + 4, TILE_H + 2);
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
 
     const offsetY = isOrchard ? 18 : 24;
     ctx.save();
+    if (skin.id === 'golden') {
+      ctx.filter = 'sepia(0.32) saturate(1.48) brightness(1.08)';
+    } else if (skin.id === 'slate') {
+      ctx.filter = 'saturate(0.72) hue-rotate(148deg) contrast(1.06) brightness(1.04)';
+    }
     ctx.drawImage(sprite, cx - drawW * 0.5, cy - drawH + offsetY, drawW, drawH);
     ctx.restore();
+
+    // Animated signature particles for premium skins
+    if (skin.id === 'golden') {
+      for (let i = 0; i < 4; i++) {
+        const p = (timeSec * 0.55 + i * 0.25 + tile.x * 0.19 + tile.y * 0.11) % 1;
+        const sx = cx + Math.sin(timeSec * 1.6 + i * 2.1 + tile.x) * 26;
+        const sy = cy - 12 - p * (drawH * 0.85);
+        const r = (1 - Math.abs(p - 0.5) * 2) * 3.1;
+        ctx.fillStyle = `rgba(255, 240, 150, ${(1 - p) * 0.9})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (skin.id === 'slate') {
+      for (let i = 0; i < 4; i++) {
+        const p = (timeSec * 0.42 + i * 0.27 + tile.x * 0.13) % 1;
+        const sx = cx + Math.cos(timeSec * 1.3 + i * 1.9 + tile.y) * 28;
+        const sy = cy - drawH * 0.92 + p * (drawH * 0.88);
+        ctx.fillStyle = `rgba(224, 247, 255, ${(1 - p) * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Living chimney / tea steam wisps on Chiya Passal & Momo Corner
     if (tile.buildingId === 'chiya_stall' || tile.buildingId === 'momo_shop') {
@@ -1021,6 +1078,14 @@ export function renderKittaTown(params: RenderParams): void {
     meadowBg.addColorStop(0, '#36563b');
     meadowBg.addColorStop(0.55, '#233b29');
     meadowBg.addColorStop(1, '#142419');
+  } else if (globalSkin === 'golden') {
+    meadowBg.addColorStop(0, '#96b84b');
+    meadowBg.addColorStop(0.55, '#768d34');
+    meadowBg.addColorStop(1, '#4b5a1e');
+  } else if (globalSkin === 'slate') {
+    meadowBg.addColorStop(0, '#5a948b');
+    meadowBg.addColorStop(0.55, '#3e6e6e');
+    meadowBg.addColorStop(1, '#244248');
   } else {
     meadowBg.addColorStop(0, '#72ad4f');
     meadowBg.addColorStop(0.55, '#548c3e');
