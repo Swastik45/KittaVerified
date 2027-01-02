@@ -158,7 +158,7 @@ export default function KittaTownGamePage() {
               if (!def || def.cycleSeconds <= 0) continue;
               const cycles = Math.floor(cappedSec / def.cycleSeconds);
               if (cycles > 0) {
-                idleCoins += getCycleIncome(def, t.level, 'kathmandu') * Math.min(cycles, 20);
+                idleCoins += getCycleIncome(def, t.level, 'kathmandu') * Math.min(cycles, 10);
               }
             }
             if (idleCoins > 0) {

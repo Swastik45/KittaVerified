@@ -299,30 +299,19 @@ export const QUESTS: QuestDef[] = [
   { id: 'skin_3', title: 'Unlock 3 building skins', rewardCoins: 480, target: 3, metric: 'skins' },
 ];
 
-export const GAME_SAVE_KEY = 'kv_kittatown_save_v1';
+export const GAME_SAVE_KEY = 'kv_kittatown_save_v2';
 
 export function createInitialGameState(): GameSaveState {
   const now = Date.now();
   const starterTiles: PlacedTile[] = [
-    // Main courtyard loop road (4-connected so heroes walk a real lively circuit!)
-    { x: 5, y: 6, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 6, y: 6, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 7, y: 6, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 8, y: 6, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 5, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 8, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 5, y: 8, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    // Humble LV 1 starter lane (4 cobblestone tiles)
+    { x: 6, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 7, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
     { x: 6, y: 8, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
     { x: 7, y: 8, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 8, y: 8, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    // Village center landmarks & shops ringing the plaza
-    { x: 6, y: 5, buildingId: 'stupa', level: 1, lastCollectedAt: now - 24_000 },
-    { x: 7, y: 5, buildingId: 'newari_home', level: 1, lastCollectedAt: now - 25_000 },
-    { x: 6, y: 7, buildingId: 'chiya_stall', level: 1, lastCollectedAt: now - 15_000 },
-    { x: 7, y: 7, buildingId: 'momo_shop', level: 1, lastCollectedAt: now - 19_000 },
-    { x: 4, y: 6, buildingId: 'homestay', level: 1, lastCollectedAt: now - 28_000 },
-    { x: 9, y: 7, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
-    { x: 6, y: 9, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
+    // True LV 1 starter stalls only — earn your way up to Houses, Stupa & Heritage Stay!
+    { x: 6, y: 6, buildingId: 'chiya_stall', level: 1, lastCollectedAt: now - 19_000 },
+    { x: 7, y: 6, buildingId: 'orchard', level: 1, lastCollectedAt: now - 8_000 },
   ];
 
   return {
@@ -334,7 +323,7 @@ export function createInitialGameState(): GameSaveState {
     unlockedCharacters: ['aarav_surveyor'],
     activeCharacters: ['aarav_surveyor'],
     characterLevels: { aarav_surveyor: 1 },
-    coins: 120,
+    coins: 60,
     xp: 0,
     totalCollected: 0,
     totalUpgrades: 0,
