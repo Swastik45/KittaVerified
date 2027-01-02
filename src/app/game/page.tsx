@@ -133,6 +133,7 @@ export default function KittaTownGamePage() {
         if (parsed && parsed.version === 1 && Array.isArray(parsed.tiles)) {
           setState({
             ...parsed,
+            tiles: parsed.tiles.filter((t) => t && BUILDING_MAP[t.buildingId]),
             unlockedCharacters:
               Array.isArray(parsed.unlockedCharacters) && parsed.unlockedCharacters.length > 0
                 ? parsed.unlockedCharacters

@@ -426,9 +426,8 @@ function drawBuilding(
   const sprite = getBuildingSprite(tile.buildingId);
   if (sprite) {
     const levelScale = 1 + (level - 1) * 0.06;
-    const isPine = tile.buildingId === 'pine_tree';
     const isOrchard = tile.buildingId === 'orchard';
-    const baseW = isPine ? 78 : isOrchard ? 104 : tile.buildingId === 'stupa' ? 118 : 112;
+    const baseW = isOrchard ? 104 : tile.buildingId === 'stupa' ? 118 : 112;
     const drawW = baseW * levelScale;
     const aspect = sprite.naturalHeight / Math.max(1, sprite.naturalWidth);
     const drawH = drawW * aspect;
@@ -436,21 +435,18 @@ function drawBuilding(
     // Directional bottom-right ambient occlusion + cast shadow (top-left warm sun!)
     ctx.fillStyle = 'rgba(18, 36, 18, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx + (isPine ? 8 : 13), cy + 7, isPine ? 22 : 38, isPine ? 10 : 16, 0.14, 0, Math.PI * 2);
+    ctx.ellipse(cx + 13, cy + 7, 38, 16, 0.14, 0, Math.PI * 2);
     ctx.fill();
 
     // Subtle worn dirt/stone grounding halo directly under building footprints
-    if (!isPine && !isOrchard) {
+    if (!isOrchard) {
       drawDiamond(ctx, cx, cy + 2, TILE_W + 6, TILE_H + 3);
       ctx.fillStyle = 'rgba(128, 102, 68, 0.16)';
       ctx.fill();
     }
 
-    // Subtle wind sway for pine trees
-    const sway = isPine ? Math.sin(timeSec * 1.4 + tile.x * 1.1 + tile.y * 0.7) * 2.4 : 0;
-
     // Tihar festival glow halo
-    if (skin.id === 'tihar' && !isPine && !isOrchard) {
+    if (skin.id === 'tihar' && !isOrchard) {
       const g = ctx.createRadialGradient(cx, cy - drawH * 0.38, 6, cx, cy - drawH * 0.38, 52);
       g.addColorStop(0, 'rgba(255, 195, 45, 0.38)');
       g.addColorStop(1, 'rgba(255, 195, 45, 0)');
@@ -462,7 +458,7 @@ function drawBuilding(
 
     const offsetY = isOrchard ? 18 : 24;
     ctx.save();
-    ctx.drawImage(sprite, cx - drawW * 0.5 + sway, cy - drawH + offsetY, drawW, drawH);
+    ctx.drawImage(sprite, cx - drawW * 0.5, cy - drawH + offsetY, drawW, drawH);
     ctx.restore();
 
     // Living chimney / tea steam wisps on Chiya Passal & Momo Corner
@@ -486,7 +482,7 @@ function drawBuilding(
       drawPrayerFlags(ctx, cx, cy - drawH * 0.62, cx + 32, cy - 10, timeSec);
     }
 
-    if (skin.id === 'tihar' && !isPine && !isOrchard) {
+    if (skin.id === 'tihar' && !isOrchard) {
       drawTiharLights(ctx, cx, cy - drawH * 0.45, 50, timeSec);
     }
 
@@ -533,16 +529,6 @@ function drawBuilding(
         ctx.lineWidth = 0.7;
         ctx.stroke();
       }
-      return;
-    }
-
-    case 'pine_tree': {
-      drawTreeCluster(ctx, cx, cy + 2, 1.04, timeSec, tile.x * 1.1 + tile.y * 0.7);
-      // Little mossy companion shrub
-      ctx.fillStyle = '#2d7a42';
-      ctx.beginPath();
-      ctx.ellipse(cx + 14, cy + 6, 7, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
       return;
     }
 

@@ -5,7 +5,6 @@ export const BUILDING_SPRITE_URLS: Record<string, string> = {
   homestay: '/game/buildings/homestay.png',
   orchard: '/game/buildings/orchard.png',
   stupa: '/game/buildings/stupa.png',
-  pine_tree: '/game/buildings/pine_tree.png',
 };
 
 const spriteCache = new Map<string, HTMLImageElement>();

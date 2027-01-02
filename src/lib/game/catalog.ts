@@ -132,21 +132,6 @@ export const BUILDINGS: BuildingDef[] = [
     upgradable: false,
     maxLevel: 1,
   },
-  {
-    id: 'pine_tree',
-    name: 'Valley Pine',
-    nepaliTag: 'सल्ला',
-    category: 'nature',
-    cost: 25,
-    incomePerCycle: 0,
-    cycleSeconds: 0,
-    beauty: 5,
-    xp: 6,
-    description: 'Evergreen Himalayan pine adding crisp shade.',
-    accent: '#15803d',
-    upgradable: false,
-    maxLevel: 1,
-  },
 ];
 
 export const BUILDING_MAP: Record<string, BuildingDef> = Object.fromEntries(
