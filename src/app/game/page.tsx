@@ -8,6 +8,7 @@ import {
   ArrowUpCircle,
   Check,
   Hammer,
+  Lock,
   MapPin,
   Palette,
   RotateCcw,
@@ -133,6 +134,7 @@ export default function KittaTownGamePage() {
         if (parsed && parsed.version === 1 && Array.isArray(parsed.tiles)) {
           setState({
             ...parsed,
+            districtId: 'kathmandu',
             tiles: parsed.tiles.filter((t) => t && BUILDING_MAP[t.buildingId]),
             unlockedCharacters:
               Array.isArray(parsed.unlockedCharacters) && parsed.unlockedCharacters.length > 0
@@ -997,25 +999,43 @@ export default function KittaTownGamePage() {
               {tab === 'districts' ? (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                   {DISTRICTS.map((d) => {
+                    const isUnlocked = d.id === 'kathmandu';
                     const active = state.districtId === d.id;
                     return (
                       <button
                         key={d.id}
                         type="button"
+                        disabled={!isUnlocked}
                         onClick={() => {
+                          if (!isUnlocked) return;
                           playTapSound();
                           setState((prev) => ({ ...prev, districtId: d.id as DistrictId }));
                         }}
-                        className={`w-full min-w-0 rounded-xl p-2 text-left ${
-                          active ? 'coc-card-active' : 'coc-card'
+                        className={`relative w-full min-w-0 rounded-xl p-2 text-left ${
+                          active
+                            ? 'coc-card-active'
+                            : isUnlocked
+                              ? 'coc-card'
+                              : 'coc-card opacity-60 grayscale-[0.45] cursor-not-allowed'
                         }`}
                       >
                         <div
-                          className="h-6 w-full rounded-md border-2 border-[#3c2208] mb-1.5"
+                          className="h-6 w-full rounded-md border-2 border-[#3c2208] mb-1.5 flex items-center justify-end pr-1.5"
                           style={{ background: `linear-gradient(135deg, ${d.skyTop}, ${d.groundA})` }}
-                        />
+                        >
+                          {!isUnlocked ? (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-black/65 px-1 py-0.5 text-[8px] font-black uppercase text-[#ffe680]">
+                              <Lock size={9} strokeWidth={2.5} />
+                              Soon
+                            </span>
+                          ) : active ? (
+                            <Check size={12} strokeWidth={3} className="text-[#ffe680] drop-shadow" />
+                          ) : null}
+                        </div>
                         <p className="text-xs font-black text-[#2d1a0d] truncate">{d.name}</p>
-                        <p className="text-[10px] font-extrabold text-[#2e6f1c] truncate">{d.bonusLabel}</p>
+                        <p className={`text-[10px] font-extrabold truncate ${isUnlocked ? 'text-[#2e6f1c]' : 'text-[#5c3b20]'}`}>
+                          {isUnlocked ? d.bonusLabel : 'Coming soon'}
+                        </p>
                       </button>
                     );
                   })}
