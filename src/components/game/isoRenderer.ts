@@ -1059,27 +1059,6 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
-  // Surrounding lush valley pine groves (using real pine_tree.png sprite!)
-  const borderPine = getBuildingSprite('pine_tree');
-  if (borderPine) {
-    const forestSpots: [number, number, number][] = [
-      [-2, 1, 0.92], [-2, 4, 1.05], [-2, 8, 0.98], [-2, 11, 0.88],
-      [1, -2, 0.95], [5, -2, 1.08], [9, -2, 0.96], [12, -1.6, 0.9],
-      [-1.5, 15, 1.0], [3, 15.6, 0.95], [8, 15.4, 1.08], [12, 15.2, 0.92],
-      [15.4, 1.5, 0.94], [15.8, 6.2, 1.02], [15.2, 11, 0.9],
-    ];
-    for (const [fx, fy, sc] of forestSpots) {
-      const { sx, sy } = gridToIso(fx, fy);
-      const w = 86 * sc;
-      const h = w * (borderPine.naturalHeight / Math.max(1, borderPine.naturalWidth));
-      ctx.fillStyle = 'rgba(14, 30, 14, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(sx + 8, sy + 4, 22 * sc, 9 * sc, 0.14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.drawImage(borderPine, sx - w * 0.5, sy - h + 22, w, h);
-    }
-  }
-
   // Subtle brass plaque label at top corner of the town
   ctx.fillStyle = 'rgba(38, 22, 12, 0.78)';
   ctx.fillRect(top.sx - 58, top.sy - 42, 116, 18);

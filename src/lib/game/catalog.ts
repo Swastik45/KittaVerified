@@ -315,11 +315,6 @@ export function createInitialGameState(): GameSaveState {
     { x: 4, y: 6, buildingId: 'homestay', level: 1, lastCollectedAt: now - 28_000 },
     { x: 9, y: 7, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
     { x: 6, y: 9, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
-    // Lush framing pines
-    { x: 4, y: 5, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
-    { x: 9, y: 5, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
-    { x: 4, y: 8, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
-    { x: 9, y: 9, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
   ];
 
   return {
