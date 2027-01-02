@@ -43,3 +43,38 @@ export function preloadAllBuildingSprites(): void {
     getBuildingSprite(id);
   }
 }
+
+const heroCache = new Map<string, HTMLImageElement>();
+const heroLoading = new Set<string>();
+
+export const HERO_PORTRAIT_URLS: Record<string, string> = {
+  aarav_surveyor: '/game/heroes/aarav_surveyor.jpg',
+  maya_chiya: '/game/heroes/maya_chiya.jpg',
+  bikram_mason: '/game/heroes/bikram_mason.jpg',
+  sita_guide: '/game/heroes/sita_guide.jpg',
+  gurkha_captain: '/game/heroes/gurkha_captain.jpg',
+};
+
+export function getHeroPortrait(heroId: string): HTMLImageElement | null {
+  const url = HERO_PORTRAIT_URLS[heroId];
+  if (!url || typeof Image === 'undefined') return null;
+  const existing = heroCache.get(heroId);
+  if (existing && existing.complete && existing.naturalWidth > 0) return existing;
+  if (!heroLoading.has(heroId)) {
+    heroLoading.add(heroId);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    img.onload = () => {
+      heroCache.set(heroId, img);
+    };
+  }
+  return null;
+}
+
+export function preloadAllHeroPortraits(): void {
+  if (typeof Image === 'undefined') return;
+  for (const id of Object.keys(HERO_PORTRAIT_URLS)) {
+    getHeroPortrait(id);
+  }
+}
