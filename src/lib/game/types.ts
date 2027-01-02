@@ -71,6 +71,9 @@ export interface GameSaveState {
   districtId: DistrictId;
   globalSkin: SkinId;
   unlockedSkins: SkinId[];
+  unlockedCharacters?: string[];
+  activeCharacters?: string[];
+  characterLevels?: Record<string, number>;
   coins: number;
   xp: number;
   totalCollected: number;

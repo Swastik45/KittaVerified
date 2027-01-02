@@ -9,6 +9,8 @@ interface KittaTownCanvasProps {
   districtId: DistrictId;
   globalSkin: SkinId;
   tiles: PlacedTile[];
+  activeCharacters: string[];
+  characterLevels: Record<string, number>;
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
   floatingTexts: FloatingText[];
@@ -19,6 +21,8 @@ export default function KittaTownCanvas({
   districtId,
   globalSkin,
   tiles,
+  activeCharacters,
+  characterLevels,
   selectedCell,
   selectedBuildId,
   floatingTexts,
@@ -33,6 +37,8 @@ export default function KittaTownCanvas({
     districtId,
     globalSkin,
     tiles,
+    activeCharacters,
+    characterLevels,
     selectedCell,
     selectedBuildId,
     floatingTexts,
@@ -42,6 +48,8 @@ export default function KittaTownCanvas({
     districtId,
     globalSkin,
     tiles,
+    activeCharacters,
+    characterLevels,
     selectedCell,
     selectedBuildId,
     floatingTexts,
@@ -184,6 +192,8 @@ export default function KittaTownCanvas({
         districtId: p.districtId,
         globalSkin: p.globalSkin,
         tiles: p.tiles,
+        activeCharacters: p.activeCharacters,
+        characterLevels: p.characterLevels,
         hoverCell: hoverRef.current,
         selectedCell: p.selectedCell,
         selectedBuildId: p.selectedBuildId,

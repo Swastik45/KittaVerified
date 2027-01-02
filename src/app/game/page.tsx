@@ -14,9 +14,18 @@ import {
   Sparkles,
   Trash2,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import KittaTownCanvas from '@/components/game/KittaTownCanvas';
+import HeroCardPortrait from '@/components/game/HeroCardPortrait';
+import {
+  CHARACTERS,
+  CHARACTER_MAP,
+  RARITY_STYLE,
+  getActiveHeroMultipliers,
+  getCharacterUpgradeCost,
+} from '@/lib/game/characters';
 import {
   BUILDINGS,
   BUILDING_MAP,
@@ -41,7 +50,7 @@ import type {
   SkinId,
 } from '@/lib/game/types';
 
-type DrawerTab = 'build' | 'skins' | 'quests' | 'districts';
+type DrawerTab = 'build' | 'heroes' | 'skins' | 'quests' | 'districts';
 
 export default function KittaTownGamePage() {
   const [state, setState] = useState<GameSaveState>(() => createInitialGameState());
@@ -61,7 +70,21 @@ export default function KittaTownGamePage() {
       if (raw) {
         const parsed = JSON.parse(raw) as GameSaveState;
         if (parsed && parsed.version === 1 && Array.isArray(parsed.tiles)) {
-          setState(parsed);
+          setState({
+            ...parsed,
+            unlockedCharacters:
+              Array.isArray(parsed.unlockedCharacters) && parsed.unlockedCharacters.length > 0
+                ? parsed.unlockedCharacters
+                : ['aarav_surveyor'],
+            activeCharacters:
+              Array.isArray(parsed.activeCharacters)
+                ? parsed.activeCharacters
+                : ['aarav_surveyor'],
+            characterLevels:
+              parsed.characterLevels && typeof parsed.characterLevels === 'object'
+                ? parsed.characterLevels
+                : { aarav_surveyor: 1 },
+          });
         }
       }
     } catch {
@@ -100,6 +123,84 @@ export default function KittaTownGamePage() {
   const beauty = useMemo(() => getTotalBeauty(state.tiles), [state.tiles]);
   const level = useMemo(() => getPlayerLevel(state.xp), [state.xp]);
   const district = DISTRICT_MAP[state.districtId];
+
+  const unlockedChars = useMemo(
+    () => state.unlockedCharacters ?? ['aarav_surveyor'],
+    [state.unlockedCharacters]
+  );
+  const activeChars = useMemo(
+    () => state.activeCharacters ?? ['aarav_surveyor'],
+    [state.activeCharacters]
+  );
+  const charLevels = useMemo(
+    () => state.characterLevels ?? { aarav_surveyor: 1 },
+    [state.characterLevels]
+  );
+  const heroMults = useMemo(
+    () => getActiveHeroMultipliers(activeChars, charLevels),
+    [activeChars, charLevels]
+  );
+
+  const calcEarned = useCallback(
+    (buildingId: string, lv: number) => {
+      const def = BUILDING_MAP[buildingId];
+      if (!def) return 0;
+      let amt = getCycleIncome(def, lv, state.districtId) * heroMults.allMult;
+      if (def.category === 'shop') amt *= heroMults.shopMult;
+      if (def.id === 'chiya_stall' || def.id === 'momo_shop') amt *= heroMults.stallMult;
+      if (def.id === 'stupa' || def.id === 'orchard') amt *= heroMults.stupaOrchardMult;
+      return Math.round(amt);
+    },
+    [state.districtId, heroMults]
+  );
+
+  const calcUpgradeCost = useCallback(
+    (buildingId: string, lv: number) => {
+      const def = BUILDING_MAP[buildingId];
+      if (!def) return 0;
+      return Math.max(10, Math.round(getUpgradeCost(def, lv) * (1 - heroMults.upgradeDiscount)));
+    },
+    [heroMults.upgradeDiscount]
+  );
+
+  const handleHeroUnlockOrToggle = (heroId: string) => {
+    const def = CHARACTER_MAP[heroId];
+    if (!def) return;
+    if (unlockedChars.includes(heroId)) {
+      const isDeployed = activeChars.includes(heroId);
+      setState((prev) => ({
+        ...prev,
+        activeCharacters: isDeployed
+          ? (prev.activeCharacters ?? []).filter((id) => id !== heroId)
+          : [...(prev.activeCharacters ?? []), heroId],
+      }));
+      return;
+    }
+    if (state.coins < def.unlockCost) return;
+    setState((prev) => ({
+      ...prev,
+      coins: prev.coins - def.unlockCost,
+      xp: prev.xp + 60,
+      unlockedCharacters: [...(prev.unlockedCharacters ?? ['aarav_surveyor']), heroId],
+      activeCharacters: [...(prev.activeCharacters ?? ['aarav_surveyor']), heroId],
+      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: 1 },
+    }));
+  };
+
+  const handleHeroUpgrade = (heroId: string) => {
+    const def = CHARACTER_MAP[heroId];
+    if (!def || !unlockedChars.includes(heroId)) return;
+    const lv = charLevels[heroId] || 1;
+    if (lv >= def.maxLevel) return;
+    const cost = getCharacterUpgradeCost(def, lv);
+    if (state.coins < cost) return;
+    setState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      xp: prev.xp + 35 * lv,
+      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: lv + 1 },
+    }));
+  };
 
   const readyCount = useMemo(() => {
     void tick;
@@ -145,7 +246,7 @@ export default function KittaTownGamePage() {
       if (existing && !selectedBuildId) {
         const def = BUILDING_MAP[existing.buildingId];
         if (def && isTileReady(existing, now)) {
-          const earned = getCycleIncome(def, existing.level, state.districtId);
+          const earned = calcEarned(existing.buildingId, existing.level);
           setState((prev) => ({
             ...prev,
             coins: prev.coins + earned,
@@ -199,7 +300,7 @@ export default function KittaTownGamePage() {
     const nextTiles = state.tiles.map((t) => {
       const def = BUILDING_MAP[t.buildingId];
       if (def && isTileReady(t, now)) {
-        const amt = getCycleIncome(def, t.level, state.districtId);
+        const amt = calcEarned(t.buildingId, t.level);
         totalEarned += amt;
         collected++;
         pushFloat(t.x, t.y, `+₹${amt}`, '#fde047');
@@ -220,7 +321,7 @@ export default function KittaTownGamePage() {
   const handleUpgrade = () => {
     if (!selectedTile || !selectedDef || !selectedDef.upgradable) return;
     if (selectedTile.level >= selectedDef.maxLevel) return;
-    const cost = getUpgradeCost(selectedDef, selectedTile.level);
+    const cost = calcUpgradeCost(selectedTile.buildingId, selectedTile.level);
     if (state.coins < cost) {
       pushFloat(selectedTile.x, selectedTile.y, `Need ₹${cost}`, '#f87171');
       return;
@@ -311,6 +412,8 @@ export default function KittaTownGamePage() {
           districtId={state.districtId}
           globalSkin={state.globalSkin}
           tiles={state.tiles}
+          activeCharacters={activeChars}
+          characterLevels={charLevels}
           selectedCell={selectedCell}
           selectedBuildId={selectedBuildId}
           floatingTexts={floatingTexts}
@@ -419,7 +522,7 @@ export default function KittaTownGamePage() {
           <div className="flex items-center gap-3 font-mono text-[11px] text-white/80">
             {selectedDef.incomePerCycle > 0 ? (
               <span className="text-[#ffe8a3] font-bold">
-                ₹{getCycleIncome(selectedDef, selectedTile.level, state.districtId)}/{selectedDef.cycleSeconds}s
+                ₹{calcEarned(selectedTile.buildingId, selectedTile.level)}/{selectedDef.cycleSeconds}s
               </span>
             ) : null}
             <span className="text-emerald-300">+{selectedDef.beauty * selectedTile.level} beauty</span>
@@ -454,7 +557,7 @@ export default function KittaTownGamePage() {
                 className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#f3cb68] text-[#102116] px-2.5 py-2 font-mono text-[10px] font-extrabold uppercase tracking-wider hover:bg-[#ffe599] transition-colors"
               >
                 <ArrowUpCircle size={13} />
-                <span>Upgrade ₹{getUpgradeCost(selectedDef, selectedTile.level)}</span>
+                <span>Upgrade ₹{calcUpgradeCost(selectedTile.buildingId, selectedTile.level)}</span>
               </button>
             ) : selectedDef.upgradable ? (
               <span className="flex-1 text-center font-mono text-[10px] font-bold uppercase text-emerald-300">
@@ -482,6 +585,7 @@ export default function KittaTownGamePage() {
             {(
               [
                 { id: 'build', label: 'Build', icon: Hammer },
+                { id: 'heroes', label: 'Heroes', icon: Users, badge: activeChars.length },
                 { id: 'skins', label: 'Skins', icon: Palette },
                 { id: 'quests', label: 'Quests', icon: Trophy, badge: claimableQuests },
                 { id: 'districts', label: 'Districts', icon: MapPin },
@@ -555,6 +659,81 @@ export default function KittaTownGamePage() {
                             : `+${b.beauty} beauty`}
                         </p>
                       </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {tab === 'heroes' ? (
+                <div className="flex gap-2.5 min-w-max">
+                  {CHARACTERS.map((hero) => {
+                    const unlocked = unlockedChars.includes(hero.id);
+                    const deployed = activeChars.includes(hero.id);
+                    const lv = charLevels[hero.id] || 1;
+                    const upgCost = getCharacterUpgradeCost(hero, lv);
+                    const rarity = RARITY_STYLE[hero.rarity];
+                    const canBuy = state.coins >= hero.unlockCost;
+                    const canUpg = state.coins >= upgCost && lv < hero.maxLevel;
+                    return (
+                      <div
+                        key={hero.id}
+                        className={`w-[172px] shrink-0 rounded-2xl border-2 bg-gradient-to-b p-2.5 flex flex-col gap-1.5 shadow-xl ${rarity.border} ${rarity.bg}`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-black tracking-wider ${rarity.badge}`}>
+                            {rarity.label}
+                          </span>
+                          <span className="font-mono text-[10px] font-extrabold text-[#ffe8a3]">
+                            {unlocked ? `LV ${lv}` : `₹${hero.unlockCost}`}
+                          </span>
+                        </div>
+
+                        <HeroCardPortrait hero={hero} />
+
+                        <div className="text-center">
+                          <p className="text-xs font-extrabold text-white leading-tight">{hero.name}</p>
+                          <p className="font-mono text-[9px] text-white/65">{hero.nepaliTitle} · {hero.role}</p>
+                        </div>
+
+                        <div className="rounded-lg bg-black/35 border border-white/10 px-2 py-1 text-center font-mono text-[9.5px] font-bold text-emerald-300">
+                          {hero.perkLabel}
+                        </div>
+
+                        <div className="flex items-center gap-1 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleHeroUnlockOrToggle(hero.id)}
+                            disabled={!unlocked && !canBuy}
+                            className={`flex-1 rounded-lg px-2 py-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider transition-colors ${
+                              !unlocked
+                                ? canBuy
+                                  ? 'bg-[#f3cb68] text-[#102116] hover:bg-[#ffe599]'
+                                  : 'bg-white/10 text-white/40 cursor-not-allowed'
+                                : deployed
+                                  ? 'bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/35'
+                                  : 'bg-white/15 border border-white/25 text-white hover:border-[#f3cb68]'
+                            }`}
+                          >
+                            {!unlocked ? `Unlock ₹${hero.unlockCost}` : deployed ? 'On Map ✓' : 'Deploy'}
+                          </button>
+
+                          {unlocked && lv < hero.maxLevel ? (
+                            <button
+                              type="button"
+                              onClick={() => handleHeroUpgrade(hero.id)}
+                              disabled={!canUpg}
+                              className={`rounded-lg px-2 py-1.5 font-mono text-[9.5px] font-extrabold uppercase transition-colors ${
+                                canUpg
+                                  ? 'bg-[#f3cb68] text-[#102116] hover:bg-[#ffe599]'
+                                  : 'bg-white/10 text-white/35 cursor-not-allowed'
+                              }`}
+                              title={`Upgrade to LV ${lv + 1} for ₹${upgCost}`}
+                            >
+                              ↑₹{upgCost}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>

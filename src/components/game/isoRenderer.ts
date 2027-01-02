@@ -6,6 +6,7 @@ import {
   getTileProgress,
   isTileReady,
 } from '@/lib/game/catalog';
+import { CHARACTER_MAP } from '@/lib/game/characters';
 import type {
   DistrictId,
   FloatingText,
@@ -13,6 +14,7 @@ import type {
   SkinDef,
   SkinId,
 } from '@/lib/game/types';
+import { drawCharacterSprite } from './characterSprite';
 
 export const TILE_W = 86;
 export const TILE_H = 43;
@@ -661,6 +663,8 @@ export interface RenderParams {
   districtId: DistrictId;
   globalSkin: SkinId;
   tiles: PlacedTile[];
+  activeCharacters: string[];
+  characterLevels: Record<string, number>;
   hoverCell: { gx: number; gy: number } | null;
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
@@ -679,6 +683,8 @@ export function renderKittaTown(params: RenderParams): void {
     districtId,
     globalSkin,
     tiles,
+    activeCharacters,
+    characterLevels,
     hoverCell,
     selectedCell,
     selectedBuildId,
@@ -946,26 +952,36 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
-  // Tiny animated townsfolk strolling along placed stone paths
-  const pathTiles = tiles.filter((t) => t.buildingId === 'path_stone');
-  if (pathTiles.length >= 2) {
-    const walkers = Math.min(3, Math.ceil(pathTiles.length / 2));
-    for (let i = 0; i < walkers; i++) {
-      const idx = Math.floor((timeSec * 0.45 + i * 1.7) % pathTiles.length);
-      const t = pathTiles[idx];
-      const frac = (timeSec * 0.45 + i * 1.7) % 1;
-      const { sx, sy } = gridToIso(t.x + (frac - 0.5) * 0.5, t.y);
-      const hop = Math.abs(Math.sin(timeSec * 8 + i * 2)) * 2.2;
-      // Body
-      ctx.fillStyle = i % 2 === 0 ? '#a83228' : '#1d4e89';
-      ctx.fillRect(sx - 2.2, sy - 9 - hop, 4.4, 7);
-      // Head
-      ctx.fillStyle = '#f1c27d';
-      ctx.beginPath();
-      ctx.arc(sx, sy - 11.5 - hop, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  // Deployed Hero Characters roaming smoothly across the plot
+  const roamTiles = tiles.filter((t) => t.buildingId === 'path_stone');
+  const fallbackSpots = [
+    { x: 4, y: 5 },
+    { x: 5, y: 5 },
+    { x: 4, y: 6 },
+    { x: 5, y: 6 },
+    { x: 3, y: 5 },
+  ];
+  const heroList = activeCharacters.filter((id) => Boolean(CHARACTER_MAP[id]));
+  heroList.forEach((heroId, i) => {
+    const hero = CHARACTER_MAP[heroId];
+    const lv = characterLevels[heroId] || 1;
+    const pool = roamTiles.length >= 2 ? roamTiles : fallbackSpots;
+    const speed = 0.24 + (i % 3) * 0.04;
+    const raw = timeSec * speed + i * 2.1;
+    const idxA = Math.floor(raw) % pool.length;
+    const idxB = (idxA + 1) % pool.length;
+    const frac = raw - Math.floor(raw);
+    const smooth = frac * frac * (3 - 2 * frac);
+    const a = pool[idxA];
+    const b = pool[idxB];
+    const gx = a.x + (b.x - a.x) * smooth;
+    const gy = a.y + (b.y - a.y) * smooth;
+    const pA = gridToIso(a.x, a.y);
+    const pB = gridToIso(b.x, b.y);
+    const { sx, sy } = gridToIso(gx, gy);
+    const facingRight = pB.sx >= pA.sx;
+    drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, i * 1.9, facingRight);
+  });
 
   // 5) Floating coin / XP popups
   for (const ft of floatingTexts) {
