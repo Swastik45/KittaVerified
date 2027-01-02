@@ -752,83 +752,98 @@ export function renderKittaTown(params: RenderParams): void {
   const district = DISTRICT_MAP[districtId];
   const timeSec = nowMs * 0.001;
 
-  // 1) Warm sunlit Himalayan sky (rich atmospheric depth, NOT flat dark box)
+  // 1) Rich atmospheric Himalayan morning sky
   const isTihar = globalSkin === 'tihar';
   const sky = ctx.createLinearGradient(0, 0, 0, height);
   if (isTihar) {
-    sky.addColorStop(0, '#101935');
-    sky.addColorStop(0.48, '#28345e');
-    sky.addColorStop(1, '#5e4352');
+    sky.addColorStop(0, '#0c142c');
+    sky.addColorStop(0.45, '#1e2c54');
+    sky.addColorStop(0.82, '#47364c');
+    sky.addColorStop(1, '#261e2e');
   } else {
-    sky.addColorStop(0, '#2a5876');
-    sky.addColorStop(0.32, '#6ea1ba');
-    sky.addColorStop(0.62, '#d8d5c2');
-    sky.addColorStop(1, '#31543d');
+    sky.addColorStop(0, '#1f4f6e');
+    sky.addColorStop(0.28, '#4e8ea8');
+    sky.addColorStop(0.56, '#9ec0c7');
+    sky.addColorStop(0.82, '#e3d9c3');
+    sky.addColorStop(1, '#c8bfa6');
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
 
-  // Soft warm sun / moon glow orb
-  const sunX = width * 0.78;
-  const sunY = height * 0.16;
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 140);
-  sunGrad.addColorStop(0, isTihar ? 'rgba(255,244,200,0.9)' : 'rgba(255,246,214,0.85)');
-  sunGrad.addColorStop(0.35, isTihar ? 'rgba(245,190,85,0.26)' : 'rgba(255,220,145,0.32)');
-  sunGrad.addColorStop(1, 'rgba(255,220,145,0)');
+  // Warm diffused sun / moon glow
+  const sunX = width * 0.8;
+  const sunY = height * 0.15;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 220);
+  sunGrad.addColorStop(0, isTihar ? 'rgba(255,244,200,0.85)' : 'rgba(255,248,224,0.85)');
+  sunGrad.addColorStop(0.25, isTihar ? 'rgba(245,190,85,0.28)' : 'rgba(255,222,150,0.34)');
+  sunGrad.addColorStop(1, 'rgba(255,222,150,0)');
   ctx.fillStyle = sunGrad;
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 140, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 220, 0, Math.PI * 2);
   ctx.fill();
 
-  // Gentle drifting stylized clouds
+  // Layered feathered clouds (warm sunlit tops, cool soft undersides)
   for (let i = 0; i < 4; i++) {
-    const cx = ((timeSec * (8 + i * 2) + i * width * 0.29) % (width + 220)) - 110;
-    const cy = height * (0.09 + (i % 3) * 0.065);
-    ctx.fillStyle = isTihar ? 'rgba(255,224,180,0.08)' : 'rgba(255,250,238,0.42)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 52 + i * 8, 14, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx - 22, cy + 5, 32, 10, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 26, cy + 4, 34, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const cx = ((timeSec * (5 + i * 1.4) + i * width * 0.31) % (width + 320)) - 160;
+    const cy = height * (0.09 + (i % 3) * 0.06);
+    const s = 0.85 + (i % 2) * 0.35;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    ctx.fillStyle = isTihar ? 'rgba(195,205,235,0.08)' : 'rgba(255,252,244,0.38)';
+    for (const [ox, oy, rx, ry] of [
+      [-34, 6, 34, 11],
+      [-10, -2, 30, 15],
+      [18, -4, 34, 16],
+      [42, 6, 30, 11],
+      [6, 10, 56, 10],
+    ]) {
+      ctx.beginPath();
+      ctx.ellipse(ox, oy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
-  // 3-layer atmospheric Himalayan mountain range
-  // Layer 1: snow-capped peaks
-  ctx.fillStyle = isTihar ? 'rgba(205,215,240,0.22)' : 'rgba(250,247,238,0.72)';
-  ctx.beginPath();
-  ctx.moveTo(0, height * 0.44);
-  ctx.lineTo(width * 0.14, height * 0.22);
-  ctx.lineTo(width * 0.28, height * 0.34);
-  ctx.lineTo(width * 0.46, height * 0.18);
-  ctx.lineTo(width * 0.62, height * 0.32);
-  ctx.lineTo(width * 0.81, height * 0.2);
-  ctx.lineTo(width, height * 0.35);
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.closePath();
-  ctx.fill();
+  // Soft organic Himalayan ridge helper (faceted sunlit + shaded alpine slopes)
+  const drawRidge = (
+    baseY: number,
+    amp: number,
+    freq: number,
+    phase: number,
+    fillLeft: string,
+    mistAlpha: number
+  ) => {
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    const steps = 42;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const x = u * width;
+      const n =
+        Math.sin(u * freq + phase) * 0.52 +
+        Math.sin(u * freq * 2.13 + phase * 1.7) * 0.28 +
+        Math.sin(u * freq * 4.3 + phase * 0.6) * 0.14;
+      const y = baseY - (n * 0.5 + 0.5) * amp;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fillStyle = fillLeft;
+    ctx.fill();
 
-  // Layer 2: hazy blue-green mid hills
-  ctx.fillStyle = isTihar ? 'rgba(30,42,72,0.55)' : 'rgba(72,118,116,0.45)';
-  ctx.beginPath();
-  ctx.moveTo(0, height * 0.48);
-  ctx.quadraticCurveTo(width * 0.22, height * 0.32, width * 0.48, height * 0.44);
-  ctx.quadraticCurveTo(width * 0.76, height * 0.3, width, height * 0.46);
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.closePath();
-  ctx.fill();
+    // Aerial haze blending base into valley mist
+    const mist = ctx.createLinearGradient(0, baseY - amp * 0.4, 0, baseY + height * 0.22);
+    mist.addColorStop(0, 'rgba(227,217,195,0)');
+    mist.addColorStop(1, isTihar ? `rgba(38,30,52,${mistAlpha})` : `rgba(227,217,195,${mistAlpha})`);
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, baseY - amp * 0.4, width, height * 0.35);
+  };
 
-  // Layer 3: deep verdant foothills
-  ctx.fillStyle = isTihar ? 'rgba(18,32,28,0.75)' : 'rgba(42,84,56,0.55)';
-  ctx.beginPath();
-  ctx.moveTo(0, height * 0.58);
-  ctx.quadraticCurveTo(width * 0.32, height * 0.46, width * 0.65, height * 0.56);
-  ctx.quadraticCurveTo(width * 0.88, height * 0.48, width, height * 0.6);
-  ctx.lineTo(width, height);
-  ctx.lineTo(0, height);
-  ctx.closePath();
-  ctx.fill();
+  drawRidge(height * 0.36, height * 0.17, 9.5, 0.8, isTihar ? '#334268' : '#b7ccd4', 0.52);
+  drawRidge(height * 0.43, height * 0.13, 7.2, 2.4, isTihar ? '#263452' : '#6c929c', 0.48);
+  drawRidge(height * 0.52, height * 0.11, 5.8, 4.1, isTihar ? '#1c2938' : '#4a7060', 0.4);
+  drawRidge(height * 0.63, height * 0.1, 4.6, 1.3, isTihar ? '#152420' : '#355740', 0.25);
 
   // Subtle soaring mountain birds
   ctx.strokeStyle = isTihar ? 'rgba(255,235,190,0.45)' : 'rgba(30,48,38,0.45)';
@@ -922,8 +937,8 @@ export function renderKittaTown(params: RenderParams): void {
       drawDiamond(ctx, sx, sy);
       ctx.fillStyle = (gx + gy) % 2 === 0 ? district.groundA : district.groundB;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(18, 48, 26, 0.13)';
-      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(22, 54, 28, 0.065)';
+      ctx.lineWidth = 0.75;
       ctx.stroke();
 
       // Tiny wildflower / grass blade accents on empty ground so plot feels lush
