@@ -171,6 +171,30 @@ export default function KittaTownCanvas({
       return null;
     };
 
+    // Hit-test the FULL visual building sprite (roof, walls, doorway) front-to-back!
+    const findBuildingSpriteAt = (clientX: number, clientY: number) => {
+      const p = propsRef.current;
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const zoom = camRef.current.zoom;
+      const solids = p.tiles
+        .filter((t) => t.buildingId !== 'path_stone')
+        .sort((a, b) => (b.x + b.y) - (a.x + a.y) || b.x - a.x);
+      for (const t of solids) {
+        const iso = gridToIso(t.x, t.y);
+        const sx = (iso.sx - centerIso.sx) * zoom + rect.width * 0.5 + camRef.current.x;
+        const sy = (iso.sy - centerIso.sy) * zoom + rect.height * 0.43 + camRef.current.y;
+        const halfW = (t.buildingId === 'orchard' ? 38 : 34) * zoom;
+        const topY = sy - (t.buildingId === 'orchard' ? 42 : t.buildingId === 'stupa' ? 76 : 64) * zoom;
+        const botY = sy + 18 * zoom;
+        if (px >= sx - halfW && px <= sx + halfW && py >= topY && py <= botY) {
+          return { gx: t.x, gy: t.y };
+        }
+      }
+      return null;
+    };
+
     const pointers = new Map<number, { x: number; y: number }>();
     let dragging = false;
     let paintingPath = false;
@@ -221,7 +245,10 @@ export default function KittaTownCanvas({
         paintingPath = p.selectedBuildId === 'path_stone' || p.isSellMode;
         paintedKeys.clear();
         if (paintingPath) {
-          const cell = screenToCell(e.clientX, e.clientY);
+          const cell =
+          (!p.selectedBuildId || p.selectedBuildId === 'path_stone'
+            ? findBuildingSpriteAt(e.clientX, e.clientY)
+            : null) || screenToCell(e.clientX, e.clientY);
           if (cell) {
             // If clicking a non-path building while Stone Path is active, don't paint road on it!
             const hitBuilding =
@@ -237,16 +264,17 @@ export default function KittaTownCanvas({
             }
           }
         } else if (!p.selectedBuildId && !p.isMovingBuilding) {
-          const startCell = screenToCell(e.clientX, e.clientY);
+          // Check full building sprite (roof/walls/base) for instant selected drag or quick hold-to-lift!
+          const startCell = findBuildingSpriteAt(e.clientX, e.clientY) || screenToCell(e.clientX, e.clientY);
           if (startCell) {
             const hasTile = p.tiles.some((t) => t.x === startCell.gx && t.y === startCell.gy);
             if (hasTile) {
-              // If this building is ALREADY selected, drag immediately without waiting!
+              // If this building is ALREADY selected, lift & drag immediately!
               if (p.selectedCell && p.selectedCell.gx === startCell.gx && p.selectedCell.gy === startCell.gy) {
                 dragMoveFrom = startCell;
                 hoverRef.current = startCell;
               } else {
-                // Otherwise, quick 240ms hold picks up any building to drag & drop
+                // Otherwise, quick 200ms hold lifts any building to drag & drop live!
                 holdTimer = setTimeout(() => {
                   if (dragging && movedDist < 12) {
                     dragMoveFrom = startCell;
@@ -255,7 +283,7 @@ export default function KittaTownCanvas({
                       navigator.vibrate(25);
                     }
                   }
-                }, 240);
+                }, 200);
               }
             }
           }
@@ -376,7 +404,10 @@ export default function KittaTownCanvas({
           }
         }
 
-        const cell = screenToCell(e.clientX, e.clientY);
+        const cell =
+          (!p.selectedBuildId || p.selectedBuildId === 'path_stone'
+            ? findBuildingSpriteAt(e.clientX, e.clientY)
+            : null) || screenToCell(e.clientX, e.clientY);
         if (cell) {
           // Make clicks on the map matter! Nudge closest hero to wave & walk toward your click
           if (!p.selectedBuildId && !p.isMovingBuilding && !p.isSellMode) {
@@ -590,6 +621,7 @@ export default function KittaTownCanvas({
           p.selectedBuildId ||
           (p.isMovingBuilding || dragMoveFrom ? '__moving__' : null) ||
           (p.isSellMode ? '__selling__' : null),
+        draggingTile: dragMoveFrom,
         floatingTexts: p.floatingTexts,
         nowMs: Date.now(),
       });

@@ -794,6 +794,7 @@ export interface RenderParams {
   hoverCell: { gx: number; gy: number } | null;
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
+  draggingTile?: { gx: number; gy: number } | null;
   floatingTexts: FloatingText[];
   nowMs: number;
 }
@@ -994,6 +995,7 @@ export function renderKittaTown(params: RenderParams): void {
     hoverCell,
     selectedCell,
     selectedBuildId,
+    draggingTile = null,
     floatingTexts,
     nowMs,
   } = params;
@@ -1490,9 +1492,11 @@ export function renderKittaTown(params: RenderParams): void {
       }
     }
 
+    const isLifted = Boolean(draggingTile && draggingTile.gx === tile.x && draggingTile.gy === tile.y);
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(scaleX, scaleY);
+    if (isLifted) ctx.globalAlpha = 0.25;
     drawBuilding(ctx, 0, 0, tile, skin, timeSec);
     ctx.restore();
 
@@ -1508,6 +1512,39 @@ export function renderKittaTown(params: RenderParams): void {
         ctx.fillStyle = '#6ad84c';
         ctx.fillRect(sx - bw * 0.5, sy + 16, bw * pct, 3.5);
       }
+    }
+  }
+
+  // 4b) Lifted building floating under cursor/finger during live drag-and-drop!
+  if (draggingTile && hoverCell) {
+    const liftedTile = tiles.find((t) => t.x === draggingTile.gx && t.y === draggingTile.gy);
+    if (liftedTile) {
+      const { sx, sy } = gridToIso(hoverCell.gx, hoverCell.gy);
+      const isSame = hoverCell.gx === draggingTile.gx && hoverCell.gy === draggingTile.gy;
+      const blocked = !isSame && tileLookup.has(`${hoverCell.gx},${hoverCell.gy}`);
+      const skin = SKIN_MAP[liftedTile.skinId || globalSkin] || SKIN_MAP.classic;
+
+      // Glowing green/red snap footprint diamond
+      drawDiamond(ctx, sx, sy, TILE_W - 1, TILE_H - 1);
+      ctx.fillStyle = blocked ? 'rgba(220, 62, 48, 0.36)' : 'rgba(98, 224, 92, 0.36)';
+      ctx.fill();
+      ctx.strokeStyle = blocked ? '#ff6f61' : '#86f073';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Soft lifted drop shadow on ground
+      ctx.fillStyle = 'rgba(12, 24, 12, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(sx + 4, sy + 4, 34, 14, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Floating sprite lifted off the ground at 1.08x scale
+      ctx.save();
+      ctx.translate(sx, sy - 18);
+      ctx.scale(1.08, 1.08);
+      ctx.globalAlpha = blocked ? 0.65 : 0.94;
+      drawBuilding(ctx, 0, 0, liftedTile, skin, timeSec);
+      ctx.restore();
     }
   }
 
