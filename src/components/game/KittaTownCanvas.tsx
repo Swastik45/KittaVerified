@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { GRID_SIZE } from '@/lib/game/catalog';
 import type { DistrictId, FloatingText, PlacedTile, SkinId } from '@/lib/game/types';
 import { isoToGrid, renderKittaTown } from './isoRenderer';
+import { preloadAllBuildingSprites } from './spriteCache';
 
 interface KittaTownCanvasProps {
   districtId: DistrictId;
@@ -61,6 +62,8 @@ export default function KittaTownCanvas({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    preloadAllBuildingSprites();
 
     // Fit nicely on phones on first mount
     if (window.innerWidth < 640) {

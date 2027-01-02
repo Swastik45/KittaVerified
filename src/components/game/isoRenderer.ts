@@ -15,6 +15,7 @@ import type {
   SkinId,
 } from '@/lib/game/types';
 import { drawCharacterSprite } from './characterSprite';
+import { getBuildingSprite, preloadAllBuildingSprites } from './spriteCache';
 
 export const TILE_W = 86;
 export const TILE_H = 43;
@@ -419,6 +420,62 @@ function drawBuilding(
 ) {
   const level = tile.level;
   const hBoost = (level - 1) * 9;
+
+  // Use real hand-painted transparent PNG sprite when available!
+  const sprite = getBuildingSprite(tile.buildingId);
+  if (sprite) {
+    const levelScale = 1 + (level - 1) * 0.06;
+    const isPine = tile.buildingId === 'pine_tree';
+    const isOrchard = tile.buildingId === 'orchard';
+    const baseW = isPine ? 68 : isOrchard ? 94 : tile.buildingId === 'stupa' ? 104 : 98;
+    const drawW = baseW * levelScale;
+    const aspect = sprite.naturalHeight / Math.max(1, sprite.naturalWidth);
+    const drawH = drawW * aspect;
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(12, 26, 16, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 2, cy + 4, isPine ? 20 : 34, isPine ? 9 : 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle wind sway for pine trees
+    const sway = isPine ? Math.sin(timeSec * 1.4 + tile.x * 1.1 + tile.y * 0.7) * 2.2 : 0;
+
+    // Tihar festival glow halo
+    if (skin.id === 'tihar' && !isPine && !isOrchard) {
+      const g = ctx.createRadialGradient(cx, cy - drawH * 0.38, 6, cx, cy - drawH * 0.38, 52);
+      g.addColorStop(0, 'rgba(255, 195, 45, 0.38)');
+      g.addColorStop(1, 'rgba(255, 195, 45, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy - drawH * 0.38, 52, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const offsetY = isOrchard ? 18 : 24;
+    ctx.save();
+    ctx.drawImage(sprite, cx - drawW * 0.5 + sway, cy - drawH + offsetY, drawW, drawH);
+    ctx.restore();
+
+    if (skin.id === 'tihar' && !isPine && !isOrchard) {
+      drawTiharLights(ctx, cx, cy - drawH * 0.45, 50, timeSec);
+    }
+
+    // Upgrade star pips beneath sprite
+    if (level > 1) {
+      for (let i = 0; i < level; i++) {
+        const px = cx - (level - 1) * 4.5 + i * 9;
+        ctx.fillStyle = '#f5cb5c';
+        ctx.strokeStyle = '#2a1a0d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(px, cy + 16, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    return;
+  }
 
   switch (tile.buildingId) {
     case 'path_stone': {

@@ -643,17 +643,32 @@ export default function KittaTownGamePage() {
                               : 'border-white/10 bg-white/[0.02] opacity-55'
                         }`}
                       >
+                        <div className="h-14 w-full flex items-center justify-center mb-1.5">
+                          {b.id !== 'path_stone' && b.id !== 'solar_grid' ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={`/game/buildings/${b.id}.png`}
+                              alt={b.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-14 w-14 object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]"
+                            />
+                          ) : (
+                            <span
+                              className="h-8 w-8 rounded-xl border border-white/25 shadow-inner flex items-center justify-center text-xs font-bold text-white"
+                              style={{ backgroundColor: b.accent }}
+                            >
+                              {b.id === 'path_stone' ? '⊞' : '☀'}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center justify-between gap-1">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: b.accent }}
-                          />
-                          <span className="font-mono text-[10px] font-bold text-[#ffe8a3]">
+                          <span className="text-[11px] font-bold text-white truncate">{b.name}</span>
+                          <span className="font-mono text-[10px] font-bold text-[#ffe8a3] shrink-0">
                             ₹{b.cost}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-[11px] font-bold text-white truncate">{b.name}</p>
-                        <p className="font-mono text-[9px] text-emerald-300/90 truncate">
+                        <p className="font-mono text-[9px] text-emerald-300/90 truncate mt-0.5">
                           {b.incomePerCycle > 0
                             ? `+₹${b.incomePerCycle}/${b.cycleSeconds}s`
                             : `+${b.beauty} beauty`}
