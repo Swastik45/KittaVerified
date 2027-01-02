@@ -4,6 +4,7 @@ import {
   GRID_SIZE,
   SKIN_MAP,
   getTileProgress,
+  getTileSynergy,
   isTileReady,
 } from '@/lib/game/catalog';
 import { CHARACTER_MAP } from '@/lib/game/characters';
@@ -1564,6 +1565,30 @@ export function renderKittaTown(params: RenderParams): void {
       ctx.globalAlpha = blocked ? 0.72 : 1;
       drawBuilding(ctx, 0, 0, liftedTile, skin, timeSec);
       ctx.restore();
+
+      // Live spatial synergy preview pill while dragging (so every placement decision matters!)
+      if (!blocked) {
+        const simulated = tiles
+          .filter((t) => !(t.x === liftedTile.x && t.y === liftedTile.y))
+          .concat([{ ...liftedTile, x: hoverCell.gx, y: hoverCell.gy }]);
+        const syn = getTileSynergy({ ...liftedTile, x: hoverCell.gx, y: hoverCell.gy }, simulated);
+        const label = syn.mult > 1 ? `${syn.mult.toFixed(2).replace(/\.00$/, '')}× BOOST` : syn.roadConnected ? '1× OK' : 'NO ROAD (0.65×)';
+        ctx.save();
+        ctx.font = 'bold 10px monospace';
+        const tw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = syn.mult > 1 ? '#1e5b1e' : syn.roadConnected ? '#3b2b18' : '#7f1d1d';
+        ctx.strokeStyle = syn.mult > 1 ? '#86f073' : syn.roadConnected ? '#ffe27a' : '#fca5a5';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(sx - tw * 0.5, sy - 66, tw, 18, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff9e6';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, sx, sy - 56.5);
+        ctx.restore();
+      }
     }
   }
 

@@ -18,6 +18,20 @@ export interface BuildingDef {
   accent: string;
   upgradable: boolean;
   maxLevel: number;
+  energyDelta?: number; // + generated, - consumed
+  unlockLevel?: number; // player LV required to build new copies
+}
+
+export interface ActiveOrder {
+  id: number;
+  customerName: string;
+  buildingId: string;
+  itemLabel: string;
+  targetCount: number;
+  progress: number;
+  rewardCoins: number;
+  rewardXp: number;
+  expiresAt: number;
 }
 
 export interface SkinDef {

@@ -1,4 +1,5 @@
 import type {
+  ActiveOrder,
   BuildingDef,
   DistrictDef,
   DistrictId,
@@ -26,6 +27,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#d97706',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: -1,
+    unlockLevel: 1,
   },
   {
     id: 'momo_shop',
@@ -41,6 +44,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#dc2626',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: -2,
+    unlockLevel: 1,
   },
   {
     id: 'newari_home',
@@ -56,6 +61,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#a83228',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: -1,
+    unlockLevel: 1,
   },
   {
     id: 'homestay',
@@ -71,6 +78,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#0284c7',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: -2,
+    unlockLevel: 3,
   },
   {
     id: 'orchard',
@@ -86,6 +95,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#16a34a',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: 0,
+    unlockLevel: 1,
   },
   {
     id: 'stupa',
@@ -101,6 +112,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#e6b35a',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: 0,
+    unlockLevel: 4,
   },
   {
     id: 'solar_grid',
@@ -116,6 +129,8 @@ export const BUILDINGS: BuildingDef[] = [
     accent: '#2563eb',
     upgradable: true,
     maxLevel: 5,
+    energyDelta: 6,
+    unlockLevel: 2,
   },
   {
     id: 'path_stone',
@@ -384,4 +399,113 @@ export function getLevelProgress(xp: number): {
 
 export function getLevelRewardCoins(newLevel: number): number {
   return Math.max(100, newLevel * 120);
+}
+
+/** Real spatial strategy: road connection + neighboring building synergies! */
+export function getTileSynergy(
+  tile: PlacedTile,
+  allTiles: PlacedTile[]
+): { mult: number; roadConnected: boolean; tags: string[] } {
+  const def = BUILDING_MAP[tile.buildingId];
+  if (!def || def.incomePerCycle <= 0) {
+    return { mult: 1, roadConnected: true, tags: [] };
+  }
+
+  let mult = 1;
+  const tags: string[] = [];
+  let roadConnected = false;
+  let hasStupa = false;
+  let hasOrchard = false;
+  let hasSolar = false;
+  let hasCrowd = false;
+
+  for (const other of allTiles) {
+    if (other.x === tile.x && other.y === tile.y) continue;
+    const dist = Math.abs(other.x - tile.x) + Math.abs(other.y - tile.y);
+    if (other.buildingId === 'path_stone' && dist === 1) roadConnected = true;
+    if (other.buildingId === 'stupa' && dist <= 2) hasStupa = true;
+    if (other.buildingId === 'orchard' && dist === 1) hasOrchard = true;
+    if (other.buildingId === 'solar_grid' && dist <= 2) hasSolar = true;
+    if (
+      (other.buildingId === 'newari_home' || other.buildingId === 'homestay') &&
+      dist === 1
+    ) {
+      hasCrowd = true;
+    }
+  }
+
+  if (def.category === 'shop' || def.category === 'home') {
+    if (!roadConnected) {
+      mult *= 0.65;
+      tags.push('No Road -35%');
+    } else {
+      tags.push('Road ✓');
+    }
+  }
+  if (hasStupa && tile.buildingId !== 'stupa') {
+    mult *= 1.3;
+    tags.push('Stupa +30%');
+  }
+  if (hasOrchard && def.category === 'shop' && tile.buildingId !== 'orchard') {
+    mult *= 1.2;
+    tags.push('Fresh +20%');
+  }
+  if (hasSolar && tile.buildingId !== 'solar_grid') {
+    mult *= 1.25;
+    tags.push('Solar +25%');
+  }
+  if (hasCrowd && def.category === 'shop') {
+    mult *= 1.15;
+    tags.push('Crowd +15%');
+  }
+
+  return { mult: Math.round(mult * 100) / 100, roadConnected, tags };
+}
+
+/** Town-wide clean energy balance from Solar Roofs vs shops/homes */
+export function getTownPowerBalance(tiles: PlacedTile[]): {
+  produced: number;
+  used: number;
+  balance: number;
+  bonusActive: boolean;
+} {
+  let produced = 0;
+  let used = 0;
+  for (const t of tiles) {
+    const def = BUILDING_MAP[t.buildingId];
+    if (!def || !def.energyDelta) continue;
+    if (def.energyDelta > 0) produced += def.energyDelta * t.level;
+    else used += Math.abs(def.energyDelta);
+  }
+  const balance = produced - used;
+  return { produced, used, balance, bonusActive: produced > 0 && balance >= 0 };
+}
+
+const ORDER_CUSTOMERS = ['Aarav', 'Maya Didi', 'Bikram', 'Sita', 'Capt. Veer', 'Kiran', 'Anjali'];
+const ORDER_ITEMS: Record<string, string> = {
+  chiya_stall: 'Chiya',
+  momo_shop: 'Momo',
+  orchard: 'Fruit Box',
+  newari_home: 'Courtyard Rent',
+  homestay: 'Guest Stay',
+};
+
+export function generateOrder(tiles: PlacedTile[], seq: number, nowMs: number): ActiveOrder | null {
+  const eligible = tiles.filter((t) => ORDER_ITEMS[t.buildingId]);
+  if (eligible.length === 0) return null;
+  const pick = eligible[Math.floor(Math.random() * eligible.length)];
+  const def = BUILDING_MAP[pick.buildingId];
+  const targetCount = pick.buildingId === 'chiya_stall' || pick.buildingId === 'momo_shop' ? 2 : 1;
+  const rewardCoins = Math.round((def?.incomePerCycle || 25) * targetCount * 1.85 + 25);
+  return {
+    id: seq,
+    customerName: ORDER_CUSTOMERS[seq % ORDER_CUSTOMERS.length],
+    buildingId: pick.buildingId,
+    itemLabel: ORDER_ITEMS[pick.buildingId],
+    targetCount,
+    progress: 0,
+    rewardCoins,
+    rewardXp: 35 + targetCount * 15,
+    expiresAt: nowMs + 90_000,
+  };
 }

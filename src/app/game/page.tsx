@@ -41,11 +41,14 @@ import {
   SKINS,
   SKIN_MAP,
   createInitialGameState,
+  generateOrder,
   getCycleIncome,
   getLevelProgress,
   getLevelRewardCoins,
   getPlayerLevel,
+  getTileSynergy,
   getTotalBeauty,
+  getTownPowerBalance,
   getUpgradeCost,
   isTileReady,
 } from '@/lib/game/catalog';
@@ -57,6 +60,7 @@ import {
   setGameMuted,
 } from '@/lib/game/gameAudio';
 import type {
+  ActiveOrder,
   DistrictId,
   FloatingText,
   FlyingCoin,
@@ -123,6 +127,9 @@ export default function KittaTownGamePage() {
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [levelUpPopup, setLevelUpPopup] = useState<{ level: number; reward: number } | null>(null);
   const [offlinePopup, setOfflinePopup] = useState<{ coins: number; minutes: number } | null>(null);
+  const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(null);
+  const [orderStreak, setOrderStreak] = useState(0);
+  const orderSeqRef = useRef(1);
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
   const [particles, setParticles] = useState<GameParticle[]>([]);
   const [flyingCoins, setFlyingCoins] = useState<FlyingCoin[]>([]);
@@ -302,17 +309,64 @@ export default function KittaTownGamePage() {
     [activeChars, charLevels]
   );
 
+  const power = useMemo(() => getTownPowerBalance(state.tiles), [state.tiles]);
+
+  // Spawn & refresh live Customer Orders (keeps active gameplay flowing!)
+  useEffect(() => {
+    if (!hydrated) return;
+    const now = Date.now();
+    if (!activeOrder || now >= activeOrder.expiresAt) {
+      if (activeOrder && now >= activeOrder.expiresAt && orderStreak > 0) {
+        setOrderStreak(0);
+      }
+      const next = generateOrder(state.tiles, orderSeqRef.current++, now);
+      if (next) setActiveOrder(next);
+    }
+  }, [hydrated, tick, activeOrder, orderStreak, state.tiles]);
+
   const calcEarned = useCallback(
-    (buildingId: string, lv: number) => {
+    (buildingId: string, lv: number, tileObj?: { x: number; y: number }) => {
       const def = BUILDING_MAP[buildingId];
       if (!def) return 0;
       let amt = getCycleIncome(def, lv, state.districtId) * heroMults.allMult;
       if (def.category === 'shop') amt *= heroMults.shopMult;
       if (def.id === 'chiya_stall' || def.id === 'momo_shop') amt *= heroMults.stallMult;
       if (def.id === 'stupa' || def.id === 'orchard') amt *= heroMults.stupaOrchardMult;
+      if (tileObj) {
+        const syn = getTileSynergy(
+          { x: tileObj.x, y: tileObj.y, buildingId, level: lv, lastCollectedAt: 0 },
+          state.tiles
+        );
+        amt *= syn.mult;
+      }
+      if (power.bonusActive && def.category === 'shop') amt *= 1.15;
       return Math.round(amt);
     },
-    [state.districtId, heroMults]
+    [state.districtId, state.tiles, heroMults, power.bonusActive]
+  );
+
+  const advanceOrder = useCallback(
+    (buildingId: string) => {
+      setActiveOrder((prev) => {
+        if (!prev || prev.buildingId !== buildingId) return prev;
+        const nextProg = prev.progress + 1;
+        if (nextProg >= prev.targetCount) {
+          const streakMult = 1 + Math.min(orderStreak, 5) * 0.2;
+          const bonusCoins = Math.round(prev.rewardCoins * streakMult);
+          playUpgradeSound();
+          setOrderStreak((s) => s + 1);
+          setState((st) => ({
+            ...st,
+            coins: st.coins + bonusCoins,
+            xp: st.xp + prev.rewardXp,
+          }));
+          pushFloat(6.5, 6.5, `ORDER +रू ${bonusCoins}!`, '#86f073');
+          return null;
+        }
+        return { ...prev, progress: nextProg };
+      });
+    },
+    [orderStreak, pushFloat]
   );
 
   const calcUpgradeCost = useCallback(
@@ -410,7 +464,7 @@ export default function KittaTownGamePage() {
         const def = BUILDING_MAP[existing.buildingId];
         if (def && isTileReady(existing, now)) {
           placeAnimsRef.current.set(`${gx},${gy}`, now);
-          const earned = calcEarned(existing.buildingId, existing.level);
+          const earned = calcEarned(existing.buildingId, existing.level, existing);
           setState((prev) => ({
             ...prev,
             coins: prev.coins + earned,
@@ -420,6 +474,7 @@ export default function KittaTownGamePage() {
               t.x === gx && t.y === gy ? { ...t, lastCollectedAt: now } : t
             ),
           }));
+          advanceOrder(existing.buildingId);
           playCoinSound();
           spawnBurst(gx, gy, 'sparkle');
           launchFlyingCoin(screenX, screenY);
@@ -527,9 +582,10 @@ export default function KittaTownGamePage() {
     const nextTiles = state.tiles.map((t) => {
       const def = BUILDING_MAP[t.buildingId];
       if (def && isTileReady(t, now)) {
-        const amt = calcEarned(t.buildingId, t.level);
+        const amt = calcEarned(t.buildingId, t.level, t);
         totalEarned += amt;
         collected++;
+        advanceOrder(t.buildingId);
         spawnBurst(t.x, t.y, 'sparkle');
         pushFloat(t.x, t.y, `+रू ${amt}`, '#ffe585');
         return { ...t, lastCollectedAt: now };
@@ -771,6 +827,15 @@ export default function KittaTownGamePage() {
               </span>
             </div>
 
+            <div
+              className="hidden sm:flex items-center gap-1 pl-2 border-l-2 border-white/15"
+              title={`Power: ${power.produced} produced / ${power.used} used`}
+            >
+              <span className={`text-xs font-black coc-outline-sm tabular-nums ${power.bonusActive ? 'text-[#fde047]' : power.balance < 0 ? 'text-[#fca5a5]' : 'text-[#e5e7eb]'}`}>
+                ⚡ {power.balance >= 0 ? `+${power.balance}` : power.balance}
+              </span>
+            </div>
+
             <div className="hidden sm:flex items-center gap-1 pl-2 border-l-2 border-white/15">
               <Sparkles size={14} className="text-[#86e05c]" />
               <span className="text-xs font-black text-[#c7f5ab] coc-outline-sm tabular-nums">
@@ -831,6 +896,33 @@ export default function KittaTownGamePage() {
         </div>
       </header>
 
+      {/* Active Customer Order Pill — gives an immediate active goal + combo streak! */}
+      {activeOrder && !selectedBuildId && !movingFrom && !sellMode ? (() => {
+        const remSec = Math.max(0, Math.ceil((activeOrder.expiresAt - Date.now()) / 1000));
+        const pct = Math.min(100, (activeOrder.progress / activeOrder.targetCount) * 100);
+        return (
+          <div className="fixed top-14 sm:top-16 left-2 sm:left-5 z-30 w-[min(210px,calc(100vw-1rem))] coc-wood-panel rounded-xl px-2.5 py-2 space-y-1 pointer-events-auto">
+            <div className="flex items-center justify-between gap-1 text-[9.5px] font-black uppercase">
+              <span className="text-[#ffe27a] coc-outline-sm truncate">
+                {activeOrder.customerName} wants {activeOrder.itemLabel}
+              </span>
+              <span className="text-[#f3e3c2]/80 tabular-nums shrink-0">{remSec}s</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black">
+              <span className="text-white coc-outline-sm tabular-nums">
+                {activeOrder.progress}/{activeOrder.targetCount}
+              </span>
+              <span className="text-[#86f073] coc-outline-sm">
+                +रू {activeOrder.rewardCoins}{orderStreak > 0 ? ` · ${orderStreak}×` : ''}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden">
+              <div className="h-full bg-[#86e05c] transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        );
+      })() : null}
+
       {/* Selected Building Inspector */}
       {selectedTile && selectedDef && !selectedBuildId ? (
         <aside className="fixed top-14 sm:top-16 right-2 left-2 sm:left-auto sm:right-5 z-40 sm:w-[258px] coc-wood-panel rounded-2xl p-3 space-y-2.5">
@@ -867,18 +959,39 @@ export default function KittaTownGamePage() {
             </span>
           </div>
 
-          {selectedDef.incomePerCycle > 0 ? (
-            <div className="flex items-center justify-between text-[10px] font-bold text-[#f3e3c2]/90 px-0.5 tabular-nums">
-              <span>
-                ~रू {Math.round((calcEarned(selectedTile.buildingId, selectedTile.level) * 60) / selectedDef.cycleSeconds)}/min
-              </span>
-              <span>
-                {isTileReady(selectedTile, Date.now())
-                  ? 'Ready to collect!'
-                  : `Next in ${Math.max(1, Math.ceil((selectedDef.cycleSeconds * 1000 - (Date.now() - selectedTile.lastCollectedAt)) / 1000))}s`}
-              </span>
-            </div>
-          ) : null}
+          {selectedDef.incomePerCycle > 0 ? (() => {
+            const syn = getTileSynergy(selectedTile, state.tiles);
+            return (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] font-bold text-[#f3e3c2]/90 px-0.5 tabular-nums">
+                  <span>
+                    ~रू {Math.round((calcEarned(selectedTile.buildingId, selectedTile.level, selectedTile) * 60) / selectedDef.cycleSeconds)}/min
+                  </span>
+                  <span>
+                    {isTileReady(selectedTile, Date.now())
+                      ? 'Ready to collect!'
+                      : `Next in ${Math.max(1, Math.ceil((selectedDef.cycleSeconds * 1000 - (Date.now() - selectedTile.lastCollectedAt)) / 1000))}s`}
+                  </span>
+                </div>
+                {syn.tags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {syn.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className={`rounded px-1.5 py-0.5 text-[9px] font-black ${
+                          tag.includes('-')
+                            ? 'bg-red-900/60 text-red-200 border border-red-400/40'
+                            : 'bg-emerald-950/60 text-[#86f073] border border-[#86f073]/35'
+                        }`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })() : null}
 
           {state.unlockedSkins.length > 1 ? (
             <div className="flex items-center gap-1.5">
@@ -1143,19 +1256,30 @@ export default function KittaTownGamePage() {
                 <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5 sm:gap-2">
                   {BUILDINGS.map((b) => {
                     const selected = selectedBuildId === b.id;
+                    const reqLv = b.unlockLevel ?? 1;
+                    const lockedByLv = level < reqLv;
                     const canAfford = state.coins >= b.cost;
                     return (
                       <button
                         key={b.id}
                         type="button"
+                        disabled={lockedByLv}
                         onClick={() => {
+                          if (lockedByLv) return;
                           playTapSound();
+                          setSellMode(false);
                           setSelectedBuildId(selected ? null : b.id);
                         }}
-                        className={`w-full min-w-0 rounded-xl p-1.5 sm:p-2 text-center ${
+                        className={`relative w-full min-w-0 rounded-xl p-1.5 sm:p-2 text-center ${
                           selected ? 'coc-card-active' : 'coc-card'
-                        } ${!canAfford && !selected ? 'opacity-60 grayscale-[0.35]' : ''}`}
+                        } ${lockedByLv ? 'opacity-55 grayscale-[0.55] cursor-not-allowed' : !canAfford && !selected ? 'opacity-65 grayscale-[0.3]' : ''}`}
                       >
+                        {lockedByLv ? (
+                          <span className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-[#26150a]/90 px-1 py-0.5 text-[7.5px] font-black text-[#ffe680]">
+                            <Lock size={8} />
+                            LV{reqLv}
+                          </span>
+                        ) : null}
                         <div className="h-11 sm:h-12 w-full flex items-center justify-center">
                           {b.id === 'solar_grid' ? (
                             <SolarThumb />
