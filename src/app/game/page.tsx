@@ -223,17 +223,18 @@ export default function KittaTownGamePage() {
 
   const launchFlyingCoin = useCallback((startX: number, startY: number) => {
     const target = coinTargetRef.current?.getBoundingClientRect();
-    const tx = target ? target.left + target.width * 0.5 : 150;
+    // Aim strictly at the coin icon on the LEFT edge so the money numbers are never covered
+    const tx = target ? target.left + 11 : 96;
     const ty = target ? target.top + target.height * 0.5 : 28;
     const id = floatIdRef.current++;
     const now = Date.now();
     setFlyingCoins((prev) => [
       ...prev.filter((c) => now - c.createdAt < c.durationMs),
-      { id, startX, startY, targetX: tx, targetY: ty, createdAt: now, durationMs: 620 },
+      { id, startX, startY, targetX: tx, targetY: ty, createdAt: now, durationMs: 560 },
     ]);
     setTimeout(() => {
       setFlyingCoins((prev) => prev.filter((c) => c.id !== id));
-    }, 660);
+    }, 600);
   }, []);
 
   const beauty = useMemo(() => getTotalBeauty(state.tiles), [state.tiles]);
@@ -569,27 +570,32 @@ export default function KittaTownGamePage() {
         />
       </div>
 
-      {/* Flying Coin Arc Overlay */}
-      {flyingCoins.map((c) => (
-        <span
-          key={c.id}
-          className="pointer-events-none fixed z-50 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
-          style={{
-            left: c.targetX,
-            top: c.targetY,
-            transform: 'translate(-50%, -50%) scale(0.8)',
-          }}
-        >
-          <RupeeBadge size={22} />
-        </span>
-      ))}
+      {/* Flying Coin Arc Overlay — glides UNDER the HUD (z-30) from tap point to the coin icon */}
+      {flyingCoins.map((c) => {
+        const dx = c.targetX - c.startX;
+        const dy = c.targetY - c.startY;
+        return (
+          <span
+            key={c.id}
+            className="pointer-events-none fixed z-30 coc-flying-coin"
+            style={{
+              left: c.startX,
+              top: c.startY,
+              ['--dx' as string]: `${dx}px`,
+              ['--dy' as string]: `${dy}px`,
+            }}
+          >
+            <RupeeBadge size={20} />
+          </span>
+        );
+      })}
 
-      {/* Top CoC Resource Bar */}
-      <header className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-2 px-2.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2">
+      {/* Top CoC Resource Bar — crisp single-row layout on 360px+ phones */}
+      <header className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
           <Link
             href="/"
-            className="coc-btn-wood rounded-xl px-2.5 py-2 inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide text-[#fff4d6] coc-outline-sm"
+            className="coc-btn-wood rounded-xl px-2 sm:px-2.5 py-1.5 sm:py-2 shrink-0 inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide text-[#fff4d6] coc-outline-sm"
             aria-label="Back to home"
           >
             <ArrowLeft size={14} strokeWidth={3} />
@@ -597,18 +603,18 @@ export default function KittaTownGamePage() {
           </Link>
 
           {/* Level Badge + Chunky Resource Counter */}
-          <div className="coc-stone-bar rounded-2xl px-2.5 py-1.5 flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg border-2 border-[#1b3d0e] bg-gradient-to-b from-[#60a5fa] to-[#1d4ed8] flex flex-col items-center justify-center shadow-inner leading-none">
-              <span className="text-[7px] font-black uppercase text-blue-100">LV</span>
-              <span className="text-xs font-black text-white coc-outline-sm tabular-nums">{level}</span>
+          <div className="coc-stone-bar rounded-2xl px-2 sm:px-2.5 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <div className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 rounded-lg border-2 border-[#1b3d0e] bg-gradient-to-b from-[#60a5fa] to-[#1d4ed8] flex flex-col items-center justify-center shadow-inner leading-none">
+              <span className="text-[6.5px] sm:text-[7px] font-black uppercase text-blue-100">LV</span>
+              <span className="text-[11px] sm:text-xs font-black text-white coc-outline-sm tabular-nums">{level}</span>
             </div>
 
             <div
               ref={coinTargetRef}
-              className={`flex items-center gap-1.5 pr-1 ${coinPop ? 'animate-coc-pop' : ''}`}
+              className={`flex items-center gap-1 sm:gap-1.5 pr-0.5 sm:pr-1 whitespace-nowrap ${coinPop ? 'animate-coc-pop' : ''}`}
             >
-              <RupeeBadge size={22} />
-              <span className="text-sm sm:text-base font-black text-[#ffe680] coc-outline tabular-nums tracking-tight">
+              <RupeeBadge size={18} />
+              <span className="text-[13px] sm:text-base font-black text-[#ffe680] coc-outline tabular-nums tracking-tight">
                 {state.coins.toLocaleString()}
               </span>
             </div>
@@ -622,43 +628,44 @@ export default function KittaTownGamePage() {
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 shrink-0">
           {readyCount > 0 ? (
             <button
               type="button"
               onClick={handleCollectAll}
-              className="coc-btn-gold rounded-xl px-3 py-2 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-[#3c2208] animate-coc-bubble"
+              className="coc-btn-gold rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 inline-flex items-center gap-1 sm:gap-1.5 text-[10.5px] sm:text-xs font-black uppercase tracking-wide text-[#3c2208] animate-coc-bubble whitespace-nowrap"
             >
-              <RupeeBadge size={18} />
-              <span>Collect {readyCount}</span>
+              <RupeeBadge size={16} />
+              <span className="hidden sm:inline">Collect</span>
+              <span className="tabular-nums">{readyCount}</span>
             </button>
           ) : null}
 
           <button
             type="button"
             onClick={handleToggleMute}
-            className="coc-btn-wood rounded-xl p-2 text-[#fff4d6]"
+            className="coc-btn-wood rounded-xl p-1.5 sm:p-2 shrink-0 text-[#fff4d6]"
             title={muted ? 'Unmute SFX' : 'Mute SFX'}
             aria-label={muted ? 'Unmute SFX' : 'Mute SFX'}
           >
-            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
           </button>
 
           <button
             type="button"
             onClick={handleReset}
-            className="coc-btn-wood rounded-xl p-2 text-[#ffd4cf]"
+            className="coc-btn-wood rounded-xl p-1.5 sm:p-2 shrink-0 text-[#ffd4cf]"
             title="Reset plot"
             aria-label="Reset plot"
           >
-            <RotateCcw size={15} />
+            <RotateCcw size={14} />
           </button>
         </div>
       </header>
 
       {/* Selected Building Inspector */}
       {selectedTile && selectedDef && !selectedBuildId ? (
-        <aside className="fixed top-16 right-3 sm:right-5 z-40 w-[min(258px,calc(100vw-1.5rem))] coc-wood-panel rounded-2xl p-3 space-y-2.5">
+        <aside className="fixed top-14 sm:top-16 right-2 left-2 sm:left-auto sm:right-5 z-40 sm:w-[258px] coc-wood-panel rounded-2xl p-3 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[10px] font-black uppercase tracking-wider text-[#ffe27a] coc-outline-sm">
@@ -756,8 +763,8 @@ export default function KittaTownGamePage() {
             </div>
           ) : null}
 
-          {/* Tactile Tab Buttons */}
-          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mb-1.5">
+          {/* Tactile Tab Buttons — equal 5-column bar on phones, centered row on desktop */}
+          <div className="grid grid-cols-5 sm:flex sm:items-center sm:justify-center gap-1 sm:gap-2 mb-1.5">
             {(
               [
                 { id: 'build', label: 'Build', icon: Hammer },
@@ -781,14 +788,14 @@ export default function KittaTownGamePage() {
                       setDrawerOpen(true);
                     }
                   }}
-                  className={`relative inline-flex items-center gap-1 rounded-xl px-3 sm:px-3.5 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-wide ${
+                  className={`relative inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 rounded-xl px-1 sm:px-3.5 py-1.5 text-[8.5px] sm:text-xs font-black uppercase tracking-tight sm:tracking-wide min-w-0 ${
                     active ? 'coc-btn-gold text-[#3c2208]' : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
                   }`}
                 >
-                  <Icon size={13} strokeWidth={2.5} />
-                  <span>{item.label}</span>
+                  <Icon size={13} strokeWidth={2.5} className="shrink-0" />
+                  <span className="truncate max-w-full">{item.label}</span>
                   {'badge' in item && item.badge ? (
-                    <span className="ml-0.5 rounded-full border border-[#3c100b] bg-[#e03e2d] px-1.5 text-[9px] font-black text-white shadow">
+                    <span className="absolute -top-1.5 -right-1 sm:static sm:ml-0.5 rounded-full border border-[#3c100b] bg-[#e03e2d] px-1 sm:px-1.5 text-[8px] sm:text-[9px] font-black text-white shadow leading-tight">
                       {item.badge}
                     </span>
                   ) : null}
