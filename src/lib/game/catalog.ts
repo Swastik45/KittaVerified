@@ -340,6 +340,13 @@ export function getBuildingCost(def: BuildingDef, tiles: PlacedTile[]): number {
   return Math.round(def.cost * Math.pow(mult, owned));
 }
 
+/** Fair 50% refund based on the actual cost of the most recently bought copy */
+export function getBuildingRefund(def: BuildingDef, tiles: PlacedTile[]): number {
+  const owned = Math.max(1, tiles.filter((t) => t.buildingId === def.id).length);
+  const mult = def.category === 'path' ? 1.1 : 1.55;
+  return Math.round(def.cost * Math.pow(mult, owned - 1) * 0.5);
+}
+
 export function getUpgradeCost(def: BuildingDef, currentLevel: number): number {
   return Math.round(def.cost * (2.2 + currentLevel * 1.8));
 }
@@ -395,7 +402,7 @@ export function getTotalBeauty(tiles: PlacedTile[]): number {
 }
 
 export function getPlayerLevel(xp: number): number {
-  return Math.max(1, Math.floor(Math.sqrt(xp / 600)) + 1);
+  return Math.max(1, Math.floor(Math.sqrt(xp / 280)) + 1);
 }
 
 export function getLevelProgress(xp: number): {
@@ -405,8 +412,8 @@ export function getLevelProgress(xp: number): {
   pct: number;
 } {
   const level = getPlayerLevel(xp);
-  const floorXp = (level - 1) * (level - 1) * 600;
-  const nextXp = level * level * 600;
+  const floorXp = (level - 1) * (level - 1) * 280;
+  const nextXp = level * level * 280;
   const current = Math.max(0, xp - floorXp);
   const needed = Math.max(1, nextXp - floorXp);
   return {

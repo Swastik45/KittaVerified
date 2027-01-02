@@ -43,6 +43,7 @@ import {
   createInitialGameState,
   generateOrder,
   getBuildingCost,
+  getBuildingRefund,
   getCycleIncome,
   getLevelProgress,
   getLevelRewardCoins,
@@ -317,16 +318,19 @@ export default function KittaTownGamePage() {
 
   const power = useMemo(() => getTownPowerBalance(state.tiles), [state.tiles]);
 
-  // Spawn & refresh live Customer Orders (keeps active gameplay flowing!)
+  // Spawn & refresh live Customer Orders (also auto-replaces stale orders if building was sold!)
   useEffect(() => {
     if (!hydrated) return;
     const now = Date.now();
-    if (!activeOrder || now >= activeOrder.expiresAt) {
+    const hasTargetBuilding = activeOrder
+      ? state.tiles.some((t) => t.buildingId === activeOrder.buildingId)
+      : false;
+    if (!activeOrder || now >= activeOrder.expiresAt || !hasTargetBuilding) {
       if (activeOrder && now >= activeOrder.expiresAt && orderStreak > 0) {
         setOrderStreak(0);
       }
       const next = generateOrder(state.tiles, orderSeqRef.current++, now);
-      if (next) setActiveOrder(next);
+      setActiveOrder(next);
     }
   }, [hydrated, tick, activeOrder, orderStreak, state.tiles]);
 
@@ -432,7 +436,14 @@ export default function KittaTownGamePage() {
           return;
         }
         const def = BUILDING_MAP[existing.buildingId];
-        const refund = def ? Math.round(def.cost * 0.5) : 0;
+        if (def && def.incomePerCycle > 0) {
+          const earners = state.tiles.filter((t) => (BUILDING_MAP[t.buildingId]?.incomePerCycle || 0) > 0).length;
+          if (earners <= 1) {
+            pushFloat(gx, gy, 'Keep 1 earner!', '#ff8b7d');
+            return;
+          }
+        }
+        const refund = def ? getBuildingRefund(def, state.tiles) : 0;
         playTapSound();
         spawnBurst(gx, gy, 'dust');
         setState((prev) => ({
@@ -639,7 +650,14 @@ export default function KittaTownGamePage() {
 
   const handleRemove = () => {
     if (!selectedTile || !selectedDef) return;
-    const refund = Math.round(selectedDef.cost * 0.5);
+    if (selectedDef.incomePerCycle > 0) {
+      const earners = state.tiles.filter((t) => (BUILDING_MAP[t.buildingId]?.incomePerCycle || 0) > 0).length;
+      if (earners <= 1) {
+        pushFloat(selectedTile.x, selectedTile.y, 'Keep 1 earner!', '#ff8b7d');
+        return;
+      }
+    }
+    const refund = getBuildingRefund(selectedDef, state.tiles);
     playTapSound();
     spawnBurst(selectedTile.x, selectedTile.y, 'dust');
     setState((prev) => ({
