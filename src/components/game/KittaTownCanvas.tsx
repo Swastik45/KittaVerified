@@ -225,7 +225,20 @@ export default function KittaTownCanvas({
 
     const stepWalkers = (dtSec: number, tiles: PlacedTile[], activeIds: string[]) => {
       const pathTiles = tiles.filter((t) => t.buildingId === 'path_stone');
+      const occupiedSolid = new Set(
+        tiles.filter((t) => t.buildingId !== 'path_stone').map((t) => `${t.x},${t.y}`)
+      );
       const pathLookup = new Set(pathTiles.map((t) => `${t.x},${t.y}`));
+
+      // If player has a real road network (4+ stone tiles), patrol along stone paths.
+      // Otherwise (old saves with only 2 tiles!), patrol ALL open walkable tiles around the town!
+      const useRoadsOnly = pathTiles.length >= 4;
+      const isWalkable = (x: number, y: number) => {
+        if (x < 1 || y < 1 || x >= GRID_SIZE - 1 || y >= GRID_SIZE - 1) return false;
+        if (useRoadsOnly) return pathLookup.has(`${x},${y}`);
+        return !occupiedSolid.has(`${x},${y}`);
+      };
+
       const fallbacks = [
         { x: 5, y: 6 },
         { x: 6, y: 6 },
@@ -246,7 +259,7 @@ export default function KittaTownCanvas({
         ];
         const neighbors = dirs
           .map(([dx, dy]) => ({ x: w.cx + dx, y: w.cy + dy }))
-          .filter((n) => pathLookup.has(`${n.x},${n.y}`));
+          .filter((n) => isWalkable(n.x, n.y));
         if (neighbors.length === 0) return null;
         // Prefer NOT reversing back immediately unless dead-end
         const forward = neighbors.filter((n) => !(n.x === w.px && n.y === w.py));
@@ -256,7 +269,7 @@ export default function KittaTownCanvas({
 
       activeIds.forEach((heroId, idx) => {
         let w = walkersMap.get(heroId);
-        if (!w || (pathTiles.length > 0 && !pathLookup.has(`${w.cx},${w.cy}`))) {
+        if (!w || !isWalkable(w.cx, w.cy)) {
           const spawn =
             pathTiles.length > 0
               ? pathTiles[idx % pathTiles.length]
