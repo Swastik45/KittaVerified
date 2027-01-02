@@ -112,6 +112,12 @@ export default function HomePage() {
             <a href="#contact" className="hover:text-[#0e2418] dark:hover:text-[#f5f0e6] transition-colors">
               Contact
             </a>
+            <Link
+              href="/game"
+              className="font-bold text-[#a83228] dark:text-[#d49a45] hover:opacity-80 transition-opacity"
+            >
+              KittaTown ↗
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5 sm:gap-3">
@@ -664,6 +670,7 @@ export default function HomePage() {
               <li><Link href="/map" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">Parcel Map</Link></li>
               <li><Link href="/list-parcel" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">List a Parcel</Link></li>
               <li><Link href="/converter" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">Unit Converter</Link></li>
+              <li><Link href="/game" className="hover:text-[#a83228] dark:hover:text-[#d49a45]">KittaTown Game</Link></li>
             </ul>
           </div>
 

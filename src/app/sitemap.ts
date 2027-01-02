@@ -6,6 +6,7 @@ const PUBLIC_PATHS = [
   '/',
   '/legal',
   '/converter',
+  '/game',
   '/guide/scope',
   '/guide/privacy',
   '/guide/listing-rules',
