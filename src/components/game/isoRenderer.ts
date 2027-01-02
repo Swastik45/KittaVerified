@@ -1091,11 +1091,53 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.textAlign = 'center';
   ctx.fillText(district.name.toUpperCase(), top.sx, top.sy - 29.5);
 
-  // 4) Painter-sorted buildings (skip path_stone since already rendered seamlessly above!)
-  const sorted = [...tiles]
-    .filter((t) => t.buildingId !== 'path_stone')
-    .sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
-  for (const tile of sorted) {
+  // 4) Unified 2.5D painter's-algorithm draw queue (buildings + heroes sorted together by gx + gy!)
+  // So heroes naturally walk IN FRONT of buildings ahead of them and BEHIND buildings behind them!
+  type DrawItem =
+    | { kind: 'building'; depth: number; tie: number; tile: PlacedTile }
+    | { kind: 'hero'; depth: number; tie: number; walker: HeroWalkerState; index: number };
+
+  const drawQueue: DrawItem[] = [];
+  for (const tile of tiles) {
+    if (tile.buildingId === 'path_stone') continue;
+    drawQueue.push({
+      kind: 'building',
+      depth: tile.x + tile.y,
+      tie: tile.x,
+      tile,
+    });
+  }
+  heroWalkers.forEach((walker, index) => {
+    const gx = walker.cx + (walker.tx - walker.cx) * walker.progress;
+    const gy = walker.cy + (walker.ty - walker.cy) * walker.progress;
+    drawQueue.push({
+      kind: 'hero',
+      // Small +0.25 bias keeps heroes cleanly in front of ground tiles they stand on
+      depth: gx + gy + 0.25,
+      tie: gx,
+      walker,
+      index,
+    });
+  });
+  drawQueue.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
+
+  const readyBubbles: { tile: PlacedTile; sx: number; sy: number }[] = [];
+
+  for (const item of drawQueue) {
+    if (item.kind === 'hero') {
+      const w = item.walker;
+      const hero = CHARACTER_MAP[w.heroId];
+      if (!hero) continue;
+      const lv = characterLevels[w.heroId] || 1;
+      const gx = w.cx + (w.tx - w.cx) * w.progress;
+      const gy = w.cy + (w.ty - w.cy) * w.progress;
+      const { sx, sy } = gridToIso(gx, gy);
+      const isWalking = w.pauseSec <= 0 && (w.tx !== w.cx || w.ty !== w.cy);
+      drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, item.index * 1.9, w.facingRight, isWalking);
+      continue;
+    }
+
+    const tile = item.tile;
     const { sx, sy } = gridToIso(tile.x, tile.y);
     const skin = SKIN_MAP[tile.skinId || globalSkin] || SKIN_MAP.classic;
 
@@ -1121,34 +1163,7 @@ export function renderKittaTown(params: RenderParams): void {
     const def = BUILDING_MAP[tile.buildingId];
     if (def && def.cycleSeconds > 0) {
       if (isTileReady(tile, nowMs)) {
-        // Compact, glossy, bouncy CoC-style collect bubble with रू coin
-        const bob = Math.sin(timeSec * 4.4 + tile.x + tile.y) * 3;
-        const pulse = 1 + Math.sin(timeSec * 5 + tile.x) * 0.06;
-        const badgeY = sy - 58 - (tile.level - 1) * 7 + bob;
-        ctx.save();
-        ctx.translate(sx, badgeY);
-        ctx.scale(pulse, pulse);
-        ctx.fillStyle = 'rgba(28, 16, 6, 0.35)';
-        ctx.beginPath();
-        ctx.arc(0, 2.5, 10.5, 0, Math.PI * 2);
-        ctx.fill();
-        const bgGrad = ctx.createLinearGradient(0, -10, 0, 10);
-        bgGrad.addColorStop(0, '#fff2a6');
-        bgGrad.addColorStop(0.6, '#f5b935');
-        bgGrad.addColorStop(1, '#c97e10');
-        ctx.fillStyle = bgGrad;
-        ctx.strokeStyle = '#3c2208';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#3c2208';
-        ctx.font = 'bold 10.5px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('रू', 0, 0.8);
-        ctx.restore();
+        readyBubbles.push({ tile, sx, sy });
       } else {
         const pct = getTileProgress(tile, nowMs);
         const bw = 28;
@@ -1160,21 +1175,37 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
-  // Deployed Hero Characters walking smoothly tile-to-tile along connected stone paths
-  if (heroWalkers.length > 0) {
-    heroWalkers.forEach((w, i) => {
-      const hero = CHARACTER_MAP[w.heroId];
-      if (!hero) return;
-      const lv = characterLevels[w.heroId] || 1;
-      const gx = w.cx + (w.tx - w.cx) * w.progress;
-      const gy = w.cy + (w.ty - w.cy) * w.progress;
-      const { sx, sy } = gridToIso(gx, gy);
-      const isWalking = w.pauseSec <= 0 && (w.tx !== w.cx || w.ty !== w.cy);
-      drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, i * 1.9, w.facingRight, isWalking);
-    });
-  } else {
-    void activeCharacters;
+  // Always render ready collect bubbles cleanly above roofs & characters
+  for (const { tile, sx, sy } of readyBubbles) {
+    const bob = Math.sin(timeSec * 4.4 + tile.x + tile.y) * 3;
+    const pulse = 1 + Math.sin(timeSec * 5 + tile.x) * 0.06;
+    const badgeY = sy - 58 - (tile.level - 1) * 7 + bob;
+    ctx.save();
+    ctx.translate(sx, badgeY);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = 'rgba(28, 16, 6, 0.35)';
+    ctx.beginPath();
+    ctx.arc(0, 2.5, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    const bgGrad = ctx.createLinearGradient(0, -10, 0, 10);
+    bgGrad.addColorStop(0, '#fff2a6');
+    bgGrad.addColorStop(0.6, '#f5b935');
+    bgGrad.addColorStop(1, '#c97e10');
+    ctx.fillStyle = bgGrad;
+    ctx.strokeStyle = '#3c2208';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#3c2208';
+    ctx.font = 'bold 10.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('रू', 0, 0.8);
+    ctx.restore();
   }
+  void activeCharacters;
 
   // 5) Placement dust & gold sparkle particles
   for (const pt of particles) {
