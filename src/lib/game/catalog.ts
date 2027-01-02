@@ -18,11 +18,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Chiya Passal',
     nepaliTag: 'चिया पसल',
     category: 'shop',
-    cost: 90,
+    cost: 250,
     incomePerCycle: 14,
-    cycleSeconds: 18,
+    cycleSeconds: 22,
     beauty: 4,
-    xp: 12,
+    xp: 10,
     description: 'Steaming masala chiya corner with warm awning.',
     accent: '#d97706',
     upgradable: true,
@@ -35,11 +35,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Momo Corner',
     nepaliTag: 'मःम पसल',
     category: 'shop',
-    cost: 260,
-    incomePerCycle: 36,
-    cycleSeconds: 26,
+    cost: 1800,
+    incomePerCycle: 46,
+    cycleSeconds: 32,
     beauty: 6,
-    xp: 24,
+    xp: 22,
     description: 'Neighborhood favorite earning steady foot traffic.',
     accent: '#dc2626',
     upgradable: true,
@@ -52,11 +52,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Newari House',
     nepaliTag: 'नेवारी घर',
     category: 'home',
-    cost: 210,
-    incomePerCycle: 28,
-    cycleSeconds: 28,
+    cost: 1200,
+    incomePerCycle: 34,
+    cycleSeconds: 34,
     beauty: 10,
-    xp: 22,
+    xp: 20,
     description: 'Carved timber windows and sloped jhingati roof.',
     accent: '#a83228',
     upgradable: true,
@@ -69,11 +69,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Heritage Stay',
     nepaliTag: 'होमस्टे',
     category: 'home',
-    cost: 650,
-    incomePerCycle: 78,
-    cycleSeconds: 36,
+    cost: 6800,
+    incomePerCycle: 105,
+    cycleSeconds: 42,
     beauty: 16,
-    xp: 48,
+    xp: 45,
     description: 'Multi-story courtyard guesthouse for valley visitors.',
     accent: '#0284c7',
     upgradable: true,
@@ -86,11 +86,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Terrace Orchard',
     nepaliTag: 'बगैंचा',
     category: 'shop',
-    cost: 160,
+    cost: 480,
     incomePerCycle: 24,
-    cycleSeconds: 24,
+    cycleSeconds: 30,
     beauty: 9,
-    xp: 18,
+    xp: 16,
     description: 'Lush hillside orchard growing seasonal fruit.',
     accent: '#16a34a',
     upgradable: true,
@@ -103,11 +103,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Peace Stupa',
     nepaliTag: 'स्तूप',
     category: 'civic',
-    cost: 950,
-    incomePerCycle: 30,
-    cycleSeconds: 40,
+    cost: 12500,
+    incomePerCycle: 45,
+    cycleSeconds: 48,
     beauty: 26,
-    xp: 65,
+    xp: 60,
     description: 'Iconic whitewashed dome topped with golden spire.',
     accent: '#e6b35a',
     upgradable: true,
@@ -120,11 +120,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Solar Roof',
     nepaliTag: 'सोलार',
     category: 'civic',
-    cost: 420,
-    incomePerCycle: 48,
-    cycleSeconds: 30,
+    cost: 3500,
+    incomePerCycle: 64,
+    cycleSeconds: 36,
     beauty: 8,
-    xp: 32,
+    xp: 30,
     description: 'Clean Himalayan sunshine power station.',
     accent: '#2563eb',
     upgradable: true,
@@ -137,7 +137,7 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Stone Path',
     nepaliTag: 'ढुङ्गा बाटो',
     category: 'path',
-    cost: 20,
+    cost: 40,
     incomePerCycle: 0,
     cycleSeconds: 0,
     beauty: 2,
@@ -173,7 +173,7 @@ export const SKINS: SkinDef[] = [
     id: 'golden',
     name: 'Golden Pagoda',
     description: 'Ivory plaster walls with burnished brass & gilded roofs.',
-    unlockCost: 2500,
+    unlockCost: 8500,
     wallColor: '#f3ead8',
     wallShade: '#c9bc9e',
     roofColor: '#d9a43d',
@@ -188,7 +188,7 @@ export const SKINS: SkinDef[] = [
     id: 'tihar',
     name: 'Tihar Lights',
     description: 'Festive midnight-indigo trim glowing with marigold string lights.',
-    unlockCost: 6500,
+    unlockCost: 28000,
     wallColor: '#b84a39',
     wallShade: '#7d2f24',
     roofColor: '#2d3561',
@@ -203,7 +203,7 @@ export const SKINS: SkinDef[] = [
     id: 'slate',
     name: 'Himalayan Slate',
     description: 'Crisp mountain stone with cool teal-slate shingles.',
-    unlockCost: 4000,
+    unlockCost: 15000,
     wallColor: '#dbe2e6',
     wallShade: '#9aa8b0',
     roofColor: '#33525e',
@@ -336,12 +336,12 @@ export function createInitialGameState(): GameSaveState {
 /** Escalating cost per owned copy so players can't spam cheap duplicates forever */
 export function getBuildingCost(def: BuildingDef, tiles: PlacedTile[]): number {
   const owned = tiles.filter((t) => t.buildingId === def.id).length;
-  const mult = def.category === 'path' ? 1.06 : 1.38;
+  const mult = def.category === 'path' ? 1.1 : 1.55;
   return Math.round(def.cost * Math.pow(mult, owned));
 }
 
 export function getUpgradeCost(def: BuildingDef, currentLevel: number): number {
-  return Math.round(def.cost * (1.6 + currentLevel * 1.35));
+  return Math.round(def.cost * (2.2 + currentLevel * 1.8));
 }
 
 export function getCycleIncome(
@@ -379,7 +379,7 @@ export function getTotalBeauty(tiles: PlacedTile[]): number {
 }
 
 export function getPlayerLevel(xp: number): number {
-  return Math.max(1, Math.floor(Math.sqrt(xp / 180)) + 1);
+  return Math.max(1, Math.floor(Math.sqrt(xp / 600)) + 1);
 }
 
 export function getLevelProgress(xp: number): {
@@ -389,8 +389,8 @@ export function getLevelProgress(xp: number): {
   pct: number;
 } {
   const level = getPlayerLevel(xp);
-  const floorXp = (level - 1) * (level - 1) * 180;
-  const nextXp = level * level * 180;
+  const floorXp = (level - 1) * (level - 1) * 600;
+  const nextXp = level * level * 600;
   const current = Math.max(0, xp - floorXp);
   const needed = Math.max(1, nextXp - floorXp);
   return {
