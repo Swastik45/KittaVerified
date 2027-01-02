@@ -657,6 +657,7 @@ export default function KittaTownGamePage() {
       }));
       return;
     }
+    if (level < def.unlockLevel) return;
     if (state.coins < def.unlockCost) return;
     playUpgradeSound();
     setState((prev) => ({
@@ -1321,19 +1322,20 @@ export default function KittaTownGamePage() {
                     const lv = charLevels[hero.id] || 1;
                     const upgCost = getCharacterUpgradeCost(hero, lv);
                     const rarity = RARITY_STYLE[hero.rarity];
-                    const canBuy = state.coins >= hero.unlockCost;
+                    const lvLocked = !unlocked && level < hero.unlockLevel;
+                    const canBuy = !lvLocked && state.coins >= hero.unlockCost;
                     const canUpg = state.coins >= upgCost && lv < hero.maxLevel;
                     return (
                       <div
                         key={hero.id}
-                        className={`w-full min-w-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg}`}
+                        className={`w-full min-w-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg} ${lvLocked ? 'opacity-75 grayscale-[0.25]' : ''}`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className={`rounded-md border px-1.5 py-0.5 text-[8px] font-black tracking-wider ${rarity.badge}`}>
                             {rarity.label}
                           </span>
                           <span className="text-[10px] font-black text-[#ffe680] coc-outline-sm">
-                            {unlocked ? `LV ${lv}` : `रू ${hero.unlockCost}`}
+                            {unlocked ? `LV ${lv}` : lvLocked ? `REQ LV ${hero.unlockLevel}` : `रू ${hero.unlockCost}`}
                           </span>
                         </div>
 
@@ -1367,7 +1369,13 @@ export default function KittaTownGamePage() {
                                   : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
                             }`}
                           >
-                            {!unlocked ? `रू ${hero.unlockCost}` : deployed ? 'Active ✓' : 'Deploy'}
+                            {!unlocked
+                              ? lvLocked
+                                ? `🔒 LV ${hero.unlockLevel}`
+                                : `रू ${hero.unlockCost}`
+                              : deployed
+                                ? 'Active ✓'
+                                : 'Deploy'}
                           </button>
 
                           {unlocked && lv < hero.maxLevel ? (

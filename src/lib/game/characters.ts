@@ -12,6 +12,7 @@ export interface CharacterDef {
   role: string;
   perkLabel: string;
   unlockCost: number;
+  unlockLevel: number;
   baseUpgradeCost: number;
   maxLevel: number;
   accent: string;
@@ -61,7 +62,8 @@ export const CHARACTERS: CharacterDef[] = [
     role: 'Surveyor',
     perkLabel: '+10% Shop Coins',
     unlockCost: 0,
-    baseUpgradeCost: 180,
+    unlockLevel: 1,
+    baseUpgradeCost: 350,
     maxLevel: 5,
     accent: '#f3cb68',
     skinTone: '#e8b98a',
@@ -80,8 +82,9 @@ export const CHARACTERS: CharacterDef[] = [
     rarity: 'common',
     role: 'Tea Master',
     perkLabel: '+18% Stall Income',
-    unlockCost: 320,
-    baseUpgradeCost: 220,
+    unlockCost: 850,
+    unlockLevel: 2,
+    baseUpgradeCost: 480,
     maxLevel: 5,
     accent: '#f97316',
     skinTone: '#eab98f',
@@ -100,8 +103,9 @@ export const CHARACTERS: CharacterDef[] = [
     rarity: 'rare',
     role: 'Master Mason',
     perkLabel: '-15% Upgrade Cost',
-    unlockCost: 580,
-    baseUpgradeCost: 280,
+    unlockCost: 1800,
+    unlockLevel: 3,
+    baseUpgradeCost: 720,
     maxLevel: 5,
     accent: '#38bdf8',
     skinTone: '#dfa876',
@@ -120,8 +124,9 @@ export const CHARACTERS: CharacterDef[] = [
     rarity: 'rare',
     role: 'Trail Guide',
     perkLabel: '+20% Stupa & Orchard',
-    unlockCost: 720,
-    baseUpgradeCost: 320,
+    unlockCost: 2900,
+    unlockLevel: 4,
+    baseUpgradeCost: 950,
     maxLevel: 5,
     accent: '#2dd4bf',
     skinTone: '#e8b98a',
@@ -140,8 +145,9 @@ export const CHARACTERS: CharacterDef[] = [
     rarity: 'epic',
     role: 'Valley Warden',
     perkLabel: '+25% All Yields',
-    unlockCost: 1150,
-    baseUpgradeCost: 420,
+    unlockCost: 5200,
+    unlockLevel: 5,
+    baseUpgradeCost: 1400,
     maxLevel: 5,
     accent: '#f5cb5c',
     skinTone: '#d99e6b',

@@ -18,11 +18,11 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Chiya Passal',
     nepaliTag: 'चिया पसल',
     category: 'shop',
-    cost: 60,
-    incomePerCycle: 18,
-    cycleSeconds: 12,
+    cost: 90,
+    incomePerCycle: 14,
+    cycleSeconds: 18,
     beauty: 4,
-    xp: 15,
+    xp: 12,
     description: 'Steaming masala chiya corner with warm awning.',
     accent: '#d97706',
     upgradable: true,
@@ -35,62 +35,62 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Momo Corner',
     nepaliTag: 'मःम पसल',
     category: 'shop',
-    cost: 140,
-    incomePerCycle: 42,
-    cycleSeconds: 18,
+    cost: 260,
+    incomePerCycle: 36,
+    cycleSeconds: 26,
     beauty: 6,
-    xp: 28,
+    xp: 24,
     description: 'Neighborhood favorite earning steady foot traffic.',
     accent: '#dc2626',
     upgradable: true,
     maxLevel: 5,
     energyDelta: -2,
-    unlockLevel: 1,
+    unlockLevel: 2,
   },
   {
     id: 'newari_home',
     name: 'Newari House',
     nepaliTag: 'नेवारी घर',
     category: 'home',
-    cost: 120,
+    cost: 210,
     incomePerCycle: 28,
-    cycleSeconds: 20,
+    cycleSeconds: 28,
     beauty: 10,
-    xp: 25,
+    xp: 22,
     description: 'Carved timber windows and sloped jhingati roof.',
     accent: '#a83228',
     upgradable: true,
     maxLevel: 5,
     energyDelta: -1,
-    unlockLevel: 1,
+    unlockLevel: 2,
   },
   {
     id: 'homestay',
     name: 'Heritage Stay',
     nepaliTag: 'होमस्टे',
     category: 'home',
-    cost: 280,
-    incomePerCycle: 85,
-    cycleSeconds: 25,
+    cost: 650,
+    incomePerCycle: 78,
+    cycleSeconds: 36,
     beauty: 16,
-    xp: 55,
+    xp: 48,
     description: 'Multi-story courtyard guesthouse for valley visitors.',
     accent: '#0284c7',
     upgradable: true,
     maxLevel: 5,
     energyDelta: -2,
-    unlockLevel: 3,
+    unlockLevel: 4,
   },
   {
     id: 'orchard',
     name: 'Terrace Orchard',
     nepaliTag: 'बगैंचा',
     category: 'shop',
-    cost: 95,
-    incomePerCycle: 30,
-    cycleSeconds: 16,
+    cost: 160,
+    incomePerCycle: 24,
+    cycleSeconds: 24,
     beauty: 9,
-    xp: 20,
+    xp: 18,
     description: 'Lush hillside orchard growing seasonal fruit.',
     accent: '#16a34a',
     upgradable: true,
@@ -103,45 +103,45 @@ export const BUILDINGS: BuildingDef[] = [
     name: 'Peace Stupa',
     nepaliTag: 'स्तूप',
     category: 'civic',
-    cost: 220,
-    incomePerCycle: 20,
-    cycleSeconds: 22,
+    cost: 950,
+    incomePerCycle: 30,
+    cycleSeconds: 40,
     beauty: 26,
-    xp: 60,
+    xp: 65,
     description: 'Iconic whitewashed dome topped with golden spire.',
     accent: '#e6b35a',
     upgradable: true,
     maxLevel: 5,
     energyDelta: 0,
-    unlockLevel: 4,
+    unlockLevel: 5,
   },
   {
     id: 'solar_grid',
     name: 'Solar Roof',
     nepaliTag: 'सोलार',
     category: 'civic',
-    cost: 180,
-    incomePerCycle: 56,
-    cycleSeconds: 20,
+    cost: 420,
+    incomePerCycle: 48,
+    cycleSeconds: 30,
     beauty: 8,
-    xp: 35,
+    xp: 32,
     description: 'Clean Himalayan sunshine power station.',
     accent: '#2563eb',
     upgradable: true,
     maxLevel: 5,
     energyDelta: 6,
-    unlockLevel: 2,
+    unlockLevel: 3,
   },
   {
     id: 'path_stone',
     name: 'Stone Path',
     nepaliTag: 'ढुङ्गा बाटो',
     category: 'path',
-    cost: 15,
+    cost: 20,
     incomePerCycle: 0,
     cycleSeconds: 0,
     beauty: 2,
-    xp: 4,
+    xp: 2,
     description: 'Hand-laid cobblestone walkway linking your kitta.',
     accent: '#78716c',
     upgradable: false,
@@ -283,12 +283,20 @@ export const DISTRICT_MAP: Record<DistrictId, DistrictDef> = Object.fromEntries(
 ) as Record<DistrictId, DistrictDef>;
 
 export const QUESTS: QuestDef[] = [
-  { id: 'build_6', title: 'Grow your plot to 6 structures', rewardCoins: 180, target: 6, metric: 'buildings' },
-  { id: 'shops_3', title: 'Open 3 shops or orchards', rewardCoins: 240, target: 3, metric: 'shops' },
-  { id: 'upgrade_2', title: 'Upgrade any buildings twice', rewardCoins: 220, target: 2, metric: 'upgrades' },
-  { id: 'collect_5', title: 'Collect income 5 times', rewardCoins: 150, target: 5, metric: 'collected' },
-  { id: 'beauty_60', title: 'Reach 60 Valley Beauty', rewardCoins: 350, target: 60, metric: 'beauty' },
-  { id: 'skin_2', title: 'Unlock a 2nd building skin', rewardCoins: 300, target: 2, metric: 'skins' },
+  { id: 'collect_10', title: 'Collect income 10 times', rewardCoins: 75, target: 10, metric: 'collected' },
+  { id: 'build_8', title: 'Grow your town to 8 structures', rewardCoins: 110, target: 8, metric: 'buildings' },
+  { id: 'shops_4', title: 'Run 4 active shops or orchards', rewardCoins: 140, target: 4, metric: 'shops' },
+  { id: 'upgrade_3', title: 'Upgrade buildings 3 times', rewardCoins: 160, target: 3, metric: 'upgrades' },
+  { id: 'beauty_120', title: 'Reach 120 Valley Beauty', rewardCoins: 190, target: 120, metric: 'beauty' },
+  { id: 'collect_40', title: 'Collect income 40 times', rewardCoins: 220, target: 40, metric: 'collected' },
+  { id: 'build_14', title: 'Expand to 14 structures', rewardCoins: 260, target: 14, metric: 'buildings' },
+  { id: 'shops_8', title: 'Operate 8 shops or orchards', rewardCoins: 300, target: 8, metric: 'shops' },
+  { id: 'skin_2', title: 'Unlock a 2nd building skin', rewardCoins: 200, target: 2, metric: 'skins' },
+  { id: 'upgrade_10', title: 'Complete 10 building upgrades', rewardCoins: 380, target: 10, metric: 'upgrades' },
+  { id: 'beauty_250', title: 'Reach 250 Valley Beauty', rewardCoins: 450, target: 250, metric: 'beauty' },
+  { id: 'build_22', title: 'Build a 22-structure town', rewardCoins: 520, target: 22, metric: 'buildings' },
+  { id: 'collect_120', title: 'Collect income 120 times', rewardCoins: 550, target: 120, metric: 'collected' },
+  { id: 'skin_3', title: 'Unlock 3 building skins', rewardCoins: 480, target: 3, metric: 'skins' },
 ];
 
 export const GAME_SAVE_KEY = 'kv_kittatown_save_v1';
@@ -326,8 +334,8 @@ export function createInitialGameState(): GameSaveState {
     unlockedCharacters: ['aarav_surveyor'],
     activeCharacters: ['aarav_surveyor'],
     characterLevels: { aarav_surveyor: 1 },
-    coins: 280,
-    xp: 45,
+    coins: 120,
+    xp: 0,
     totalCollected: 0,
     totalUpgrades: 0,
     claimedQuests: [],
@@ -337,7 +345,7 @@ export function createInitialGameState(): GameSaveState {
 }
 
 export function getUpgradeCost(def: BuildingDef, currentLevel: number): number {
-  return Math.round(def.cost * (0.9 + currentLevel * 0.85));
+  return Math.round(def.cost * (1.2 + currentLevel * 1.1));
 }
 
 export function getCycleIncome(
@@ -375,7 +383,7 @@ export function getTotalBeauty(tiles: PlacedTile[]): number {
 }
 
 export function getPlayerLevel(xp: number): number {
-  return Math.max(1, Math.floor(Math.sqrt(xp / 40)) + 1);
+  return Math.max(1, Math.floor(Math.sqrt(xp / 180)) + 1);
 }
 
 export function getLevelProgress(xp: number): {
@@ -385,8 +393,8 @@ export function getLevelProgress(xp: number): {
   pct: number;
 } {
   const level = getPlayerLevel(xp);
-  const floorXp = (level - 1) * (level - 1) * 40;
-  const nextXp = level * level * 40;
+  const floorXp = (level - 1) * (level - 1) * 180;
+  const nextXp = level * level * 180;
   const current = Math.max(0, xp - floorXp);
   const needed = Math.max(1, nextXp - floorXp);
   return {
@@ -398,7 +406,7 @@ export function getLevelProgress(xp: number): {
 }
 
 export function getLevelRewardCoins(newLevel: number): number {
-  return Math.max(100, newLevel * 120);
+  return Math.max(60, newLevel * 60);
 }
 
 /** Real spatial strategy: road connection + neighboring building synergies! */
@@ -495,8 +503,8 @@ export function generateOrder(tiles: PlacedTile[], seq: number, nowMs: number): 
   if (eligible.length === 0) return null;
   const pick = eligible[Math.floor(Math.random() * eligible.length)];
   const def = BUILDING_MAP[pick.buildingId];
-  const targetCount = pick.buildingId === 'chiya_stall' || pick.buildingId === 'momo_shop' ? 2 : 1;
-  const rewardCoins = Math.round((def?.incomePerCycle || 25) * targetCount * 1.85 + 25);
+  const targetCount = pick.buildingId === 'chiya_stall' || pick.buildingId === 'momo_shop' ? 3 : 2;
+  const rewardCoins = Math.round((def?.incomePerCycle || 20) * targetCount * 1.25 + 15);
   return {
     id: seq,
     customerName: ORDER_CUSTOMERS[seq % ORDER_CUSTOMERS.length],
@@ -505,7 +513,7 @@ export function generateOrder(tiles: PlacedTile[], seq: number, nowMs: number): 
     targetCount,
     progress: 0,
     rewardCoins,
-    rewardXp: 35 + targetCount * 15,
-    expiresAt: nowMs + 90_000,
+    rewardXp: 25 + targetCount * 10,
+    expiresAt: nowMs + 110_000,
   };
 }
