@@ -173,7 +173,7 @@ export const SKINS: SkinDef[] = [
     id: 'golden',
     name: 'Golden Pagoda',
     description: 'Ivory plaster walls with burnished brass & gilded roofs.',
-    unlockCost: 450,
+    unlockCost: 2500,
     wallColor: '#f3ead8',
     wallShade: '#c9bc9e',
     roofColor: '#d9a43d',
@@ -188,7 +188,7 @@ export const SKINS: SkinDef[] = [
     id: 'tihar',
     name: 'Tihar Lights',
     description: 'Festive midnight-indigo trim glowing with marigold string lights.',
-    unlockCost: 650,
+    unlockCost: 6500,
     wallColor: '#b84a39',
     wallShade: '#7d2f24',
     roofColor: '#2d3561',
@@ -203,7 +203,7 @@ export const SKINS: SkinDef[] = [
     id: 'slate',
     name: 'Himalayan Slate',
     description: 'Crisp mountain stone with cool teal-slate shingles.',
-    unlockCost: 520,
+    unlockCost: 4000,
     wallColor: '#dbe2e6',
     wallShade: '#9aa8b0',
     roofColor: '#33525e',
@@ -333,8 +333,15 @@ export function createInitialGameState(): GameSaveState {
   };
 }
 
+/** Escalating cost per owned copy so players can't spam cheap duplicates forever */
+export function getBuildingCost(def: BuildingDef, tiles: PlacedTile[]): number {
+  const owned = tiles.filter((t) => t.buildingId === def.id).length;
+  const mult = def.category === 'path' ? 1.06 : 1.38;
+  return Math.round(def.cost * Math.pow(mult, owned));
+}
+
 export function getUpgradeCost(def: BuildingDef, currentLevel: number): number {
-  return Math.round(def.cost * (1.2 + currentLevel * 1.1));
+  return Math.round(def.cost * (1.6 + currentLevel * 1.35));
 }
 
 export function getCycleIncome(

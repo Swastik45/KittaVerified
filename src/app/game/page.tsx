@@ -42,6 +42,7 @@ import {
   SKIN_MAP,
   createInitialGameState,
   generateOrder,
+  getBuildingCost,
   getCycleIncome,
   getLevelProgress,
   getLevelRewardCoins,
@@ -509,8 +510,9 @@ export default function KittaTownGamePage() {
         }
         const def = BUILDING_MAP[selectedBuildId];
         if (!def) return;
-        if (state.coins < def.cost) {
-          pushFloat(gx, gy, `Need रू ${def.cost}`, '#ff8b7d');
+        const dynamicCost = getBuildingCost(def, state.tiles);
+        if (state.coins < dynamicCost) {
+          pushFloat(gx, gy, `Need रू ${dynamicCost}`, '#ff8b7d');
           return;
         }
         placeAnimsRef.current.set(`${gx},${gy}`, now);
@@ -518,7 +520,7 @@ export default function KittaTownGamePage() {
         spawnBurst(gx, gy, 'dust');
         setState((prev) => ({
           ...prev,
-          coins: prev.coins - def.cost,
+          coins: prev.coins - dynamicCost,
           xp: prev.xp + def.xp,
           tiles: [
             ...prev.tiles,
@@ -1259,7 +1261,8 @@ export default function KittaTownGamePage() {
                     const selected = selectedBuildId === b.id;
                     const reqLv = b.unlockLevel ?? 1;
                     const lockedByLv = level < reqLv;
-                    const canAfford = state.coins >= b.cost;
+                    const dynamicCost = getBuildingCost(b, state.tiles);
+                    const canAfford = state.coins >= dynamicCost;
                     return (
                       <button
                         key={b.id}
@@ -1306,7 +1309,7 @@ export default function KittaTownGamePage() {
                             : `+${b.beauty} beauty`}
                         </p>
                         <div className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#3c2208] px-2 py-0.5 text-[10px] font-black text-[#ffe680]">
-                          रू {b.cost}
+                          रू {dynamicCost.toLocaleString()}
                         </div>
                       </button>
                     );
