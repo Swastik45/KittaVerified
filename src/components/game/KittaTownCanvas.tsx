@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { GRID_SIZE } from '@/lib/game/catalog';
+import { GRID_SIZE, isTileReady } from '@/lib/game/catalog';
 import type {
   DistrictId,
   FloatingText,
@@ -151,6 +151,26 @@ export default function KittaTownCanvas({
       return { gx, gy };
     };
 
+    const findReadyBubbleAt = (clientX: number, clientY: number) => {
+      const p = propsRef.current;
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const nowMs = Date.now();
+      const hitR = Math.max(20, 22 * camRef.current.zoom);
+      for (const t of p.tiles) {
+        if (!isTileReady(t, nowMs)) continue;
+        const iso = gridToIso(t.x, t.y);
+        const sx = (iso.sx - centerIso.sx) * camRef.current.zoom + rect.width * 0.5 + camRef.current.x;
+        const badgeWorldY = iso.sy - 58 - (t.level - 1) * 7;
+        const sy = (badgeWorldY - centerIso.sy) * camRef.current.zoom + rect.height * 0.43 + camRef.current.y;
+        if (Math.hypot(px - sx, py - sy) <= hitR) {
+          return { gx: t.x, gy: t.y };
+        }
+      }
+      return null;
+    };
+
     const pointers = new Map<number, { x: number; y: number }>();
     let dragging = false;
     let paintingPath = false;
@@ -191,31 +211,52 @@ export default function KittaTownCanvas({
         camRef.current.vx = 0;
         camRef.current.vy = 0;
         const p = propsRef.current;
+        // If clicking directly on a floating रू coin bubble, DON'T start road painting or panning!
+        const coinHit = findReadyBubbleAt(e.clientX, e.clientY);
+        if (coinHit) {
+          paintingPath = false;
+          return;
+        }
         // Drag-to-paint mode when Stone Path OR Sell tool is active!
         paintingPath = p.selectedBuildId === 'path_stone' || p.isSellMode;
         paintedKeys.clear();
         if (paintingPath) {
           const cell = screenToCell(e.clientX, e.clientY);
           if (cell) {
-            const key = `${cell.gx},${cell.gy}`;
-            paintedKeys.add(key);
-            p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+            // If clicking a non-path building while Stone Path is active, don't paint road on it!
+            const hitBuilding =
+              p.selectedBuildId === 'path_stone' &&
+              p.tiles.some((t) => t.x === cell.gx && t.y === cell.gy && t.buildingId !== 'path_stone');
+            if (hitBuilding) {
+              paintingPath = false;
+              p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+            } else {
+              const key = `${cell.gx},${cell.gy}`;
+              paintedKeys.add(key);
+              p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+            }
           }
         } else if (!p.selectedBuildId && !p.isMovingBuilding) {
-          // Long-press (320ms) on any building grabs it directly to drag & drop!
           const startCell = screenToCell(e.clientX, e.clientY);
           if (startCell) {
             const hasTile = p.tiles.some((t) => t.x === startCell.gx && t.y === startCell.gy);
             if (hasTile) {
-              holdTimer = setTimeout(() => {
-                if (dragging && movedDist < 12) {
-                  dragMoveFrom = startCell;
-                  hoverRef.current = startCell;
-                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
-                    navigator.vibrate(25);
+              // If this building is ALREADY selected, drag immediately without waiting!
+              if (p.selectedCell && p.selectedCell.gx === startCell.gx && p.selectedCell.gy === startCell.gy) {
+                dragMoveFrom = startCell;
+                hoverRef.current = startCell;
+              } else {
+                // Otherwise, quick 240ms hold picks up any building to drag & drop
+                holdTimer = setTimeout(() => {
+                  if (dragging && movedDist < 12) {
+                    dragMoveFrom = startCell;
+                    hoverRef.current = startCell;
+                    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                      navigator.vibrate(25);
+                    }
                   }
-                }
-              }, 320);
+                }, 240);
+              }
             }
           }
         }
@@ -300,6 +341,16 @@ export default function KittaTownCanvas({
 
       if (wasSingle && !wasPainting && movedDist < 9) {
         const p = propsRef.current;
+
+        // 1) ALWAYS check floating रू coin bubbles first so clicking a coin collects 100% of the time!
+        const coinHit = findReadyBubbleAt(e.clientX, e.clientY);
+        if (coinHit) {
+          p.onTileTap(coinHit.gx, coinHit.gy, e.clientX, e.clientY);
+          dragging = false;
+          paintingPath = false;
+          return;
+        }
+
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;

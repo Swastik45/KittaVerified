@@ -405,11 +405,11 @@ export default function KittaTownGamePage() {
         return;
       }
 
-      if (existing && !selectedBuildId) {
+      // ALWAYS collect ready रू coins first — even if Stone Path or another build tool is active!
+      if (existing && !sellMode && !movingFrom) {
         const def = BUILDING_MAP[existing.buildingId];
-        // Satisfying bounce on every building tap
-        placeAnimsRef.current.set(`${gx},${gy}`, now);
         if (def && isTileReady(existing, now)) {
+          placeAnimsRef.current.set(`${gx},${gy}`, now);
           const earned = calcEarned(existing.buildingId, existing.level);
           setState((prev) => ({
             ...prev,
@@ -424,9 +424,16 @@ export default function KittaTownGamePage() {
           spawnBurst(gx, gy, 'sparkle');
           launchFlyingCoin(screenX, screenY);
           pushFloat(gx, gy, `+रू ${earned}`, '#ffe585');
-        } else {
-          playTapSound();
+          setSelectedHeroId(null);
+          setSelectedCell({ gx, gy });
+          return;
         }
+      }
+
+      if (existing && !selectedBuildId) {
+        // Satisfying bounce on every building tap
+        placeAnimsRef.current.set(`${gx},${gy}`, now);
+        playTapSound();
         setSelectedHeroId(null);
         setSelectedCell({ gx, gy });
         return;
@@ -434,7 +441,15 @@ export default function KittaTownGamePage() {
 
       if (selectedBuildId) {
         if (existing) {
-          pushFloat(gx, gy, 'Occupied', '#ff8b7d');
+          // Clicking a real building exits road/build mode cleanly instead of getting stuck!
+          if (existing.buildingId !== 'path_stone') {
+            setSelectedBuildId(null);
+            placeAnimsRef.current.set(`${gx},${gy}`, now);
+            playTapSound();
+            setSelectedHeroId(null);
+            setSelectedCell({ gx, gy });
+            return;
+          }
           return;
         }
         const def = BUILDING_MAP[selectedBuildId];
