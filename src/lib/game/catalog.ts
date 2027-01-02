@@ -362,3 +362,26 @@ export function getTotalBeauty(tiles: PlacedTile[]): number {
 export function getPlayerLevel(xp: number): number {
   return Math.max(1, Math.floor(Math.sqrt(xp / 40)) + 1);
 }
+
+export function getLevelProgress(xp: number): {
+  level: number;
+  current: number;
+  needed: number;
+  pct: number;
+} {
+  const level = getPlayerLevel(xp);
+  const floorXp = (level - 1) * (level - 1) * 40;
+  const nextXp = level * level * 40;
+  const current = Math.max(0, xp - floorXp);
+  const needed = Math.max(1, nextXp - floorXp);
+  return {
+    level,
+    current,
+    needed,
+    pct: Math.min(100, Math.round((current / needed) * 100)),
+  };
+}
+
+export function getLevelRewardCoins(newLevel: number): number {
+  return Math.max(100, newLevel * 120);
+}

@@ -22,8 +22,10 @@ interface KittaTownCanvasProps {
   particles: GameParticle[];
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
+  isMovingBuilding?: boolean;
   floatingTexts: FloatingText[];
   onTileTap: (gx: number, gy: number, screenX: number, screenY: number) => void;
+  onHeroTap?: (heroId: string) => void;
 }
 
 export default function KittaTownCanvas({
@@ -36,8 +38,10 @@ export default function KittaTownCanvas({
   particles,
   selectedCell,
   selectedBuildId,
+  isMovingBuilding = false,
   floatingTexts,
   onTileTap,
+  onHeroTap,
 }: KittaTownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const camRef = useRef({
@@ -62,8 +66,10 @@ export default function KittaTownCanvas({
     particles,
     selectedCell,
     selectedBuildId,
+    isMovingBuilding,
     floatingTexts,
     onTileTap,
+    onHeroTap,
   });
   propsRef.current = {
     districtId,
@@ -75,8 +81,10 @@ export default function KittaTownCanvas({
     particles,
     selectedCell,
     selectedBuildId,
+    isMovingBuilding,
     floatingTexts,
     onTileTap,
+    onHeroTap,
   };
 
   useEffect(() => {
@@ -137,10 +145,15 @@ export default function KittaTownCanvas({
 
     const pointers = new Map<number, { x: number; y: number }>();
     let dragging = false;
+    let paintingPath = false;
+    const paintedKeys = new Set<string>();
     let movedDist = 0;
     let lastX = 0;
     let lastY = 0;
     let pinchDist = 0;
+
+    // Persistent tile-to-tile connected path-walking hero AI
+    const walkersMap = new Map<string, HeroWalkerState>();
 
     const getPinchDist = () => {
       const pts = Array.from(pointers.values());
@@ -158,7 +171,19 @@ export default function KittaTownCanvas({
         lastY = e.clientY;
         camRef.current.vx = 0;
         camRef.current.vy = 0;
+        // Drag-to-paint mode when Stone Path tool is active!
+        paintingPath = propsRef.current.selectedBuildId === 'path_stone';
+        paintedKeys.clear();
+        if (paintingPath) {
+          const cell = screenToCell(e.clientX, e.clientY);
+          if (cell) {
+            const key = `${cell.gx},${cell.gy}`;
+            paintedKeys.add(key);
+            propsRef.current.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+          }
+        }
       } else if (pointers.size === 2) {
+        paintingPath = false;
         pinchDist = getPinchDist();
       }
     };
@@ -174,6 +199,19 @@ export default function KittaTownCanvas({
           clampCam();
         }
         pinchDist = nextDist;
+        movedDist = 999;
+        return;
+      }
+      if (paintingPath && dragging && pointers.size === 1) {
+        const cell = screenToCell(e.clientX, e.clientY);
+        if (cell) {
+          const key = `${cell.gx},${cell.gy}`;
+          if (!paintedKeys.has(key)) {
+            paintedKeys.add(key);
+            propsRef.current.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+          }
+        }
+        hoverRef.current = cell;
         movedDist = 999;
         return;
       }
@@ -195,16 +233,47 @@ export default function KittaTownCanvas({
 
     const onPointerUp = (e: PointerEvent) => {
       const wasSingle = pointers.size === 1;
+      const wasPainting = paintingPath;
       pointers.delete(e.pointerId);
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
       if (pointers.size < 2) pinchDist = 0;
-      if (wasSingle && movedDist < 9) {
+      if (wasSingle && !wasPainting && movedDist < 9) {
+        const p = propsRef.current;
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        // Check if tap hit an active hero walking around (only when not building/moving!)
+        if (!p.selectedBuildId && !p.isMovingBuilding && p.onHeroTap) {
+          for (const w of walkersMap.values()) {
+            const gx = w.cx + (w.tx - w.cx) * w.progress;
+            const gy = w.cy + (w.ty - w.cy) * w.progress;
+            const iso = gridToIso(gx, gy);
+            const sx = (iso.sx - centerIso.sx) * camRef.current.zoom + rect.width * 0.5 + camRef.current.x;
+            const sy = (iso.sy - centerIso.sy) * camRef.current.zoom + rect.height * 0.43 + camRef.current.y;
+            const hitR = 22 * camRef.current.zoom;
+            if (Math.hypot(px - sx, py - (sy - 16 * camRef.current.zoom)) <= hitR) {
+              w.emote = '👋';
+              w.emoteUntilMs = Date.now() + 2000;
+              w.pauseSec = Math.max(w.pauseSec, 1.4);
+              p.onHeroTap(w.heroId);
+              dragging = false;
+              paintingPath = false;
+              return;
+            }
+          }
+        }
+
         const cell = screenToCell(e.clientX, e.clientY);
-        if (cell) propsRef.current.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+        if (cell) p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
       }
-      if (pointers.size === 0) dragging = false;
+      if (pointers.size === 0) {
+        dragging = false;
+        paintingPath = false;
+        paintedKeys.clear();
+      }
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -219,8 +288,6 @@ export default function KittaTownCanvas({
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
-    // Persistent tile-to-tile connected path-walking hero AI
-    const walkersMap = new Map<string, HeroWalkerState>();
     let lastTickMs = performance.now();
 
     const stepWalkers = (dtSec: number, tiles: PlacedTile[], activeIds: string[]) => {
@@ -319,9 +386,29 @@ export default function KittaTownCanvas({
           w.cx = w.tx;
           w.cy = w.ty;
           w.progress = 0;
-          // Occasionally pause briefly to look around (shows idle frame!)
-          if (Math.random() < 0.24) {
-            w.pauseSec = 0.7 + Math.random() * 1.1;
+          // Occasionally pause briefly to visit adjacent shops/landmarks with a cute emote!
+          if (Math.random() < 0.34) {
+            w.pauseSec = 1.1 + Math.random() * 1.4;
+            const nowMs = Date.now();
+            const adj = [
+              `${w.cx + 1},${w.cy}`,
+              `${w.cx - 1},${w.cy}`,
+              `${w.cx},${w.cy + 1}`,
+              `${w.cx},${w.cy - 1}`,
+            ];
+            for (const key of adj) {
+              const t = tiles.find((tile) => `${tile.x},${tile.y}` === key);
+              if (!t || t.buildingId === 'path_stone') continue;
+              if (t.buildingId === 'chiya_stall') w.emote = '☕';
+              else if (t.buildingId === 'momo_shop') w.emote = '🥟';
+              else if (t.buildingId === 'stupa') w.emote = '🙏';
+              else if (t.buildingId === 'orchard') w.emote = '🌿';
+              else if (t.buildingId === 'newari_home' || t.buildingId === 'homestay') w.emote = '🏠';
+              if (w.emote) {
+                w.emoteUntilMs = nowMs + 2200;
+                break;
+              }
+            }
           }
         }
       });
@@ -370,7 +457,7 @@ export default function KittaTownCanvas({
         particles: p.particles,
         hoverCell: hoverRef.current,
         selectedCell: p.selectedCell,
-        selectedBuildId: p.selectedBuildId,
+        selectedBuildId: p.selectedBuildId || (p.isMovingBuilding ? '__moving__' : null),
         floatingTexts: p.floatingTexts,
         nowMs: Date.now(),
       });

@@ -772,6 +772,8 @@ export interface HeroWalkerState {
   progress: number; // 0..1 interpolation
   pauseSec: number; // brief idle look-around time
   facingRight: boolean;
+  emote?: string;
+  emoteUntilMs?: number;
 }
 
 export interface RenderParams {
@@ -1448,6 +1450,26 @@ export function renderKittaTown(params: RenderParams): void {
       const { sx, sy } = gridToIso(gx, gy);
       const isWalking = w.pauseSec <= 0 && (w.tx !== w.cx || w.ty !== w.cy);
       drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, item.index * 1.9, w.facingRight, isWalking);
+      if (w.emote && w.emoteUntilMs && nowMs < w.emoteUntilMs) {
+        const rem = (w.emoteUntilMs - nowMs) / 2200;
+        const alpha = Math.min(1, rem * 3);
+        const bobY = Math.sin(timeSec * 5 + item.index) * 1.5;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, sy - 48 + bobY);
+        ctx.fillStyle = 'rgba(255, 249, 232, 0.96)';
+        ctx.strokeStyle = '#3c2208';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(w.emote, 0, 1);
+        ctx.restore();
+      }
       continue;
     }
 
