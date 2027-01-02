@@ -1,12 +1,12 @@
 'use client';
 
+import './game-ui.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   ArrowUpCircle,
   Check,
-  Coins,
   Hammer,
   MapPin,
   Palette,
@@ -15,10 +15,13 @@ import {
   Trash2,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import KittaTownCanvas from '@/components/game/KittaTownCanvas';
 import HeroCardPortrait from '@/components/game/HeroCardPortrait';
+import { gridToIso } from '@/components/game/isoRenderer';
 import {
   CHARACTERS,
   CHARACTER_MAP,
@@ -42,9 +45,18 @@ import {
   getUpgradeCost,
   isTileReady,
 } from '@/lib/game/catalog';
+import {
+  playCoinSound,
+  playPlaceSound,
+  playTapSound,
+  playUpgradeSound,
+  setGameMuted,
+} from '@/lib/game/gameAudio';
 import type {
   DistrictId,
   FloatingText,
+  FlyingCoin,
+  GameParticle,
   GameSaveState,
   QuestDef,
   SkinId,
@@ -52,18 +64,67 @@ import type {
 
 type DrawerTab = 'build' | 'heroes' | 'skins' | 'quests' | 'districts';
 
+/** Custom Nepali Rupee (रू) coin badge */
+function RupeeBadge({ size = 20 }: { size?: number }) {
+  return (
+    <span
+      className="inline-flex items-center justify-center rounded-full border-2 border-[#3c2208] font-extrabold text-[#3c2208] shrink-0 shadow-[0_2px_0_rgba(60,34,8,0.85)]"
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.48),
+        background: 'linear-gradient(180deg, #fff3a8 0%, #f5b935 60%, #c97e10 100%)',
+      }}
+    >
+      रू
+    </span>
+  );
+}
+
+function SolarThumb() {
+  return (
+    <svg viewBox="0 0 64 56" className="h-14 w-14 drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]">
+      <polygon points="32,48 6,36 32,26 58,36" fill="#d9cfc0" stroke="#4b3a28" strokeWidth="1.5" />
+      <rect x="16" y="20" width="4" height="16" fill="#5c3b24" />
+      <rect x="44" y="20" width="4" height="16" fill="#5c3b24" />
+      <polygon points="32,6 6,18 32,29 58,18" fill="#1d4b8f" stroke="#d4a038" strokeWidth="2.2" />
+      <line x1="19" y1="12" x2="45" y2="23" stroke="rgba(186,230,253,0.7)" strokeWidth="1.4" />
+      <line x1="45" y1="12" x2="19" y2="23" stroke="rgba(186,230,253,0.7)" strokeWidth="1.4" />
+      <rect x="14" y="29" width="8" height="9" fill="#e6b35a" stroke="#5c3b24" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function StonePathThumb() {
+  return (
+    <svg viewBox="0 0 64 56" className="h-14 w-14 drop-shadow-[0_3px_4px_rgba(0,0,0,0.35)]">
+      <polygon points="32,46 6,31 32,16 58,31" fill="#bfb39e" stroke="#5a4936" strokeWidth="1.8" />
+      <ellipse cx="22" cy="30" rx="8" ry="4" fill="#dfd6c7" stroke="#6e5c47" strokeWidth="1" />
+      <ellipse cx="40" cy="28" rx="9" ry="4.5" fill="#e5dccb" stroke="#6e5c47" strokeWidth="1" />
+      <ellipse cx="32" cy="38" rx="9" ry="4.2" fill="#d4cab8" stroke="#6e5c47" strokeWidth="1" />
+    </svg>
+  );
+}
+
 export default function KittaTownGamePage() {
   const [state, setState] = useState<GameSaveState>(() => createInitialGameState());
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<DrawerTab>('build');
   const [drawerOpen, setDrawerOpen] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [selectedBuildId, setSelectedBuildId] = useState<string | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ gx: number; gy: number } | null>(null);
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
+  const [particles, setParticles] = useState<GameParticle[]>([]);
+  const [flyingCoins, setFlyingCoins] = useState<FlyingCoin[]>([]);
+  const [coinPop, setCoinPop] = useState(false);
   const [tick, setTick] = useState(0);
-  const floatIdRef = useRef(1);
 
-  // Load saved game on mount
+  const placeAnimsRef = useRef<Map<string, number>>(new Map());
+  const coinTargetRef = useRef<HTMLDivElement | null>(null);
+  const floatIdRef = useRef(1);
+  const prevCoinsRef = useRef(state.coins);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(GAME_SAVE_KEY);
@@ -76,10 +137,9 @@ export default function KittaTownGamePage() {
               Array.isArray(parsed.unlockedCharacters) && parsed.unlockedCharacters.length > 0
                 ? parsed.unlockedCharacters
                 : ['aarav_surveyor'],
-            activeCharacters:
-              Array.isArray(parsed.activeCharacters)
-                ? parsed.activeCharacters
-                : ['aarav_surveyor'],
+            activeCharacters: Array.isArray(parsed.activeCharacters)
+              ? parsed.activeCharacters
+              : ['aarav_surveyor'],
             characterLevels:
               parsed.characterLevels && typeof parsed.characterLevels === 'object'
                 ? parsed.characterLevels
@@ -88,13 +148,12 @@ export default function KittaTownGamePage() {
         }
       }
     } catch {
-      // ignore corrupted local save
+      // ignore corrupted save
     } finally {
       setHydrated(true);
     }
   }, []);
 
-  // Auto-save whenever state changes
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -104,7 +163,17 @@ export default function KittaTownGamePage() {
     }
   }, [state, hydrated]);
 
-  // Lightweight UI tick so "Collect All" badge updates live
+  // Trigger coin counter pop bounce when resources increase
+  useEffect(() => {
+    if (state.coins > prevCoinsRef.current) {
+      setCoinPop(true);
+      const t = setTimeout(() => setCoinPop(false), 300);
+      prevCoinsRef.current = state.coins;
+      return () => clearTimeout(t);
+    }
+    prevCoinsRef.current = state.coins;
+  }, [state.coins]);
+
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
@@ -115,11 +184,55 @@ export default function KittaTownGamePage() {
     const now = Date.now();
     setFloatingTexts((prev) => [
       ...prev.filter((f) => now - f.createdAt < f.durationMs),
-      { id, x, y, text, color, createdAt: now, durationMs: 1200 },
+      { id, x, y, text, color, createdAt: now, durationMs: 1150 },
     ]);
   }, []);
 
-  const nowMs = Date.now();
+  const spawnBurst = useCallback((gx: number, gy: number, kind: 'dust' | 'sparkle') => {
+    const { sx, sy } = gridToIso(gx, gy);
+    const now = Date.now();
+    const count = kind === 'dust' ? 10 : 12;
+    const next: GameParticle[] = [];
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = kind === 'dust' ? 28 + Math.random() * 34 : 38 + Math.random() * 48;
+      next.push({
+        x: sx + (Math.random() - 0.5) * 14,
+        y: sy + (kind === 'dust' ? 2 : -44),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * 0.6 - (kind === 'sparkle' ? 26 : 12),
+        size: kind === 'dust' ? 4 + Math.random() * 3.5 : 3 + Math.random() * 2.5,
+        color:
+          kind === 'dust'
+            ? i % 2 === 0
+              ? 'rgba(232,216,184,0.85)'
+              : 'rgba(196,172,136,0.75)'
+            : i % 2 === 0
+              ? '#ffe585'
+              : '#ffffff',
+        createdAt: now,
+        durationMs: kind === 'dust' ? 520 : 620,
+        kind,
+      });
+    }
+    setParticles((prev) => [...prev.filter((p) => now - p.createdAt < p.durationMs), ...next]);
+  }, []);
+
+  const launchFlyingCoin = useCallback((startX: number, startY: number) => {
+    const target = coinTargetRef.current?.getBoundingClientRect();
+    const tx = target ? target.left + target.width * 0.5 : 150;
+    const ty = target ? target.top + target.height * 0.5 : 28;
+    const id = floatIdRef.current++;
+    const now = Date.now();
+    setFlyingCoins((prev) => [
+      ...prev.filter((c) => now - c.createdAt < c.durationMs),
+      { id, startX, startY, targetX: tx, targetY: ty, createdAt: now, durationMs: 620 },
+    ]);
+    setTimeout(() => {
+      setFlyingCoins((prev) => prev.filter((c) => c.id !== id));
+    }, 660);
+  }, []);
+
   const beauty = useMemo(() => getTotalBeauty(state.tiles), [state.tiles]);
   const level = useMemo(() => getPlayerLevel(state.xp), [state.xp]);
   const district = DISTRICT_MAP[state.districtId];
@@ -163,45 +276,6 @@ export default function KittaTownGamePage() {
     [heroMults.upgradeDiscount]
   );
 
-  const handleHeroUnlockOrToggle = (heroId: string) => {
-    const def = CHARACTER_MAP[heroId];
-    if (!def) return;
-    if (unlockedChars.includes(heroId)) {
-      const isDeployed = activeChars.includes(heroId);
-      setState((prev) => ({
-        ...prev,
-        activeCharacters: isDeployed
-          ? (prev.activeCharacters ?? []).filter((id) => id !== heroId)
-          : [...(prev.activeCharacters ?? []), heroId],
-      }));
-      return;
-    }
-    if (state.coins < def.unlockCost) return;
-    setState((prev) => ({
-      ...prev,
-      coins: prev.coins - def.unlockCost,
-      xp: prev.xp + 60,
-      unlockedCharacters: [...(prev.unlockedCharacters ?? ['aarav_surveyor']), heroId],
-      activeCharacters: [...(prev.activeCharacters ?? ['aarav_surveyor']), heroId],
-      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: 1 },
-    }));
-  };
-
-  const handleHeroUpgrade = (heroId: string) => {
-    const def = CHARACTER_MAP[heroId];
-    if (!def || !unlockedChars.includes(heroId)) return;
-    const lv = charLevels[heroId] || 1;
-    if (lv >= def.maxLevel) return;
-    const cost = getCharacterUpgradeCost(def, lv);
-    if (state.coins < cost) return;
-    setState((prev) => ({
-      ...prev,
-      coins: prev.coins - cost,
-      xp: prev.xp + 35 * lv,
-      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: lv + 1 },
-    }));
-  };
-
   const readyCount = useMemo(() => {
     void tick;
     return state.tiles.filter((t) => isTileReady(t, Date.now())).length;
@@ -238,11 +312,10 @@ export default function KittaTownGamePage() {
   );
 
   const handleTileTap = useCallback(
-    (gx: number, gy: number) => {
+    (gx: number, gy: number, screenX: number, screenY: number) => {
       const existing = state.tiles.find((t) => t.x === gx && t.y === gy);
       const now = Date.now();
 
-      // Tapping an existing ready building collects income right away
       if (existing && !selectedBuildId) {
         const def = BUILDING_MAP[existing.buildingId];
         if (def && isTileReady(existing, now)) {
@@ -256,24 +329,31 @@ export default function KittaTownGamePage() {
               t.x === gx && t.y === gy ? { ...t, lastCollectedAt: now } : t
             ),
           }));
-          pushFloat(gx, gy, `+₹${earned}`, '#fde047');
+          playCoinSound();
+          spawnBurst(gx, gy, 'sparkle');
+          launchFlyingCoin(screenX, screenY);
+          pushFloat(gx, gy, `+रू ${earned}`, '#ffe585');
+        } else {
+          playTapSound();
         }
         setSelectedCell({ gx, gy });
         return;
       }
 
-      // Placing a new building
       if (selectedBuildId) {
         if (existing) {
-          pushFloat(gx, gy, 'Occupied', '#f87171');
+          pushFloat(gx, gy, 'Occupied', '#ff8b7d');
           return;
         }
         const def = BUILDING_MAP[selectedBuildId];
         if (!def) return;
         if (state.coins < def.cost) {
-          pushFloat(gx, gy, `Need ₹${def.cost}`, '#f87171');
+          pushFloat(gx, gy, `Need रू ${def.cost}`, '#ff8b7d');
           return;
         }
+        placeAnimsRef.current.set(`${gx},${gy}`, now);
+        playPlaceSound();
+        spawnBurst(gx, gy, 'dust');
         setState((prev) => ({
           ...prev,
           coins: prev.coins - def.cost,
@@ -283,14 +363,22 @@ export default function KittaTownGamePage() {
             { x: gx, y: gy, buildingId: def.id, level: 1, lastCollectedAt: now },
           ],
         }));
-        pushFloat(gx, gy, `+${def.xp} XP`, '#6ee7b7');
+        pushFloat(gx, gy, `+${def.xp} XP`, '#86e05c');
         setSelectedCell({ gx, gy });
         return;
       }
 
       setSelectedCell(null);
     },
-    [state.tiles, state.coins, state.districtId, selectedBuildId, pushFloat]
+    [
+      state.tiles,
+      state.coins,
+      selectedBuildId,
+      calcEarned,
+      pushFloat,
+      spawnBurst,
+      launchFlyingCoin,
+    ]
   );
 
   const handleCollectAll = () => {
@@ -303,12 +391,15 @@ export default function KittaTownGamePage() {
         const amt = calcEarned(t.buildingId, t.level);
         totalEarned += amt;
         collected++;
-        pushFloat(t.x, t.y, `+₹${amt}`, '#fde047');
+        spawnBurst(t.x, t.y, 'sparkle');
+        pushFloat(t.x, t.y, `+रू ${amt}`, '#ffe585');
         return { ...t, lastCollectedAt: now };
       }
       return t;
     });
     if (collected === 0) return;
+    playCoinSound();
+    launchFlyingCoin(window.innerWidth * 0.5, window.innerHeight * 0.48);
     setState((prev) => ({
       ...prev,
       coins: prev.coins + totalEarned,
@@ -323,9 +414,12 @@ export default function KittaTownGamePage() {
     if (selectedTile.level >= selectedDef.maxLevel) return;
     const cost = calcUpgradeCost(selectedTile.buildingId, selectedTile.level);
     if (state.coins < cost) {
-      pushFloat(selectedTile.x, selectedTile.y, `Need ₹${cost}`, '#f87171');
+      pushFloat(selectedTile.x, selectedTile.y, `Need रू ${cost}`, '#ff8b7d');
       return;
     }
+    placeAnimsRef.current.set(`${selectedTile.x},${selectedTile.y}`, Date.now());
+    playUpgradeSound();
+    spawnBurst(selectedTile.x, selectedTile.y, 'sparkle');
     setState((prev) => ({
       ...prev,
       coins: prev.coins - cost,
@@ -337,23 +431,68 @@ export default function KittaTownGamePage() {
           : t
       ),
     }));
-    pushFloat(selectedTile.x, selectedTile.y, `Lv.${selectedTile.level + 1}!`, '#6ee7b7');
+    pushFloat(selectedTile.x, selectedTile.y, `LV ${selectedTile.level + 1}!`, '#86e05c');
   };
 
   const handleRemove = () => {
     if (!selectedTile || !selectedDef) return;
     const refund = Math.round(selectedDef.cost * 0.5);
+    playTapSound();
+    spawnBurst(selectedTile.x, selectedTile.y, 'dust');
     setState((prev) => ({
       ...prev,
       coins: prev.coins + refund,
       tiles: prev.tiles.filter((t) => !(t.x === selectedTile.x && t.y === selectedTile.y)),
     }));
-    pushFloat(selectedTile.x, selectedTile.y, `+₹${refund}`, '#fcd34d');
+    pushFloat(selectedTile.x, selectedTile.y, `+रू ${refund}`, '#ffe27a');
     setSelectedCell(null);
+  };
+
+  const handleHeroUnlockOrToggle = (heroId: string) => {
+    const def = CHARACTER_MAP[heroId];
+    if (!def) return;
+    if (unlockedChars.includes(heroId)) {
+      playTapSound();
+      const isDeployed = activeChars.includes(heroId);
+      setState((prev) => ({
+        ...prev,
+        activeCharacters: isDeployed
+          ? (prev.activeCharacters ?? []).filter((id) => id !== heroId)
+          : [...(prev.activeCharacters ?? []), heroId],
+      }));
+      return;
+    }
+    if (state.coins < def.unlockCost) return;
+    playUpgradeSound();
+    setState((prev) => ({
+      ...prev,
+      coins: prev.coins - def.unlockCost,
+      xp: prev.xp + 60,
+      unlockedCharacters: [...(prev.unlockedCharacters ?? ['aarav_surveyor']), heroId],
+      activeCharacters: [...(prev.activeCharacters ?? ['aarav_surveyor']), heroId],
+      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: 1 },
+    }));
+  };
+
+  const handleHeroUpgrade = (heroId: string) => {
+    const def = CHARACTER_MAP[heroId];
+    if (!def || !unlockedChars.includes(heroId)) return;
+    const lv = charLevels[heroId] || 1;
+    if (lv >= def.maxLevel) return;
+    const cost = getCharacterUpgradeCost(def, lv);
+    if (state.coins < cost) return;
+    playUpgradeSound();
+    setState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      xp: prev.xp + 35 * lv,
+      characterLevels: { ...(prev.characterLevels ?? { aarav_surveyor: 1 }), [heroId]: lv + 1 },
+    }));
   };
 
   const handleTileSkin = (skinId: SkinId) => {
     if (!selectedTile || !state.unlockedSkins.includes(skinId)) return;
+    playTapSound();
     setState((prev) => ({
       ...prev,
       tiles: prev.tiles.map((t) =>
@@ -365,10 +504,12 @@ export default function KittaTownGamePage() {
   const handleSkinAction = (skinId: SkinId) => {
     const skin = SKIN_MAP[skinId];
     if (state.unlockedSkins.includes(skinId)) {
+      playTapSound();
       setState((prev) => ({ ...prev, globalSkin: skinId }));
       return;
     }
     if (state.coins < skin.unlockCost) return;
+    playUpgradeSound();
     setState((prev) => ({
       ...prev,
       coins: prev.coins - skin.unlockCost,
@@ -378,8 +519,9 @@ export default function KittaTownGamePage() {
   };
 
   const handleClaimQuest = (q: QuestDef) => {
-    if (state.claimedQuests.includes(q.id)) return;
-    if (questProgress(q) < q.target) return;
+    if (state.claimedQuests.includes(q.id) || questProgress(q) < q.target) return;
+    playUpgradeSound();
+    launchFlyingCoin(window.innerWidth * 0.5, window.innerHeight * 0.78);
     setState((prev) => ({
       ...prev,
       coins: prev.coins + q.rewardCoins,
@@ -388,14 +530,15 @@ export default function KittaTownGamePage() {
     }));
   };
 
-  const handleDistrict = (id: DistrictId) => {
-    setState((prev) => ({ ...prev, districtId: id }));
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    setGameMuted(next);
   };
 
   const handleReset = () => {
     if (!window.confirm('Reset your KittaTown plot back to the starter layout?')) return;
-    const fresh = createInitialGameState();
-    setState(fresh);
+    setState(createInitialGameState());
     setSelectedCell(null);
     setSelectedBuildId(null);
   };
@@ -405,7 +548,7 @@ export default function KittaTownGamePage() {
   ).length;
 
   return (
-    <main className="relative h-[100svh] w-screen overflow-hidden overscroll-none bg-[#0d261c] text-white font-sans select-none">
+    <main className="relative h-[100svh] w-screen overflow-hidden overscroll-none bg-[#1f4f6e] text-white font-sans select-none">
       {/* 2.5D Isometric Canvas */}
       <div className="fixed inset-0 z-0">
         <KittaTownCanvas
@@ -414,6 +557,8 @@ export default function KittaTownGamePage() {
           tiles={state.tiles}
           activeCharacters={activeChars}
           characterLevels={charLevels}
+          placeAnims={placeAnimsRef.current}
+          particles={particles}
           selectedCell={selectedCell}
           selectedBuildId={selectedBuildId}
           floatingTexts={floatingTexts}
@@ -421,125 +566,152 @@ export default function KittaTownGamePage() {
         />
       </div>
 
-      {/* Top HUD Bar */}
-      <header className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-2 px-3 sm:px-5 pt-[max(0.65rem,env(safe-area-inset-top))] pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+      {/* Flying Coin Arc Overlay */}
+      {flyingCoins.map((c) => (
+        <span
+          key={c.id}
+          className="pointer-events-none fixed z-50 transition-all duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+          style={{
+            left: c.targetX,
+            top: c.targetY,
+            transform: 'translate(-50%, -50%) scale(0.8)',
+          }}
+        >
+          <RupeeBadge size={22} />
+        </span>
+      ))}
+
+      {/* Top CoC Resource Bar */}
+      <header className="fixed top-0 inset-x-0 z-40 flex items-center justify-between gap-2 px-2.5 sm:px-5 pt-[max(0.6rem,env(safe-area-inset-top))] pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 px-3 py-1.5 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white hover:border-[#f3cb68] hover:text-[#ffe8a3] transition-colors"
+            className="coc-btn-wood rounded-xl px-2.5 py-2 inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wide text-[#fff4d6] coc-outline-sm"
+            aria-label="Back to home"
           >
-            <ArrowLeft size={13} />
+            <ArrowLeft size={14} strokeWidth={3} />
             <span className="hidden sm:inline">Home</span>
           </Link>
 
-          <div className="inline-flex items-center gap-2 rounded-full bg-black/55 backdrop-blur-md border border-[#f3cb68]/45 px-3 py-1.5">
-            <span className="font-mono text-[10px] sm:text-xs font-bold text-[#f3cb68]">
-              LV {level}
-            </span>
-            <span className="h-3 w-px bg-white/20" />
-            <span className="inline-flex items-center gap-1 font-mono text-xs sm:text-sm font-bold text-[#ffe8a3] tabular-nums">
-              <Coins size={13} className="text-[#f3cb68]" />
-              {state.coins.toLocaleString()}
-            </span>
-            <span className="hidden sm:block h-3 w-px bg-white/20" />
-            <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-300 tabular-nums">
-              <Sparkles size={12} />
-              {beauty}
-            </span>
+          {/* Level Badge + Chunky Resource Counter */}
+          <div className="coc-stone-bar rounded-2xl px-2.5 py-1.5 flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg border-2 border-[#1b3d0e] bg-gradient-to-b from-[#60a5fa] to-[#1d4ed8] flex flex-col items-center justify-center shadow-inner leading-none">
+              <span className="text-[7px] font-black uppercase text-blue-100">LV</span>
+              <span className="text-xs font-black text-white coc-outline-sm tabular-nums">{level}</span>
+            </div>
+
+            <div
+              ref={coinTargetRef}
+              className={`flex items-center gap-1.5 pr-1 ${coinPop ? 'animate-coc-pop' : ''}`}
+            >
+              <RupeeBadge size={22} />
+              <span className="text-sm sm:text-base font-black text-[#ffe680] coc-outline tabular-nums tracking-tight">
+                {state.coins.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-1 pl-2 border-l-2 border-white/15">
+              <Sparkles size={14} className="text-[#86e05c]" />
+              <span className="text-xs font-black text-[#c7f5ab] coc-outline-sm tabular-nums">
+                {beauty}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
           {readyCount > 0 ? (
             <button
               type="button"
               onClick={handleCollectAll}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#f3cb68] text-[#142318] px-3 py-1.5 font-mono text-[10px] sm:text-xs font-extrabold uppercase tracking-wider shadow-lg hover:bg-[#ffe599] active:scale-95 transition-all animate-pulse"
+              className="coc-btn-gold rounded-xl px-3 py-2 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-[#3c2208] animate-coc-bubble"
             >
-              <Coins size={13} />
-              <span>Collect ({readyCount})</span>
+              <RupeeBadge size={18} />
+              <span>Collect {readyCount}</span>
             </button>
           ) : null}
 
           <button
             type="button"
-            onClick={() => {
-              setTab('districts');
-              setDrawerOpen(true);
-            }}
-            className="hidden sm:inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-md border border-white/20 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/90 hover:border-[#f3cb68]"
+            onClick={handleToggleMute}
+            className="coc-btn-wood rounded-xl p-2 text-[#fff4d6]"
+            title={muted ? 'Unmute SFX' : 'Mute SFX'}
+            aria-label={muted ? 'Unmute SFX' : 'Mute SFX'}
           >
-            <MapPin size={12} className="text-[#f3cb68]" />
-            {district.name}
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
           </button>
 
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center justify-center rounded-full bg-black/55 backdrop-blur-md border border-white/20 p-2 text-white/80 hover:border-red-400 hover:text-red-300 transition-colors"
+            className="coc-btn-wood rounded-xl p-2 text-[#ffd4cf]"
             title="Reset plot"
             aria-label="Reset plot"
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={15} />
           </button>
         </div>
       </header>
 
-      {/* Active Build Mode banner */}
+      {/* Active Placement Mode Banner */}
       {selectedBuildId ? (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
           <button
             type="button"
             onClick={() => setSelectedBuildId(null)}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0a2117]/90 backdrop-blur-md border border-[#f3cb68]/70 px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#ffe8a3] shadow-xl"
+            className="coc-btn-gold rounded-xl px-4 py-1.5 inline-flex items-center gap-2 text-xs font-black uppercase tracking-wide text-[#3c2208]"
           >
-            <span>Tap an empty tile to place {BUILDING_MAP[selectedBuildId]?.name}</span>
-            <X size={13} />
+            <span>Tap grass to place {BUILDING_MAP[selectedBuildId]?.name}</span>
+            <X size={14} strokeWidth={3} />
           </button>
         </div>
       ) : null}
 
-      {/* Selected Tile Inspector Card */}
+      {/* Selected Building Inspector */}
       {selectedTile && selectedDef && !selectedBuildId ? (
-        <aside className="fixed top-14 right-3 sm:right-5 z-40 w-[min(270px,calc(100vw-1.5rem))] rounded-2xl bg-[#071911]/90 backdrop-blur-xl border border-[#f3cb68]/45 p-3.5 shadow-2xl space-y-2.5">
+        <aside className="fixed top-16 right-3 sm:right-5 z-40 w-[min(258px,calc(100vw-1.5rem))] coc-wood-panel rounded-2xl p-3 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#f3cb68]">
+              <p className="text-[10px] font-black uppercase tracking-wider text-[#ffe27a] coc-outline-sm">
                 {selectedDef.nepaliTag} · LV {selectedTile.level}
               </p>
-              <h2 className="text-sm font-extrabold text-white">{selectedDef.name}</h2>
+              <h2 className="text-base font-black text-white coc-outline leading-tight">
+                {selectedDef.name}
+              </h2>
             </div>
             <button
               type="button"
               onClick={() => setSelectedCell(null)}
-              className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
+              className="coc-btn-red rounded-lg p-1 text-white"
               aria-label="Close inspector"
             >
-              <X size={14} />
+              <X size={13} strokeWidth={3} />
             </button>
           </div>
 
-          <div className="flex items-center gap-3 font-mono text-[11px] text-white/80">
+          <div className="flex items-center gap-3 rounded-xl bg-black/30 border border-black/40 px-2.5 py-1.5 text-xs font-black">
             {selectedDef.incomePerCycle > 0 ? (
-              <span className="text-[#ffe8a3] font-bold">
-                ₹{calcEarned(selectedTile.buildingId, selectedTile.level)}/{selectedDef.cycleSeconds}s
+              <span className="inline-flex items-center gap-1 text-[#ffe680] coc-outline-sm">
+                <RupeeBadge size={16} />
+                {calcEarned(selectedTile.buildingId, selectedTile.level)}/{selectedDef.cycleSeconds}s
               </span>
             ) : null}
-            <span className="text-emerald-300">+{selectedDef.beauty * selectedTile.level} beauty</span>
+            <span className="text-[#86e05c] coc-outline-sm">
+              +{selectedDef.beauty * selectedTile.level} ★
+            </span>
           </div>
 
-          {/* Per-building skin quick swap */}
           {state.unlockedSkins.length > 1 ? (
-            <div className="flex items-center gap-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5">
               {state.unlockedSkins.map((sid) => (
                 <button
                   key={sid}
                   type="button"
                   onClick={() => handleTileSkin(sid)}
-                  className={`h-5 w-5 rounded-full border-2 transition-transform ${
+                  className={`h-6 w-6 rounded-lg border-2 transition-transform ${
                     (selectedTile.skinId || state.globalSkin) === sid
-                      ? 'border-white scale-110'
-                      : 'border-white/25'
+                      ? 'border-[#ffe27a] scale-110'
+                      : 'border-[#26150a]'
                   }`}
                   style={{ background: SKIN_MAP[sid].previewBg }}
                   title={SKIN_MAP[sid].name}
@@ -549,46 +721,47 @@ export default function KittaTownGamePage() {
             </div>
           ) : null}
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-2">
             {selectedDef.upgradable && selectedTile.level < selectedDef.maxLevel ? (
               <button
                 type="button"
                 onClick={handleUpgrade}
-                className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#f3cb68] text-[#102116] px-2.5 py-2 font-mono text-[10px] font-extrabold uppercase tracking-wider hover:bg-[#ffe599] transition-colors"
+                className="coc-btn-green flex-1 rounded-xl px-2.5 py-2 inline-flex items-center justify-center gap-1.5 text-[11px] font-black uppercase text-white coc-outline-sm"
               >
-                <ArrowUpCircle size={13} />
-                <span>Upgrade ₹{calcUpgradeCost(selectedTile.buildingId, selectedTile.level)}</span>
+                <ArrowUpCircle size={14} strokeWidth={2.5} />
+                <span>रू {calcUpgradeCost(selectedTile.buildingId, selectedTile.level)}</span>
               </button>
             ) : selectedDef.upgradable ? (
-              <span className="flex-1 text-center font-mono text-[10px] font-bold uppercase text-emerald-300">
-                Max Level
+              <span className="flex-1 text-center text-xs font-black uppercase text-[#ffe27a] coc-outline-sm">
+                MAX LV
               </span>
             ) : null}
 
             <button
               type="button"
               onClick={handleRemove}
-              className="inline-flex items-center justify-center gap-1 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 px-2.5 py-2 font-mono text-[10px] font-bold uppercase hover:bg-red-500/35 transition-colors"
+              className="coc-btn-red rounded-xl px-2.5 py-2 text-white"
               title="Remove for 50% refund"
+              aria-label="Remove building"
             >
-              <Trash2 size={13} />
+              <Trash2 size={14} strokeWidth={2.5} />
             </button>
           </div>
         </aside>
       ) : null}
 
-      {/* Bottom Dock Drawer (Build / Skins / Quests / Districts) */}
+      {/* Bottom Chunky Wood-Framed Build Dock */}
       <section className="fixed bottom-0 inset-x-0 z-40 px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
         <div className="mx-auto max-w-4xl pointer-events-auto">
-          {/* Tab Pills */}
-          <div className="flex items-center justify-center gap-1.5 mb-1.5">
+          {/* Tactile Tab Buttons */}
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mb-1.5">
             {(
               [
                 { id: 'build', label: 'Build', icon: Hammer },
                 { id: 'heroes', label: 'Heroes', icon: Users, badge: activeChars.length },
                 { id: 'skins', label: 'Skins', icon: Palette },
                 { id: 'quests', label: 'Quests', icon: Trophy, badge: claimableQuests },
-                { id: 'districts', label: 'Districts', icon: MapPin },
+                { id: 'districts', label: district.name, icon: MapPin },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -598,22 +771,21 @@ export default function KittaTownGamePage() {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    playTapSound();
                     if (active) setDrawerOpen(false);
                     else {
                       setTab(item.id);
                       setDrawerOpen(true);
                     }
                   }}
-                  className={`relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider backdrop-blur-md border transition-all ${
-                    active
-                      ? 'bg-[#f3cb68] text-[#102116] border-[#f3cb68]'
-                      : 'bg-black/60 text-white/90 border-white/20 hover:border-[#f3cb68]'
+                  className={`relative inline-flex items-center gap-1 rounded-xl px-3 sm:px-3.5 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-wide ${
+                    active ? 'coc-btn-gold text-[#3c2208]' : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
                   }`}
                 >
-                  <Icon size={12} />
+                  <Icon size={13} strokeWidth={2.5} />
                   <span>{item.label}</span>
                   {'badge' in item && item.badge ? (
-                    <span className="ml-0.5 rounded-full bg-red-500 px-1.5 text-[9px] font-black text-white">
+                    <span className="ml-0.5 rounded-full border border-[#3c100b] bg-[#e03e2d] px-1.5 text-[9px] font-black text-white shadow">
                       {item.badge}
                     </span>
                   ) : null}
@@ -622,9 +794,9 @@ export default function KittaTownGamePage() {
             })}
           </div>
 
-          {/* Drawer Content */}
+          {/* Drag-scrollable tray — zero raw browser scrollbars */}
           {drawerOpen ? (
-            <div className="rounded-2xl bg-[#071810]/90 backdrop-blur-xl border border-white/15 p-2.5 shadow-2xl overflow-x-auto">
+            <div className="coc-wood-panel rounded-2xl p-2.5 overflow-x-auto no-scrollbar">
               {tab === 'build' ? (
                 <div className="flex gap-2 min-w-max">
                   {BUILDINGS.map((b) => {
@@ -634,45 +806,41 @@ export default function KittaTownGamePage() {
                       <button
                         key={b.id}
                         type="button"
-                        onClick={() => setSelectedBuildId(selected ? null : b.id)}
-                        className={`w-[116px] shrink-0 rounded-xl border p-2 text-left transition-all ${
-                          selected
-                            ? 'border-[#f3cb68] bg-[#f3cb68]/20 scale-[1.03]'
-                            : canAfford
-                              ? 'border-white/15 bg-white/5 hover:border-white/40'
-                              : 'border-white/10 bg-white/[0.02] opacity-55'
-                        }`}
+                        onClick={() => {
+                          playTapSound();
+                          setSelectedBuildId(selected ? null : b.id);
+                        }}
+                        className={`w-[114px] shrink-0 rounded-xl p-2 text-center ${
+                          selected ? 'coc-card-active' : 'coc-card'
+                        } ${!canAfford && !selected ? 'opacity-60 grayscale-[0.35]' : ''}`}
                       >
-                        <div className="h-14 w-full flex items-center justify-center mb-1.5">
-                          {b.id !== 'path_stone' && b.id !== 'solar_grid' ? (
+                        <div className="h-14 w-full flex items-center justify-center">
+                          {b.id === 'solar_grid' ? (
+                            <SolarThumb />
+                          ) : b.id === 'path_stone' ? (
+                            <StonePathThumb />
+                          ) : (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={`/game/buildings/${b.id}.png`}
                               alt={b.name}
                               loading="lazy"
                               decoding="async"
-                              className="h-14 w-14 object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.45)]"
+                              className="h-14 w-14 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]"
                             />
-                          ) : (
-                            <span
-                              className="h-8 w-8 rounded-xl border border-white/25 shadow-inner flex items-center justify-center text-xs font-bold text-white"
-                              style={{ backgroundColor: b.accent }}
-                            >
-                              {b.id === 'path_stone' ? '⊞' : '☀'}
-                            </span>
                           )}
                         </div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-bold text-white truncate">{b.name}</span>
-                          <span className="font-mono text-[10px] font-bold text-[#ffe8a3] shrink-0">
-                            ₹{b.cost}
-                          </span>
-                        </div>
-                        <p className="font-mono text-[9px] text-emerald-300/90 truncate mt-0.5">
+                        <p className="mt-1 text-[11px] font-black text-[#2d1a0d] truncate leading-tight">
+                          {b.name}
+                        </p>
+                        <p className="text-[9.5px] font-extrabold text-[#2e6f1c] mt-0.5">
                           {b.incomePerCycle > 0
-                            ? `+₹${b.incomePerCycle}/${b.cycleSeconds}s`
+                            ? `रू ${b.incomePerCycle}/${b.cycleSeconds}s`
                             : `+${b.beauty} beauty`}
                         </p>
+                        <div className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#3c2208] px-2 py-0.5 text-[10px] font-black text-[#ffe680]">
+                          रू {b.cost}
+                        </div>
                       </button>
                     );
                   })}
@@ -692,44 +860,48 @@ export default function KittaTownGamePage() {
                     return (
                       <div
                         key={hero.id}
-                        className={`w-[172px] shrink-0 rounded-2xl border-2 bg-gradient-to-b p-2.5 flex flex-col gap-1.5 shadow-xl ${rarity.border} ${rarity.bg}`}
+                        className={`w-[168px] shrink-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg}`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className={`rounded-full border px-1.5 py-0.5 font-mono text-[8px] font-black tracking-wider ${rarity.badge}`}>
+                          <span className={`rounded-md border px-1.5 py-0.5 text-[8px] font-black tracking-wider ${rarity.badge}`}>
                             {rarity.label}
                           </span>
-                          <span className="font-mono text-[10px] font-extrabold text-[#ffe8a3]">
-                            {unlocked ? `LV ${lv}` : `₹${hero.unlockCost}`}
+                          <span className="text-[10px] font-black text-[#ffe680] coc-outline-sm">
+                            {unlocked ? `LV ${lv}` : `रू ${hero.unlockCost}`}
                           </span>
                         </div>
 
                         <HeroCardPortrait hero={hero} />
 
                         <div className="text-center">
-                          <p className="text-xs font-extrabold text-white leading-tight">{hero.name}</p>
-                          <p className="font-mono text-[9px] text-white/65">{hero.nepaliTitle} · {hero.role}</p>
+                          <p className="text-xs font-black text-white coc-outline-sm leading-tight">
+                            {hero.name}
+                          </p>
+                          <p className="text-[9px] font-bold text-[#e6dcc6]/80">
+                            {hero.nepaliTitle} · {hero.role}
+                          </p>
                         </div>
 
-                        <div className="rounded-lg bg-black/35 border border-white/10 px-2 py-1 text-center font-mono text-[9.5px] font-bold text-emerald-300">
+                        <div className="rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-center text-[9.5px] font-black text-[#86e05c]">
                           {hero.perkLabel}
                         </div>
 
-                        <div className="flex items-center gap-1 pt-0.5">
+                        <div className="flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleHeroUnlockOrToggle(hero.id)}
                             disabled={!unlocked && !canBuy}
-                            className={`flex-1 rounded-lg px-2 py-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider transition-colors ${
+                            className={`flex-1 rounded-lg px-2 py-1.5 text-[9.5px] font-black uppercase ${
                               !unlocked
                                 ? canBuy
-                                  ? 'bg-[#f3cb68] text-[#102116] hover:bg-[#ffe599]'
-                                  : 'bg-white/10 text-white/40 cursor-not-allowed'
+                                  ? 'coc-btn-gold text-[#3c2208]'
+                                  : 'bg-black/35 border border-white/15 text-white/40 cursor-not-allowed'
                                 : deployed
-                                  ? 'bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 hover:bg-emerald-500/35'
-                                  : 'bg-white/15 border border-white/25 text-white hover:border-[#f3cb68]'
+                                  ? 'coc-btn-green text-white coc-outline-sm'
+                                  : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
                             }`}
                           >
-                            {!unlocked ? `Unlock ₹${hero.unlockCost}` : deployed ? 'On Map ✓' : 'Deploy'}
+                            {!unlocked ? `रू ${hero.unlockCost}` : deployed ? 'Active ✓' : 'Deploy'}
                           </button>
 
                           {unlocked && lv < hero.maxLevel ? (
@@ -737,14 +909,13 @@ export default function KittaTownGamePage() {
                               type="button"
                               onClick={() => handleHeroUpgrade(hero.id)}
                               disabled={!canUpg}
-                              className={`rounded-lg px-2 py-1.5 font-mono text-[9.5px] font-extrabold uppercase transition-colors ${
+                              className={`rounded-lg px-2 py-1.5 text-[9.5px] font-black uppercase ${
                                 canUpg
-                                  ? 'bg-[#f3cb68] text-[#102116] hover:bg-[#ffe599]'
-                                  : 'bg-white/10 text-white/35 cursor-not-allowed'
+                                  ? 'coc-btn-gold text-[#3c2208]'
+                                  : 'bg-black/35 border border-white/15 text-white/35 cursor-not-allowed'
                               }`}
-                              title={`Upgrade to LV ${lv + 1} for ₹${upgCost}`}
                             >
-                              ↑₹{upgCost}
+                              ↑{upgCost}
                             </button>
                           ) : null}
                         </div>
@@ -759,34 +930,25 @@ export default function KittaTownGamePage() {
                   {SKINS.map((s) => {
                     const unlocked = state.unlockedSkins.includes(s.id);
                     const active = state.globalSkin === s.id;
-                    const canAfford = state.coins >= s.unlockCost;
                     return (
                       <button
                         key={s.id}
                         type="button"
                         onClick={() => handleSkinAction(s.id)}
-                        className={`w-[165px] shrink-0 rounded-xl border p-2.5 text-left transition-all ${
-                          active
-                            ? 'border-[#f3cb68] bg-[#f3cb68]/20'
-                            : 'border-white/15 bg-white/5 hover:border-white/40'
+                        className={`w-[158px] shrink-0 rounded-xl p-2 text-left ${
+                          active ? 'coc-card-active' : 'coc-card'
                         }`}
                       >
                         <div
-                          className="h-9 w-full rounded-lg border border-white/20 mb-2"
+                          className="h-9 w-full rounded-lg border-2 border-[#3c2208] mb-1.5 shadow-inner"
                           style={{ background: s.previewBg }}
                         />
-                        <p className="text-xs font-bold text-white flex items-center justify-between gap-1">
-                          <span className="truncate">{s.name}</span>
-                          {active ? <Check size={13} className="text-[#f3cb68]" /> : null}
+                        <p className="text-xs font-black text-[#2d1a0d] flex items-center justify-between">
+                          <span>{s.name}</span>
+                          {active ? <Check size={14} strokeWidth={3} className="text-[#2e6f1c]" /> : null}
                         </p>
-                        <p className="font-mono text-[10px] mt-0.5 text-[#ffe8a3]">
-                          {active
-                            ? 'Active'
-                            : unlocked
-                              ? 'Tap to equip'
-                              : canAfford
-                                ? `Unlock ₹${s.unlockCost}`
-                                : `Need ₹${s.unlockCost}`}
+                        <p className="text-[10px] font-extrabold text-[#5c3b20] mt-0.5">
+                          {active ? 'Equipped' : unlocked ? 'Tap to equip' : `Unlock रू ${s.unlockCost}`}
                         </p>
                       </button>
                     );
@@ -806,27 +968,23 @@ export default function KittaTownGamePage() {
                         type="button"
                         disabled={!done || claimed}
                         onClick={() => handleClaimQuest(q)}
-                        className={`w-[190px] shrink-0 rounded-xl border p-2.5 text-left transition-all ${
-                          claimed
-                            ? 'border-white/10 bg-white/[0.02] opacity-55'
-                            : done
-                              ? 'border-[#f3cb68] bg-[#f3cb68]/20 hover:bg-[#f3cb68]/30'
-                              : 'border-white/15 bg-white/5'
-                        }`}
+                        className={`w-[186px] shrink-0 rounded-xl p-2.5 text-left ${
+                          done && !claimed ? 'coc-card-active' : 'coc-card'
+                        } ${claimed ? 'opacity-55' : ''}`}
                       >
-                        <p className="text-[11px] font-bold text-white leading-snug">{q.title}</p>
-                        <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                        <p className="text-[11px] font-black text-[#2d1a0d] leading-snug">{q.title}</p>
+                        <div className="mt-2 h-2 w-full rounded-full bg-[#3c2208]/30 overflow-hidden border border-[#3c2208]/50">
                           <div
-                            className="h-full rounded-full bg-[#f3cb68]"
+                            className="h-full rounded-full bg-[#52b730]"
                             style={{ width: `${(prog / q.target) * 100}%` }}
                           />
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between font-mono text-[10px]">
-                          <span className="text-white/70 tabular-nums">
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] font-black">
+                          <span className="text-[#5c3b20] tabular-nums">
                             {prog}/{q.target}
                           </span>
-                          <span className={done && !claimed ? 'text-[#fde047] font-bold' : 'text-emerald-300'}>
-                            {claimed ? 'Claimed' : done ? `Claim ₹${q.rewardCoins}` : `+₹${q.rewardCoins}`}
+                          <span className={done && !claimed ? 'text-[#2e6f1c]' : 'text-[#8c5a10]'}>
+                            {claimed ? 'Done' : done ? `Claim रू ${q.rewardCoins}` : `+रू ${q.rewardCoins}`}
                           </span>
                         </div>
                       </button>
@@ -843,19 +1001,20 @@ export default function KittaTownGamePage() {
                       <button
                         key={d.id}
                         type="button"
-                        onClick={() => handleDistrict(d.id)}
-                        className={`w-[150px] shrink-0 rounded-xl border p-2.5 text-left transition-all ${
-                          active
-                            ? 'border-[#f3cb68] bg-[#f3cb68]/20'
-                            : 'border-white/15 bg-white/5 hover:border-white/40'
+                        onClick={() => {
+                          playTapSound();
+                          setState((prev) => ({ ...prev, districtId: d.id as DistrictId }));
+                        }}
+                        className={`w-[146px] shrink-0 rounded-xl p-2 text-left ${
+                          active ? 'coc-card-active' : 'coc-card'
                         }`}
                       >
                         <div
-                          className="h-6 w-full rounded-md border border-white/20 mb-2"
+                          className="h-6 w-full rounded-md border-2 border-[#3c2208] mb-1.5"
                           style={{ background: `linear-gradient(135deg, ${d.skyTop}, ${d.groundA})` }}
                         />
-                        <p className="text-xs font-bold text-white">{d.name}</p>
-                        <p className="font-mono text-[10px] text-emerald-300 mt-0.5">{d.bonusLabel}</p>
+                        <p className="text-xs font-black text-[#2d1a0d]">{d.name}</p>
+                        <p className="text-[10px] font-extrabold text-[#2e6f1c]">{d.bonusLabel}</p>
                       </button>
                     );
                   })}

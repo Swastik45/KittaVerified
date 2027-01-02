@@ -2,7 +2,13 @@
 
 import { useEffect, useRef } from 'react';
 import { GRID_SIZE } from '@/lib/game/catalog';
-import type { DistrictId, FloatingText, PlacedTile, SkinId } from '@/lib/game/types';
+import type {
+  DistrictId,
+  FloatingText,
+  GameParticle,
+  PlacedTile,
+  SkinId,
+} from '@/lib/game/types';
 import { isoToGrid, renderKittaTown } from './isoRenderer';
 import { preloadAllBuildingSprites } from './spriteCache';
 
@@ -12,10 +18,12 @@ interface KittaTownCanvasProps {
   tiles: PlacedTile[];
   activeCharacters: string[];
   characterLevels: Record<string, number>;
+  placeAnims: Map<string, number>;
+  particles: GameParticle[];
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
   floatingTexts: FloatingText[];
-  onTileTap: (gx: number, gy: number) => void;
+  onTileTap: (gx: number, gy: number, screenX: number, screenY: number) => void;
 }
 
 export default function KittaTownCanvas({
@@ -24,22 +32,34 @@ export default function KittaTownCanvas({
   tiles,
   activeCharacters,
   characterLevels,
+  placeAnims,
+  particles,
   selectedCell,
   selectedBuildId,
   floatingTexts,
   onTileTap,
 }: KittaTownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const camRef = useRef({ x: 0, y: 40, zoom: 1 });
+  const camRef = useRef({
+    x: 0,
+    y: -95,
+    zoom: 1.28,
+    tx: 0,
+    ty: -95,
+    tz: 1.28,
+    vx: 0,
+    vy: 0,
+  });
   const hoverRef = useRef<{ gx: number; gy: number } | null>(null);
 
-  // Latest props ref so RAF loop never restarts on state updates
   const propsRef = useRef({
     districtId,
     globalSkin,
     tiles,
     activeCharacters,
     characterLevels,
+    placeAnims,
+    particles,
     selectedCell,
     selectedBuildId,
     floatingTexts,
@@ -51,6 +71,8 @@ export default function KittaTownCanvas({
     tiles,
     activeCharacters,
     characterLevels,
+    placeAnims,
+    particles,
     selectedCell,
     selectedBuildId,
     floatingTexts,
@@ -65,17 +87,23 @@ export default function KittaTownCanvas({
 
     preloadAllBuildingSprites();
 
-    // Fill viewport generously on both phone and desktop (CoC-style framing)
+    // Generous CoC-style initial framing per viewport
     if (window.innerWidth < 640) {
-      camRef.current.zoom = 0.88;
-      camRef.current.y = -40;
+      camRef.current.zoom = camRef.current.tz = 0.88;
+      camRef.current.y = camRef.current.ty = -40;
     } else if (window.innerWidth < 1024) {
-      camRef.current.zoom = 1.08;
-      camRef.current.y = -65;
+      camRef.current.zoom = camRef.current.tz = 1.08;
+      camRef.current.y = camRef.current.ty = -65;
     } else {
-      camRef.current.zoom = 1.28;
-      camRef.current.y = -95;
+      camRef.current.zoom = camRef.current.tz = 1.28;
+      camRef.current.y = camRef.current.ty = -95;
     }
+
+    const clampCam = () => {
+      camRef.current.tx = Math.max(-680, Math.min(680, camRef.current.tx));
+      camRef.current.ty = Math.max(-520, Math.min(460, camRef.current.ty));
+      camRef.current.tz = Math.max(0.55, Math.min(2.35, camRef.current.tz));
+    };
 
     let rafId = 0;
     const resize = () => {
@@ -97,7 +125,7 @@ export default function KittaTownCanvas({
       const px = clientX - rect.left;
       const py = clientY - rect.top;
       const worldX = (px - (rect.width * 0.5 + camRef.current.x)) / camRef.current.zoom;
-      const worldY = (py - (rect.height * 0.26 + camRef.current.y)) / camRef.current.zoom;
+      const worldY = (py - (rect.height * 0.25 + camRef.current.y)) / camRef.current.zoom;
       const { gx, gy } = isoToGrid(worldX, worldY);
       if (gx < 0 || gy < 0 || gx >= GRID_SIZE || gy >= GRID_SIZE) return null;
       return { gx, gy };
@@ -124,6 +152,8 @@ export default function KittaTownCanvas({
         movedDist = 0;
         lastX = e.clientX;
         lastY = e.clientY;
+        camRef.current.vx = 0;
+        camRef.current.vy = 0;
       } else if (pointers.size === 2) {
         pinchDist = getPinchDist();
       }
@@ -136,8 +166,8 @@ export default function KittaTownCanvas({
       if (pointers.size === 2) {
         const nextDist = getPinchDist();
         if (pinchDist > 0 && nextDist > 0) {
-          const factor = nextDist / pinchDist;
-          camRef.current.zoom = Math.max(0.45, Math.min(2.1, camRef.current.zoom * factor));
+          camRef.current.tz *= nextDist / pinchDist;
+          clampCam();
         }
         pinchDist = nextDist;
         movedDist = 999;
@@ -149,8 +179,11 @@ export default function KittaTownCanvas({
         lastX = e.clientX;
         lastY = e.clientY;
         movedDist += Math.hypot(dx, dy);
-        camRef.current.x = Math.max(-680, Math.min(680, camRef.current.x + dx));
-        camRef.current.y = Math.max(-520, Math.min(460, camRef.current.y + dy));
+        camRef.current.tx += dx;
+        camRef.current.ty += dy;
+        camRef.current.vx = dx * 0.85;
+        camRef.current.vy = dy * 0.85;
+        clampCam();
       } else {
         hoverRef.current = screenToCell(e.clientX, e.clientY);
       }
@@ -163,17 +196,17 @@ export default function KittaTownCanvas({
         canvas.releasePointerCapture(e.pointerId);
       }
       if (pointers.size < 2) pinchDist = 0;
-      if (wasSingle && movedDist < 8) {
+      if (wasSingle && movedDist < 9) {
         const cell = screenToCell(e.clientX, e.clientY);
-        if (cell) propsRef.current.onTileTap(cell.gx, cell.gy);
+        if (cell) propsRef.current.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
       }
       if (pointers.size === 0) dragging = false;
     };
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.09 : 0.92;
-      camRef.current.zoom = Math.max(0.45, Math.min(2.1, camRef.current.zoom * factor));
+      camRef.current.tz *= e.deltaY < 0 ? 1.11 : 0.9;
+      clampCam();
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -183,20 +216,38 @@ export default function KittaTownCanvas({
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     const loop = () => {
+      const cam = camRef.current;
+      // Smooth momentum drift after finger/mouse release
+      if (!dragging) {
+        cam.tx += cam.vx;
+        cam.ty += cam.vy;
+        cam.vx *= 0.88;
+        cam.vy *= 0.88;
+        if (Math.abs(cam.vx) < 0.08) cam.vx = 0;
+        if (Math.abs(cam.vy) < 0.08) cam.vy = 0;
+        clampCam();
+      }
+      // Silky eased damping toward target camera state
+      cam.x += (cam.tx - cam.x) * 0.22;
+      cam.y += (cam.ty - cam.y) * 0.22;
+      cam.zoom += (cam.tz - cam.zoom) * 0.2;
+
       const rect = canvas.getBoundingClientRect();
       const p = propsRef.current;
       renderKittaTown({
         ctx,
         width: rect.width,
         height: rect.height,
-        cameraX: camRef.current.x,
-        cameraY: camRef.current.y,
-        zoom: camRef.current.zoom,
+        cameraX: cam.x,
+        cameraY: cam.y,
+        zoom: cam.zoom,
         districtId: p.districtId,
         globalSkin: p.globalSkin,
         tiles: p.tiles,
         activeCharacters: p.activeCharacters,
         characterLevels: p.characterLevels,
+        placeAnims: p.placeAnims,
+        particles: p.particles,
         hoverCell: hoverRef.current,
         selectedCell: p.selectedCell,
         selectedBuildId: p.selectedBuildId,

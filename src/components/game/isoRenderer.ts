@@ -10,6 +10,7 @@ import { CHARACTER_MAP } from '@/lib/game/characters';
 import type {
   DistrictId,
   FloatingText,
+  GameParticle,
   PlacedTile,
   SkinDef,
   SkinId,
@@ -432,14 +433,21 @@ function drawBuilding(
     const aspect = sprite.naturalHeight / Math.max(1, sprite.naturalWidth);
     const drawH = drawW * aspect;
 
-    // Ground contact shadow
-    ctx.fillStyle = 'rgba(12, 26, 16, 0.24)';
+    // Directional bottom-right ambient occlusion + cast shadow (top-left warm sun!)
+    ctx.fillStyle = 'rgba(18, 36, 18, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(cx + 2, cy + 4, isPine ? 20 : 34, isPine ? 9 : 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + (isPine ? 8 : 13), cy + 7, isPine ? 22 : 38, isPine ? 10 : 16, 0.14, 0, Math.PI * 2);
     ctx.fill();
 
+    // Subtle worn dirt/stone grounding halo directly under building footprints
+    if (!isPine && !isOrchard) {
+      drawDiamond(ctx, cx, cy + 2, TILE_W + 6, TILE_H + 3);
+      ctx.fillStyle = 'rgba(128, 102, 68, 0.16)';
+      ctx.fill();
+    }
+
     // Subtle wind sway for pine trees
-    const sway = isPine ? Math.sin(timeSec * 1.4 + tile.x * 1.1 + tile.y * 0.7) * 2.2 : 0;
+    const sway = isPine ? Math.sin(timeSec * 1.4 + tile.x * 1.1 + tile.y * 0.7) * 2.4 : 0;
 
     // Tihar festival glow halo
     if (skin.id === 'tihar' && !isPine && !isOrchard) {
@@ -456,6 +464,27 @@ function drawBuilding(
     ctx.save();
     ctx.drawImage(sprite, cx - drawW * 0.5 + sway, cy - drawH + offsetY, drawW, drawH);
     ctx.restore();
+
+    // Living chimney / tea steam wisps on Chiya Passal & Momo Corner
+    if (tile.buildingId === 'chiya_stall' || tile.buildingId === 'momo_shop') {
+      const originX = tile.buildingId === 'chiya_stall' ? cx - 18 : cx + 8;
+      const originY = tile.buildingId === 'chiya_stall' ? cy - 34 : cy - 42;
+      for (let i = 0; i < 3; i++) {
+        const p = (timeSec * 0.7 + i * 0.33 + tile.x * 0.17) % 1;
+        const px = originX + Math.sin(timeSec * 2.2 + i * 1.7) * (3 + p * 5);
+        const py = originY - p * 26;
+        ctx.fillStyle = `rgba(255, 250, 240, ${(1 - p) * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5 + p * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Subtle fluttering prayer flags accent on Peace Stupa
+    if (tile.buildingId === 'stupa') {
+      drawPrayerFlags(ctx, cx, cy - drawH * 0.62, cx - 32, cy - 10, timeSec);
+      drawPrayerFlags(ctx, cx, cy - drawH * 0.62, cx + 32, cy - 10, timeSec);
+    }
 
     if (skin.id === 'tihar' && !isPine && !isOrchard) {
       drawTiharLights(ctx, cx, cy - drawH * 0.45, 50, timeSec);
@@ -676,18 +705,51 @@ function drawBuilding(
     }
 
     case 'solar_grid': {
-      drawCastShadow(ctx, cx, cy, 30, 13, 10);
-      drawIsoBox(ctx, cx, cy, 56, 28, 7, '#e2e8f0', '#cbd5e1', '#94a3b8');
-      drawIsoBox(ctx, cx, cy - 8, 48, 24, 10 + hBoost * 0.3, '#2563eb', '#1e40af', '#1e3a8a', '#93c5fd');
-      // Subtle specular reflection gleam across glass
-      ctx.strokeStyle = 'rgba(224,242,254,0.65)';
-      ctx.lineWidth = 1.2;
+      // Handcrafted Nepali Solar Pavilion (matching warm stone/timber/brass palette)
+      ctx.fillStyle = 'rgba(18, 36, 18, 0.28)';
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy - 18 - hBoost * 0.3);
-      ctx.lineTo(cx + 12, cy - 8 - hBoost * 0.3);
-      ctx.moveTo(cx + 12, cy - 18 - hBoost * 0.3);
-      ctx.lineTo(cx - 12, cy - 8 - hBoost * 0.3);
+      ctx.ellipse(cx + 12, cy + 7, 36, 15, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawDiamond(ctx, cx, cy + 2, TILE_W + 4, TILE_H + 2);
+      ctx.fillStyle = 'rgba(128, 102, 68, 0.16)';
+      ctx.fill();
+
+      // Warm dressed-stone foundation plinth
+      drawIsoBox(ctx, cx, cy, 62, 31, 6, '#e5dcc8', '#c2b69e', '#968a73');
+      // Timber pergola posts
+      ctx.fillStyle = '#5c3b24';
+      for (const [px, py] of [[-20, -6], [20, -6], [-12, -16], [12, -16]]) {
+        ctx.fillRect(cx + px - 2, cy + py - 18, 4, 20);
+      }
+      // Small brass inverter box
+      drawIsoBox(ctx, cx - 16, cy - 6, 12, 8, 10, '#e6b35a', '#c48f2e', '#8c6218');
+      // Angled glossy photovoltaic panel array with brass frame
+      drawIsoBox(ctx, cx, cy - 22 - hBoost * 0.25, 56, 28, 6, '#1e4b8a', '#163563', '#0f2547', '#d4a038');
+      // Cell grid lines + top-left warm sun glint
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy - 28 - hBoost * 0.25);
+      ctx.lineTo(cx + 14, cy - 16 - hBoost * 0.25);
+      ctx.moveTo(cx + 14, cy - 28 - hBoost * 0.25);
+      ctx.lineTo(cx - 14, cy - 16 - hBoost * 0.25);
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 248, 210, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, cy - 26 - hBoost * 0.25);
+      ctx.lineTo(cx - 4, cy - 34 - hBoost * 0.25);
+      ctx.lineTo(cx + 2, cy - 31 - hBoost * 0.25);
+      ctx.lineTo(cx - 16, cy - 23 - hBoost * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      // Terracotta marigold planter corner
+      ctx.fillStyle = '#b4532a';
+      ctx.fillRect(cx + 15, cy - 10, 6, 5);
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(cx + 18, cy - 12, 3, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
@@ -722,6 +784,8 @@ export interface RenderParams {
   tiles: PlacedTile[];
   activeCharacters: string[];
   characterLevels: Record<string, number>;
+  placeAnims: Map<string, number>;
+  particles: GameParticle[];
   hoverCell: { gx: number; gy: number } | null;
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
@@ -742,6 +806,8 @@ export function renderKittaTown(params: RenderParams): void {
     tiles,
     activeCharacters,
     characterLevels,
+    placeAnims,
+    particles,
     hoverCell,
     selectedCell,
     selectedBuildId,
@@ -926,32 +992,57 @@ export function renderKittaTown(params: RenderParams): void {
     ctx.stroke();
   }
 
-  // 3) Hand-textured isometric grass tiles
+  // 3) Seamless sunlit meadow ground (grid hidden unless actively placing/selecting!)
   const tileLookup = new Map<string, PlacedTile>();
   for (const t of tiles) tileLookup.set(`${t.x},${t.y}`, t);
+
+  // Unified lush olive-meadow base diamond
+  ctx.beginPath();
+  ctx.moveTo(top.sx, top.sy - TILE_H * 0.5);
+  ctx.lineTo(right.sx, right.sy - TILE_H * 0.5);
+  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5);
+  ctx.lineTo(left.sx, left.sy - TILE_H * 0.5);
+  ctx.closePath();
+  const meadowGrad = ctx.createLinearGradient(top.sx, top.sy, bottom.sx, bottom.sy);
+  meadowGrad.addColorStop(0, district.groundA);
+  meadowGrad.addColorStop(0.55, district.groundB);
+  meadowGrad.addColorStop(1, '#5e9644');
+  ctx.fillStyle = meadowGrad;
+  ctx.fill();
+
+  const showGrid = Boolean(selectedBuildId);
 
   for (let gx = 0; gx < GRID_SIZE; gx++) {
     for (let gy = 0; gy < GRID_SIZE; gy++) {
       const { sx, sy } = gridToIso(gx, gy);
       const h = hash2D(gx, gy);
-      drawDiamond(ctx, sx, sy);
-      ctx.fillStyle = (gx + gy) % 2 === 0 ? district.groundA : district.groundB;
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(22, 54, 28, 0.065)';
-      ctx.lineWidth = 0.75;
-      ctx.stroke();
 
-      // Tiny wildflower / grass blade accents on empty ground so plot feels lush
+      // Subtle organic grass patches instead of a stark checkerboard
+      if (h > 0.35 && h < 0.72) {
+        drawDiamond(ctx, sx, sy, TILE_W * 0.9, TILE_H * 0.9);
+        ctx.fillStyle = h > 0.52 ? 'rgba(255, 245, 190, 0.065)' : 'rgba(22, 62, 24, 0.055)';
+        ctx.fill();
+      }
+
+      // Crisp placement grid ONLY when actively placing a building
+      if (showGrid) {
+        drawDiamond(ctx, sx, sy);
+        ctx.strokeStyle = 'rgba(255, 246, 200, 0.34)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+      }
+
+      // Tiny wildflower / grass blade accents on empty ground
       if (!tileLookup.has(`${gx},${gy}`)) {
         if (h > 0.62) {
-          ctx.fillStyle = 'rgba(30, 82, 34, 0.35)';
+          ctx.fillStyle = 'rgba(28, 76, 30, 0.38)';
           ctx.fillRect(sx - 6 + (h - 0.6) * 24, sy - 2, 1.5, 4);
           ctx.fillRect(sx - 3 + (h - 0.6) * 24, sy - 3, 1.5, 5);
         }
-        if (h > 0.84) {
+        if (h > 0.85) {
           ctx.fillStyle = h > 0.92 ? '#fde68a' : '#fbcfe8';
           ctx.beginPath();
-          ctx.arc(sx + 8, sy + 2, 1.6, 0, Math.PI * 2);
+          ctx.arc(sx + 8, sy + 2, 1.7, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -960,23 +1051,43 @@ export function renderKittaTown(params: RenderParams): void {
       const isHover = hoverCell && hoverCell.gx === gx && hoverCell.gy === gy;
       if (isSelected) {
         drawDiamond(ctx, sx, sy, TILE_W - 2, TILE_H - 1);
-        ctx.strokeStyle = '#f5cb5c';
+        ctx.strokeStyle = '#ffe27a';
         ctx.lineWidth = 2.8;
         ctx.stroke();
-      } else if (isHover) {
+      } else if (isHover && (showGrid || tileLookup.has(`${gx},${gy}`))) {
         const occupied = tileLookup.has(`${gx},${gy}`);
         drawDiamond(ctx, sx, sy, TILE_W - 2, TILE_H - 1);
         ctx.fillStyle =
           selectedBuildId && occupied
-            ? 'rgba(239,68,68,0.28)'
-            : 'rgba(245,203,92,0.24)';
+            ? 'rgba(239,68,68,0.3)'
+            : 'rgba(255,226,122,0.24)';
         ctx.fill();
-        ctx.strokeStyle = selectedBuildId && occupied ? '#ef4444' : '#f5cb5c';
+        ctx.strokeStyle = selectedBuildId && occupied ? '#ef4444' : '#ffe27a';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
     }
   }
+
+  // Drifting soft cloud shadows across the meadow (gives huge life & depth!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(top.sx, top.sy - TILE_H * 0.5);
+  ctx.lineTo(right.sx, right.sy - TILE_H * 0.5);
+  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5);
+  ctx.lineTo(left.sx, left.sy - TILE_H * 0.5);
+  ctx.closePath();
+  ctx.clip();
+  for (let i = 0; i < 3; i++) {
+    const u = ((timeSec * 0.035 + i * 0.37) % 1.4) - 0.2;
+    const cx = left.sx + (right.sx - left.sx) * u;
+    const cy = top.sy + (bottom.sy - top.sy) * (0.25 + i * 0.26);
+    ctx.fillStyle = 'rgba(18, 42, 24, 0.09)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 130 + i * 25, 42, -0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   // Subtle brass plaque label at top corner of the island
   ctx.fillStyle = 'rgba(18, 36, 24, 0.68)';
@@ -989,37 +1100,69 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.textAlign = 'center';
   ctx.fillText(district.name.toUpperCase(), top.sx, top.sy - 29.5);
 
-  // 4) Painter-sorted buildings (back-to-front)
+  // 4) Painter-sorted buildings (back-to-front) with squash-and-stretch placement pop!
   const sorted = [...tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
   for (const tile of sorted) {
     const { sx, sy } = gridToIso(tile.x, tile.y);
     const skin = SKIN_MAP[tile.skinId || globalSkin] || SKIN_MAP.classic;
-    drawBuilding(ctx, sx, sy, tile, skin, timeSec);
+
+    const animStart = placeAnims.get(`${tile.x},${tile.y}`);
+    let scaleX = 1;
+    let scaleY = 1;
+    if (animStart !== undefined) {
+      const elapsed = nowMs - animStart;
+      if (elapsed >= 0 && elapsed < 360) {
+        const t = elapsed / 360;
+        const bounce = Math.sin(t * Math.PI * 2.5) * Math.exp(-t * 4.5) * 0.22;
+        scaleX = 1 - bounce * 0.8;
+        scaleY = 1 + bounce;
+      }
+    }
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(scaleX, scaleY);
+    drawBuilding(ctx, 0, 0, tile, skin, timeSec);
+    ctx.restore();
 
     const def = BUILDING_MAP[tile.buildingId];
     if (def && def.cycleSeconds > 0) {
       if (isTileReady(tile, nowMs)) {
-        const bob = Math.sin(timeSec * 4.2 + tile.x + tile.y) * 3.5;
+        // Compact, glossy, bouncy CoC-style collect bubble with रू coin
+        const bob = Math.sin(timeSec * 4.4 + tile.x + tile.y) * 3;
+        const pulse = 1 + Math.sin(timeSec * 5 + tile.x) * 0.06;
         const badgeY = sy - 58 - (tile.level - 1) * 7 + bob;
-        ctx.fillStyle = '#f5cb5c';
-        ctx.strokeStyle = '#3b2416';
-        ctx.lineWidth = 1.6;
+        ctx.save();
+        ctx.translate(sx, badgeY);
+        ctx.scale(pulse, pulse);
+        ctx.fillStyle = 'rgba(28, 16, 6, 0.35)';
         ctx.beginPath();
-        ctx.arc(sx, badgeY, 11.5, 0, Math.PI * 2);
+        ctx.arc(0, 2.5, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+        const bgGrad = ctx.createLinearGradient(0, -10, 0, 10);
+        bgGrad.addColorStop(0, '#fff2a6');
+        bgGrad.addColorStop(0.6, '#f5b935');
+        bgGrad.addColorStop(1, '#c97e10');
+        ctx.fillStyle = bgGrad;
+        ctx.strokeStyle = '#3c2208';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#1f1606';
-        ctx.font = 'bold 11px sans-serif';
+        ctx.fillStyle = '#3c2208';
+        ctx.font = 'bold 10.5px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('₹', sx, badgeY + 0.5);
+        ctx.fillText('रू', 0, 0.8);
+        ctx.restore();
       } else {
         const pct = getTileProgress(tile, nowMs);
-        const bw = 30;
-        ctx.fillStyle = 'rgba(12, 24, 16, 0.58)';
-        ctx.fillRect(sx - bw * 0.5, sy + 16, bw, 4);
-        ctx.fillStyle = '#6ee7b7';
-        ctx.fillRect(sx - bw * 0.5, sy + 16, bw * pct, 4);
+        const bw = 28;
+        ctx.fillStyle = 'rgba(24, 16, 10, 0.72)';
+        ctx.fillRect(sx - bw * 0.5 - 1, sy + 15, bw + 2, 5.5);
+        ctx.fillStyle = '#6ad84c';
+        ctx.fillRect(sx - bw * 0.5, sy + 16, bw * pct, 3.5);
       }
     }
   }
@@ -1055,7 +1198,23 @@ export function renderKittaTown(params: RenderParams): void {
     drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, i * 1.9, facingRight);
   });
 
-  // 5) Floating coin / XP popups
+  // 5) Placement dust & gold sparkle particles
+  for (const pt of particles) {
+    const age = nowMs - pt.createdAt;
+    if (age < 0 || age > pt.durationMs) continue;
+    const t = age / pt.durationMs;
+    const px = pt.x + pt.vx * (age * 0.001);
+    const py = pt.y + pt.vy * (age * 0.001) + (pt.kind === 'dust' ? -12 * t : 28 * t * t);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(px, py, pt.size * (pt.kind === 'dust' ? 1 + t * 0.9 : 1 - t * 0.4), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 6) Floating coin / XP popups
   for (const ft of floatingTexts) {
     const age = nowMs - ft.createdAt;
     if (age < 0 || age > ft.durationMs) continue;

@@ -92,3 +92,25 @@ export interface FloatingText {
   createdAt: number;
   durationMs: number;
 }
+
+export interface GameParticle {
+  x: number; // world iso x
+  y: number; // world iso y
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  createdAt: number;
+  durationMs: number;
+  kind: 'dust' | 'sparkle' | 'coin';
+}
+
+export interface FlyingCoin {
+  id: number;
+  startX: number; // screen px
+  startY: number; // screen px
+  targetX: number;
+  targetY: number;
+  createdAt: number;
+  durationMs: number;
+}
