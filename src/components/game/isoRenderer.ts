@@ -427,7 +427,7 @@ function drawBuilding(
     const levelScale = 1 + (level - 1) * 0.06;
     const isPine = tile.buildingId === 'pine_tree';
     const isOrchard = tile.buildingId === 'orchard';
-    const baseW = isPine ? 68 : isOrchard ? 94 : tile.buildingId === 'stupa' ? 104 : 98;
+    const baseW = isPine ? 78 : isOrchard ? 104 : tile.buildingId === 'stupa' ? 118 : 112;
     const drawW = baseW * levelScale;
     const aspect = sprite.naturalHeight / Math.max(1, sprite.naturalWidth);
     const drawH = drawW * aspect;
@@ -858,7 +858,7 @@ export function renderKittaTown(params: RenderParams): void {
   // Ambient shadow floating underneath the entire island
   ctx.fillStyle = 'rgba(8, 22, 14, 0.34)';
   ctx.beginPath();
-  ctx.ellipse(0, bottom.sy + 34, 410, 110, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, bottom.sy + 38, (GRID_SIZE * TILE_W) * 0.48, (GRID_SIZE * TILE_H) * 0.28, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Left cliff face (warm sandstone strata)

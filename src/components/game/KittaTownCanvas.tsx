@@ -65,16 +65,16 @@ export default function KittaTownCanvas({
 
     preloadAllBuildingSprites();
 
-    // Fit nicely on phones on first mount
+    // Fill viewport generously on both phone and desktop (CoC-style framing)
     if (window.innerWidth < 640) {
-      camRef.current.zoom = 0.62;
-      camRef.current.y = 75;
+      camRef.current.zoom = 0.88;
+      camRef.current.y = -40;
     } else if (window.innerWidth < 1024) {
-      camRef.current.zoom = 0.82;
-      camRef.current.y = 55;
+      camRef.current.zoom = 1.08;
+      camRef.current.y = -65;
     } else {
-      camRef.current.zoom = 0.96;
-      camRef.current.y = 45;
+      camRef.current.zoom = 1.28;
+      camRef.current.y = -95;
     }
 
     let rafId = 0;
@@ -149,8 +149,8 @@ export default function KittaTownCanvas({
         lastX = e.clientX;
         lastY = e.clientY;
         movedDist += Math.hypot(dx, dy);
-        camRef.current.x = Math.max(-420, Math.min(420, camRef.current.x + dx));
-        camRef.current.y = Math.max(-240, Math.min(340, camRef.current.y + dy));
+        camRef.current.x = Math.max(-680, Math.min(680, camRef.current.x + dx));
+        camRef.current.y = Math.max(-520, Math.min(460, camRef.current.y + dy));
       } else {
         hoverRef.current = screenToCell(e.clientX, e.clientY);
       }

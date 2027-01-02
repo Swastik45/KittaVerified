@@ -9,7 +9,7 @@ import type {
   SkinId,
 } from './types';
 
-export const GRID_SIZE = 10;
+export const GRID_SIZE = 14;
 
 export const BUILDINGS: BuildingDef[] = [
   {
@@ -296,13 +296,21 @@ export const GAME_SAVE_KEY = 'kv_kittatown_save_v1';
 export function createInitialGameState(): GameSaveState {
   const now = Date.now();
   const starterTiles: PlacedTile[] = [
-    { x: 4, y: 4, buildingId: 'newari_home', level: 1, lastCollectedAt: now - 25_000 },
-    { x: 5, y: 4, buildingId: 'chiya_stall', level: 1, lastCollectedAt: now - 15_000 },
-    { x: 4, y: 5, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 5, y: 5, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
-    { x: 3, y: 4, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
-    { x: 6, y: 3, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
-    { x: 3, y: 6, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
+    { x: 6, y: 6, buildingId: 'newari_home', level: 1, lastCollectedAt: now - 25_000 },
+    { x: 7, y: 6, buildingId: 'chiya_stall', level: 1, lastCollectedAt: now - 15_000 },
+    { x: 5, y: 6, buildingId: 'momo_shop', level: 1, lastCollectedAt: now - 19_000 },
+    { x: 6, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 7, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 5, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 8, y: 7, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 6, y: 8, buildingId: 'path_stone', level: 1, lastCollectedAt: now },
+    { x: 6, y: 5, buildingId: 'stupa', level: 1, lastCollectedAt: now - 24_000 },
+    { x: 4, y: 6, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
+    { x: 8, y: 5, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
+    { x: 9, y: 6, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
+    { x: 4, y: 8, buildingId: 'pine_tree', level: 1, lastCollectedAt: now },
+    { x: 5, y: 8, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
+    { x: 7, y: 8, buildingId: 'orchard', level: 1, lastCollectedAt: now - 18_000 },
   ];
 
   return {
