@@ -654,20 +654,6 @@ export default function KittaTownGamePage() {
         </div>
       </header>
 
-      {/* Active Placement Mode Banner */}
-      {selectedBuildId ? (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
-          <button
-            type="button"
-            onClick={() => setSelectedBuildId(null)}
-            className="coc-btn-gold rounded-xl px-4 py-1.5 inline-flex items-center gap-2 text-xs font-black uppercase tracking-wide text-[#3c2208]"
-          >
-            <span>Tap grass to place {BUILDING_MAP[selectedBuildId]?.name}</span>
-            <X size={14} strokeWidth={3} />
-          </button>
-        </div>
-      ) : null}
-
       {/* Selected Building Inspector */}
       {selectedTile && selectedDef && !selectedBuildId ? (
         <aside className="fixed top-16 right-3 sm:right-5 z-40 w-[min(258px,calc(100vw-1.5rem))] coc-wood-panel rounded-2xl p-3 space-y-2.5">
@@ -754,6 +740,20 @@ export default function KittaTownGamePage() {
       {/* Bottom Chunky Wood-Framed Build Dock */}
       <section className="fixed bottom-0 inset-x-0 z-40 px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
         <div className="mx-auto max-w-4xl pointer-events-auto">
+          {/* Compact placement indicator tucked above the dock so the town stays clear */}
+          {selectedBuildId ? (
+            <div className="flex justify-center mb-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedBuildId(null)}
+                className="coc-btn-gold rounded-full px-3 py-0.5 inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wide text-[#3c2208] shadow-md"
+              >
+                <span>Placing: {BUILDING_MAP[selectedBuildId]?.name}</span>
+                <X size={12} strokeWidth={3} />
+              </button>
+            </div>
+          ) : null}
+
           {/* Tactile Tab Buttons */}
           <div className="flex items-center justify-center gap-1.5 sm:gap-2 mb-1.5">
             {(
