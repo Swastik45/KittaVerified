@@ -795,6 +795,7 @@ export interface RenderParams {
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
   draggingTile?: { gx: number; gy: number } | null;
+  dragWorldPos?: { x: number; y: number } | null;
   floatingTexts: FloatingText[];
   nowMs: number;
 }
@@ -996,6 +997,7 @@ export function renderKittaTown(params: RenderParams): void {
     selectedCell,
     selectedBuildId,
     draggingTile = null,
+    dragWorldPos = null,
     floatingTexts,
     nowMs,
   } = params;
@@ -1499,12 +1501,24 @@ export function renderKittaTown(params: RenderParams): void {
     }
 
     const isLifted = Boolean(draggingTile && draggingTile.gx === tile.x && draggingTile.gy === tile.y);
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.scale(scaleX, scaleY);
-    if (isLifted) ctx.globalAlpha = 0.25;
-    drawBuilding(ctx, 0, 0, tile, skin, timeSec);
-    ctx.restore();
+    if (isLifted) {
+      // Clean dashed empty footprint on the origin tile — zero double-vision ghost sprite!
+      drawDiamond(ctx, sx, sy, TILE_W - 3, TILE_H - 2);
+      ctx.fillStyle = 'rgba(255, 240, 190, 0.14)';
+      ctx.fill();
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = 'rgba(255, 232, 150, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(scaleX, scaleY);
+      drawBuilding(ctx, 0, 0, tile, skin, timeSec);
+      ctx.restore();
+    }
 
     const def = BUILDING_MAP[tile.buildingId];
     if (def && def.cycleSeconds > 0 && !isLifted) {
@@ -1533,17 +1547,21 @@ export function renderKittaTown(params: RenderParams): void {
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
-      // Soft lifted drop shadow on ground
-      ctx.fillStyle = 'rgba(12, 24, 12, 0.36)';
+      // Smoothly follow pointer/finger in world coords while the green/red diamond snaps to grid!
+      const fx = dragWorldPos ? dragWorldPos.x : sx;
+      const fy = dragWorldPos ? dragWorldPos.y : sy;
+
+      // Soft lifted drop shadow under the floating building
+      ctx.fillStyle = 'rgba(12, 24, 12, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(sx + 4, sy + 4, 34, 14, 0.08, 0, Math.PI * 2);
+      ctx.ellipse(fx + 4, fy + 4, 34, 14, 0.08, 0, Math.PI * 2);
       ctx.fill();
 
-      // Floating sprite lifted off the ground at 1.08x scale
+      // Floating sprite lifted cleanly off the ground at 1.07x scale
       ctx.save();
-      ctx.translate(sx, sy - 18);
-      ctx.scale(1.08, 1.08);
-      ctx.globalAlpha = blocked ? 0.65 : 0.94;
+      ctx.translate(fx, fy - 16);
+      ctx.scale(1.07, 1.07);
+      ctx.globalAlpha = blocked ? 0.72 : 1;
       drawBuilding(ctx, 0, 0, liftedTile, skin, timeSec);
       ctx.restore();
     }

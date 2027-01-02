@@ -199,7 +199,18 @@ export default function KittaTownCanvas({
     let dragging = false;
     let paintingPath = false;
     let dragMoveFrom: { gx: number; gy: number } | null = null;
+    let dragWorldPos: { x: number; y: number } | null = null;
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const screenToWorld = (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      return {
+        x: (px - (rect.width * 0.5 + camRef.current.x)) / camRef.current.zoom + centerIso.sx,
+        y: (py - (rect.height * 0.43 + camRef.current.y)) / camRef.current.zoom + centerIso.sy,
+      };
+    };
     const paintedKeys = new Set<string>();
     let movedDist = 0;
     let lastX = 0;
@@ -227,6 +238,7 @@ export default function KittaTownCanvas({
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       clearHoldTimer();
       dragMoveFrom = null;
+      dragWorldPos = null;
       if (pointers.size === 1) {
         dragging = true;
         movedDist = 0;
@@ -301,6 +313,7 @@ export default function KittaTownCanvas({
       if (pointers.size === 2) {
         clearHoldTimer();
         dragMoveFrom = null;
+        dragWorldPos = null;
         const nextDist = getPinchDist();
         if (pinchDist > 0 && nextDist > 0) {
           camRef.current.tz *= nextDist / pinchDist;
@@ -311,6 +324,7 @@ export default function KittaTownCanvas({
         return;
       }
       if (dragMoveFrom && dragging && pointers.size === 1) {
+        dragWorldPos = screenToWorld(e.clientX, e.clientY);
         hoverRef.current = screenToCell(e.clientX, e.clientY);
         movedDist = 999;
         return;
@@ -351,6 +365,7 @@ export default function KittaTownCanvas({
       const wasPainting = paintingPath;
       const activeDragFrom = dragMoveFrom;
       dragMoveFrom = null;
+      dragWorldPos = null;
       pointers.delete(e.pointerId);
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
@@ -622,6 +637,7 @@ export default function KittaTownCanvas({
           (p.isMovingBuilding || dragMoveFrom ? '__moving__' : null) ||
           (p.isSellMode ? '__selling__' : null),
         draggingTile: dragMoveFrom,
+        dragWorldPos,
         floatingTexts: p.floatingTexts,
         nowMs: Date.now(),
       });
