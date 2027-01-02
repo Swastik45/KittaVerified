@@ -739,7 +739,7 @@ export default function KittaTownGamePage() {
 
       {/* Bottom Chunky Wood-Framed Build Dock */}
       <section className="fixed bottom-0 inset-x-0 z-40 px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
-        <div className="mx-auto max-w-4xl pointer-events-auto">
+        <div className="mx-auto max-w-5xl pointer-events-auto">
           {/* Compact placement indicator tucked above the dock so the town stays clear */}
           {selectedBuildId ? (
             <div className="flex justify-center mb-1.5">
@@ -795,11 +795,11 @@ export default function KittaTownGamePage() {
             })}
           </div>
 
-          {/* Drag-scrollable tray — zero raw browser scrollbars */}
+          {/* Responsive grid tray — all items visible at once on desktop, wraps cleanly on mobile */}
           {drawerOpen ? (
-            <div className="coc-wood-panel rounded-2xl p-2.5 overflow-x-auto no-scrollbar">
+            <div className="coc-wood-panel rounded-2xl p-2 sm:p-2.5 max-h-[42vh] overflow-y-auto no-scrollbar">
               {tab === 'build' ? (
-                <div className="flex gap-2 min-w-max">
+                <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5 sm:gap-2">
                   {BUILDINGS.map((b) => {
                     const selected = selectedBuildId === b.id;
                     const canAfford = state.coins >= b.cost;
@@ -811,11 +811,11 @@ export default function KittaTownGamePage() {
                           playTapSound();
                           setSelectedBuildId(selected ? null : b.id);
                         }}
-                        className={`w-[114px] shrink-0 rounded-xl p-2 text-center ${
+                        className={`w-full min-w-0 rounded-xl p-1.5 sm:p-2 text-center ${
                           selected ? 'coc-card-active' : 'coc-card'
                         } ${!canAfford && !selected ? 'opacity-60 grayscale-[0.35]' : ''}`}
                       >
-                        <div className="h-14 w-full flex items-center justify-center">
+                        <div className="h-11 sm:h-12 w-full flex items-center justify-center">
                           {b.id === 'solar_grid' ? (
                             <SolarThumb />
                           ) : b.id === 'path_stone' ? (
@@ -827,14 +827,14 @@ export default function KittaTownGamePage() {
                               alt={b.name}
                               loading="lazy"
                               decoding="async"
-                              className="h-14 w-14 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]"
+                              className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]"
                             />
                           )}
                         </div>
-                        <p className="mt-1 text-[11px] font-black text-[#2d1a0d] truncate leading-tight">
+                        <p className="mt-0.5 text-[10px] sm:text-[10.5px] font-black text-[#2d1a0d] truncate leading-tight">
                           {b.name}
                         </p>
-                        <p className="text-[9.5px] font-extrabold text-[#2e6f1c] mt-0.5">
+                        <p className="text-[8.5px] sm:text-[9px] font-extrabold text-[#2e6f1c] mt-0.5 truncate">
                           {b.incomePerCycle > 0
                             ? `रू ${b.incomePerCycle}/${b.cycleSeconds}s`
                             : `+${b.beauty} beauty`}
@@ -849,7 +849,7 @@ export default function KittaTownGamePage() {
               ) : null}
 
               {tab === 'heroes' ? (
-                <div className="flex gap-2.5 min-w-max">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                   {CHARACTERS.map((hero) => {
                     const unlocked = unlockedChars.includes(hero.id);
                     const deployed = activeChars.includes(hero.id);
@@ -861,7 +861,7 @@ export default function KittaTownGamePage() {
                     return (
                       <div
                         key={hero.id}
-                        className={`w-[168px] shrink-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg}`}
+                        className={`w-full min-w-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg}`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className={`rounded-md border px-1.5 py-0.5 text-[8px] font-black tracking-wider ${rarity.badge}`}>
@@ -927,7 +927,7 @@ export default function KittaTownGamePage() {
               ) : null}
 
               {tab === 'skins' ? (
-                <div className="flex gap-2.5 min-w-max">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                   {SKINS.map((s) => {
                     const unlocked = state.unlockedSkins.includes(s.id);
                     const active = state.globalSkin === s.id;
@@ -936,7 +936,7 @@ export default function KittaTownGamePage() {
                         key={s.id}
                         type="button"
                         onClick={() => handleSkinAction(s.id)}
-                        className={`w-[158px] shrink-0 rounded-xl p-2 text-left ${
+                        className={`w-full min-w-0 rounded-xl p-2 text-left ${
                           active ? 'coc-card-active' : 'coc-card'
                         }`}
                       >
@@ -944,11 +944,11 @@ export default function KittaTownGamePage() {
                           className="h-9 w-full rounded-lg border-2 border-[#3c2208] mb-1.5 shadow-inner"
                           style={{ background: s.previewBg }}
                         />
-                        <p className="text-xs font-black text-[#2d1a0d] flex items-center justify-between">
-                          <span>{s.name}</span>
-                          {active ? <Check size={14} strokeWidth={3} className="text-[#2e6f1c]" /> : null}
+                        <p className="text-xs font-black text-[#2d1a0d] flex items-center justify-between gap-1">
+                          <span className="truncate">{s.name}</span>
+                          {active ? <Check size={14} strokeWidth={3} className="text-[#2e6f1c] shrink-0" /> : null}
                         </p>
-                        <p className="text-[10px] font-extrabold text-[#5c3b20] mt-0.5">
+                        <p className="text-[10px] font-extrabold text-[#5c3b20] mt-0.5 truncate">
                           {active ? 'Equipped' : unlocked ? 'Tap to equip' : `Unlock रू ${s.unlockCost}`}
                         </p>
                       </button>
@@ -958,7 +958,7 @@ export default function KittaTownGamePage() {
               ) : null}
 
               {tab === 'quests' ? (
-                <div className="flex gap-2 min-w-max">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
                   {QUESTS.map((q) => {
                     const prog = Math.min(q.target, questProgress(q));
                     const done = prog >= q.target;
@@ -969,7 +969,7 @@ export default function KittaTownGamePage() {
                         type="button"
                         disabled={!done || claimed}
                         onClick={() => handleClaimQuest(q)}
-                        className={`w-[186px] shrink-0 rounded-xl p-2.5 text-left ${
+                        className={`w-full min-w-0 rounded-xl p-2.5 text-left ${
                           done && !claimed ? 'coc-card-active' : 'coc-card'
                         } ${claimed ? 'opacity-55' : ''}`}
                       >
@@ -995,7 +995,7 @@ export default function KittaTownGamePage() {
               ) : null}
 
               {tab === 'districts' ? (
-                <div className="flex gap-2 min-w-max">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
                   {DISTRICTS.map((d) => {
                     const active = state.districtId === d.id;
                     return (
@@ -1006,7 +1006,7 @@ export default function KittaTownGamePage() {
                           playTapSound();
                           setState((prev) => ({ ...prev, districtId: d.id as DistrictId }));
                         }}
-                        className={`w-[146px] shrink-0 rounded-xl p-2 text-left ${
+                        className={`w-full min-w-0 rounded-xl p-2 text-left ${
                           active ? 'coc-card-active' : 'coc-card'
                         }`}
                       >
@@ -1014,8 +1014,8 @@ export default function KittaTownGamePage() {
                           className="h-6 w-full rounded-md border-2 border-[#3c2208] mb-1.5"
                           style={{ background: `linear-gradient(135deg, ${d.skyTop}, ${d.groundA})` }}
                         />
-                        <p className="text-xs font-black text-[#2d1a0d]">{d.name}</p>
-                        <p className="text-[10px] font-extrabold text-[#2e6f1c]">{d.bonusLabel}</p>
+                        <p className="text-xs font-black text-[#2d1a0d] truncate">{d.name}</p>
+                        <p className="text-[10px] font-extrabold text-[#2e6f1c] truncate">{d.bonusLabel}</p>
                       </button>
                     );
                   })}
