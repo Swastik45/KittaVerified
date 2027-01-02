@@ -905,19 +905,19 @@ export default function KittaTownGamePage() {
         </div>
       </header>
 
-      {/* Active Customer Order Pill — gives an immediate active goal + combo streak! */}
-      {activeOrder && !selectedBuildId && !movingFrom && !sellMode ? (() => {
+      {/* Active Customer Order Pill — hides on narrow screens when drawer/inspector open so zero overlap */}
+      {activeOrder && !selectedBuildId && !movingFrom && !sellMode && !selectedTile && !selectedHeroId ? (() => {
         const remSec = Math.max(0, Math.ceil((activeOrder.expiresAt - Date.now()) / 1000));
         const pct = Math.min(100, (activeOrder.progress / activeOrder.targetCount) * 100);
         return (
-          <div className="fixed top-14 sm:top-16 left-2 sm:left-5 z-30 w-[min(210px,calc(100vw-1rem))] coc-wood-panel rounded-xl px-2.5 py-2 space-y-1 pointer-events-auto">
-            <div className="flex items-center justify-between gap-1 text-[9.5px] font-black uppercase">
+          <div className="fixed top-14 sm:top-16 left-2 sm:left-5 z-30 w-[min(220px,calc(100vw-1rem))] coc-wood-panel rounded-xl px-3 py-2 space-y-1.5 pointer-events-auto">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black uppercase">
               <span className="text-[#ffe27a] coc-outline-sm truncate">
-                {activeOrder.customerName} wants {activeOrder.itemLabel}
+                {activeOrder.customerName} · {activeOrder.itemLabel}
               </span>
-              <span className="text-[#f3e3c2]/80 tabular-nums shrink-0">{remSec}s</span>
+              <span className="text-[#f3e3c2]/90 tabular-nums shrink-0">{remSec}s</span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[10px] font-black">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black">
               <span className="text-white coc-outline-sm tabular-nums">
                 {activeOrder.progress}/{activeOrder.targetCount}
               </span>
@@ -925,7 +925,7 @@ export default function KittaTownGamePage() {
                 +रू {activeOrder.rewardCoins}{orderStreak > 0 ? ` · ${orderStreak}×` : ''}
               </span>
             </div>
-            <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-black/45 overflow-hidden">
               <div className="h-full bg-[#86e05c] transition-all" style={{ width: `${pct}%` }} />
             </div>
           </div>
@@ -1258,278 +1258,322 @@ export default function KittaTownGamePage() {
             })}
           </div>
 
-          {/* Responsive grid tray — all items visible at once on desktop, wraps cleanly on mobile */}
+          {/* Readable, roomy drawer panel with explicit header & visible custom scrollbar */}
           {drawerOpen ? (
-            <div className="coc-wood-panel rounded-2xl p-2 sm:p-2.5 max-h-[42vh] overflow-y-auto no-scrollbar">
-              {tab === 'build' ? (
-                <div className="grid grid-cols-4 md:grid-cols-8 gap-1.5 sm:gap-2">
-                  {BUILDINGS.map((b) => {
-                    const selected = selectedBuildId === b.id;
-                    const reqLv = b.unlockLevel ?? 1;
-                    const lockedByLv = level < reqLv;
-                    const dynamicCost = getBuildingCost(b, state.tiles);
-                    const canAfford = state.coins >= dynamicCost;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        disabled={lockedByLv}
-                        onClick={() => {
-                          if (lockedByLv) return;
-                          playTapSound();
-                          setSellMode(false);
-                          setSelectedBuildId(selected ? null : b.id);
-                        }}
-                        className={`relative w-full min-w-0 rounded-xl p-1.5 sm:p-2 text-center ${
-                          selected ? 'coc-card-active' : 'coc-card'
-                        } ${lockedByLv ? 'opacity-55 grayscale-[0.55] cursor-not-allowed' : !canAfford && !selected ? 'opacity-65 grayscale-[0.3]' : ''}`}
-                      >
-                        {lockedByLv ? (
-                          <span className="absolute top-1 right-1 inline-flex items-center gap-0.5 rounded bg-[#26150a]/90 px-1 py-0.5 text-[7.5px] font-black text-[#ffe680]">
-                            <Lock size={8} />
-                            LV{reqLv}
-                          </span>
-                        ) : null}
-                        <div className="h-11 sm:h-12 w-full flex items-center justify-center">
-                          {b.id === 'solar_grid' ? (
-                            <SolarThumb />
-                          ) : b.id === 'path_stone' ? (
-                            <StonePathThumb />
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`/game/buildings/${b.id}.png`}
-                              alt={b.name}
-                              loading="lazy"
-                              decoding="async"
-                              className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]"
-                            />
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[10px] sm:text-[10.5px] font-black text-[#2d1a0d] truncate leading-tight">
-                          {b.name}
-                        </p>
-                        <p className="text-[8.5px] sm:text-[9px] font-extrabold text-[#2e6f1c] mt-0.5 truncate">
-                          {b.incomePerCycle > 0
-                            ? `रू ${b.incomePerCycle}/${b.cycleSeconds}s`
-                            : `+${b.beauty} beauty`}
-                        </p>
-                        <div className="mt-1 inline-flex items-center gap-1 rounded-lg bg-[#3c2208] px-2 py-0.5 text-[10px] font-black text-[#ffe680]">
-                          रू {dynamicCost.toLocaleString()}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
+            <div className="coc-wood-panel rounded-2xl overflow-hidden flex flex-col max-h-[46svh] sm:max-h-[42svh]">
+              <div className="flex items-center justify-between gap-2 px-3 py-2 border-b-2 border-[#26150a]/80 bg-black/25 shrink-0">
+                <h3 className="text-xs sm:text-sm font-black uppercase tracking-wide text-[#ffe27a] coc-outline-sm truncate">
+                  {tab === 'build'
+                    ? 'Build Structures'
+                    : tab === 'heroes'
+                      ? `Valley Heroes (${unlockedChars.length}/${CHARACTERS.length})`
+                      : tab === 'skins'
+                        ? 'Town Skins & Perks'
+                        : tab === 'quests'
+                          ? `Quests (${state.claimedQuests.length}/${QUESTS.length})`
+                          : 'Valley Districts'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    setDrawerOpen(false);
+                  }}
+                  className="coc-btn-red rounded-lg p-1 text-white shrink-0"
+                  aria-label="Close panel"
+                >
+                  <X size={13} strokeWidth={3} />
+                </button>
+              </div>
 
-              {tab === 'heroes' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                  {CHARACTERS.map((hero) => {
-                    const unlocked = unlockedChars.includes(hero.id);
-                    const deployed = activeChars.includes(hero.id);
-                    const lv = charLevels[hero.id] || 1;
-                    const upgCost = getCharacterUpgradeCost(hero, lv);
-                    const rarity = RARITY_STYLE[hero.rarity];
-                    const lvLocked = !unlocked && level < hero.unlockLevel;
-                    const canBuy = !lvLocked && state.coins >= hero.unlockCost;
-                    const canUpg = state.coins >= upgCost && lv < hero.maxLevel;
-                    return (
-                      <div
-                        key={hero.id}
-                        className={`w-full min-w-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2 flex flex-col gap-1.5 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg} ${lvLocked ? 'opacity-75 grayscale-[0.25]' : ''}`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className={`rounded-md border px-1.5 py-0.5 text-[8px] font-black tracking-wider ${rarity.badge}`}>
-                            {rarity.label}
-                          </span>
-                          <span className="text-[10px] font-black text-[#ffe680] coc-outline-sm">
-                            {unlocked ? `LV ${lv}` : lvLocked ? `REQ LV ${hero.unlockLevel}` : `रू ${hero.unlockCost}`}
-                          </span>
-                        </div>
+              <div className="p-2.5 sm:p-3 overflow-y-auto overscroll-contain coc-scroll">
+                {tab === 'build' ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
+                    {BUILDINGS.map((b) => {
+                      const selected = selectedBuildId === b.id;
+                      const reqLv = b.unlockLevel ?? 1;
+                      const lockedByLv = level < reqLv;
+                      const dynamicCost = getBuildingCost(b, state.tiles);
+                      const canAfford = state.coins >= dynamicCost;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          disabled={lockedByLv}
+                          onClick={() => {
+                            if (lockedByLv) return;
+                            playTapSound();
+                            setSellMode(false);
+                            setSelectedBuildId(selected ? null : b.id);
+                          }}
+                          className={`relative w-full min-w-0 rounded-xl p-2 sm:p-2.5 text-left flex items-center gap-2.5 ${
+                            selected ? 'coc-card-active' : 'coc-card'
+                          } ${lockedByLv ? 'opacity-60 grayscale-[0.5] cursor-not-allowed' : !canAfford && !selected ? 'opacity-75' : ''}`}
+                        >
+                          <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-lg bg-[#2d1a0d]/10 flex items-center justify-center">
+                            {b.id === 'solar_grid' ? (
+                              <SolarThumb />
+                            ) : b.id === 'path_stone' ? (
+                              <StonePathThumb />
+                            ) : (
+                              // eslint-disable-next-line @next/next/img-element
+                              <img
+                                src={`/game/buildings/${b.id}.png`}
+                                alt={b.name}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-11 w-11 sm:h-12 sm:w-12 object-contain drop-shadow-[0_3px_4px_rgba(0,0,0,0.4)]"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="text-xs sm:text-[13px] font-black text-[#26150a] truncate leading-tight">
+                                {b.name}
+                              </p>
+                              {lockedByLv ? (
+                                <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-[#26150a] px-1.5 py-0.5 text-[9px] font-black text-[#ffe680]">
+                                  <Lock size={9} />
+                                  LV{reqLv}
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-[10.5px] sm:text-[11px] font-extrabold text-[#235d15] mt-0.5 truncate">
+                              {b.incomePerCycle > 0
+                                ? `रू ${b.incomePerCycle}/${b.cycleSeconds}s`
+                                : `+${b.beauty} beauty`}
+                              {b.energyDelta ? ` · ⚡${b.energyDelta > 0 ? `+${b.energyDelta}` : b.energyDelta}` : ''}
+                            </p>
+                            <div className="mt-1 inline-flex items-center gap-1 rounded-md bg-[#3c2208] px-2 py-0.5 text-[11px] font-black text-[#ffe680]">
+                              रू {dynamicCost.toLocaleString()}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
 
-                        <HeroCardPortrait hero={hero} />
+                {tab === 'heroes' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    {CHARACTERS.map((hero) => {
+                      const unlocked = unlockedChars.includes(hero.id);
+                      const deployed = activeChars.includes(hero.id);
+                      const lv = charLevels[hero.id] || 1;
+                      const upgCost = getCharacterUpgradeCost(hero, lv);
+                      const rarity = RARITY_STYLE[hero.rarity];
+                      const lvLocked = !unlocked && level < hero.unlockLevel;
+                      const canBuy = !lvLocked && state.coins >= hero.unlockCost;
+                      const canUpg = state.coins >= upgCost && lv < hero.maxLevel;
+                      return (
+                        <div
+                          key={hero.id}
+                          className={`w-full min-w-0 rounded-2xl border-[2.5px] bg-gradient-to-b p-2.5 flex flex-col gap-2 shadow-[0_4px_0_#1a0f08] ${rarity.border} ${rarity.bg} ${lvLocked ? 'opacity-80 grayscale-[0.25]' : ''}`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black tracking-wider ${rarity.badge}`}>
+                              {rarity.label}
+                            </span>
+                            <span className="text-[11px] font-black text-[#ffe680] coc-outline-sm">
+                              {unlocked ? `LV ${lv}` : lvLocked ? `REQ LV ${hero.unlockLevel}` : `रू ${hero.unlockCost.toLocaleString()}`}
+                            </span>
+                          </div>
 
-                        <div className="text-center">
-                          <p className="text-xs font-black text-white coc-outline-sm leading-tight">
-                            {hero.name}
-                          </p>
-                          <p className="text-[9px] font-bold text-[#e6dcc6]/80">
-                            {hero.nepaliTitle} · {hero.role}
-                          </p>
-                        </div>
+                          <HeroCardPortrait hero={hero} />
 
-                        <div className="rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-center text-[9.5px] font-black text-[#86e05c]">
-                          {hero.perkLabel}
-                        </div>
+                          <div className="text-center">
+                            <p className="text-sm font-black text-white coc-outline-sm leading-tight">
+                              {hero.name}
+                            </p>
+                            <p className="text-[10.5px] font-bold text-[#f3e3c2]/90">
+                              {hero.nepaliTitle} · {hero.role}
+                            </p>
+                          </div>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleHeroUnlockOrToggle(hero.id)}
-                            disabled={!unlocked && !canBuy}
-                            className={`flex-1 rounded-lg px-2 py-1.5 text-[9.5px] font-black uppercase ${
-                              !unlocked
-                                ? canBuy
-                                  ? 'coc-btn-gold text-[#3c2208]'
-                                  : 'bg-black/35 border border-white/15 text-white/40 cursor-not-allowed'
-                                : deployed
-                                  ? 'coc-btn-green text-white coc-outline-sm'
-                                  : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
-                            }`}
-                          >
-                            {!unlocked
-                              ? lvLocked
-                                ? `🔒 LV ${hero.unlockLevel}`
-                                : `रू ${hero.unlockCost}`
-                              : deployed
-                                ? 'Active ✓'
-                                : 'Deploy'}
-                          </button>
+                          <div className="rounded-lg bg-black/45 border border-white/15 px-2 py-1 text-center text-[10.5px] font-black text-[#86f073]">
+                            {hero.perkLabel}
+                          </div>
 
-                          {unlocked && lv < hero.maxLevel ? (
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleHeroUpgrade(hero.id)}
-                              disabled={!canUpg}
-                              className={`rounded-lg px-2 py-1.5 text-[9.5px] font-black uppercase ${
-                                canUpg
-                                  ? 'coc-btn-gold text-[#3c2208]'
-                                  : 'bg-black/35 border border-white/15 text-white/35 cursor-not-allowed'
+                              onClick={() => handleHeroUnlockOrToggle(hero.id)}
+                              disabled={!unlocked && !canBuy}
+                              className={`flex-1 rounded-lg px-2 py-1.5 text-[10.5px] font-black uppercase ${
+                                !unlocked
+                                  ? canBuy
+                                    ? 'coc-btn-gold text-[#3c2208]'
+                                    : 'bg-black/40 border border-white/15 text-white/50 cursor-not-allowed'
+                                  : deployed
+                                    ? 'coc-btn-green text-white coc-outline-sm'
+                                    : 'coc-btn-wood text-[#fff4d6] coc-outline-sm'
                               }`}
                             >
-                              ↑{upgCost}
+                              {!unlocked
+                                ? lvLocked
+                                  ? `🔒 LV ${hero.unlockLevel}`
+                                  : `रू ${hero.unlockCost.toLocaleString()}`
+                                : deployed
+                                  ? 'Active ✓'
+                                  : 'Deploy'}
                             </button>
-                          ) : null}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : null}
 
-              {tab === 'skins' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {SKINS.map((s) => {
-                    const unlocked = state.unlockedSkins.includes(s.id);
-                    const active = state.globalSkin === s.id;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => handleSkinAction(s.id)}
-                        className={`w-full min-w-0 rounded-xl p-2 text-left ${
-                          active ? 'coc-card-active' : 'coc-card'
-                        }`}
-                      >
-                        <div
-                          className="h-9 w-full rounded-lg border-2 border-[#3c2208] mb-1.5 shadow-inner"
-                          style={{ background: s.previewBg }}
-                        />
-                        <p className="text-xs font-black text-[#2d1a0d] flex items-center justify-between gap-1">
-                          <span className="truncate">{s.name}</span>
-                          {active ? <Check size={14} strokeWidth={3} className="text-[#2e6f1c] shrink-0" /> : null}
-                        </p>
-                        <p className="text-[9px] font-bold text-[#2e6f1c] mt-0.5 leading-snug">
-                          {s.id === 'golden'
-                            ? '+15% Coins · +15% Beauty'
-                            : s.id === 'slate'
-                              ? '+20% Coins · +25% Beauty'
-                              : s.id === 'tihar'
-                                ? '+30% Coins · +35% Beauty'
-                                : 'Standard Kathmandu'}
-                        </p>
-                        <p className="text-[10px] font-extrabold text-[#5c3b20] mt-0.5 truncate">
-                          {active ? 'Equipped' : unlocked ? 'Tap to equip' : `Unlock रू ${s.unlockCost.toLocaleString()}`}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-
-              {tab === 'quests' ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
-                  {QUESTS.map((q) => {
-                    const prog = Math.min(q.target, questProgress(q));
-                    const done = prog >= q.target;
-                    const claimed = state.claimedQuests.includes(q.id);
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        disabled={!done || claimed}
-                        onClick={() => handleClaimQuest(q)}
-                        className={`w-full min-w-0 rounded-xl p-2.5 text-left ${
-                          done && !claimed ? 'coc-card-active' : 'coc-card'
-                        } ${claimed ? 'opacity-55' : ''}`}
-                      >
-                        <p className="text-[11px] font-black text-[#2d1a0d] leading-snug">{q.title}</p>
-                        <div className="mt-2 h-2 w-full rounded-full bg-[#3c2208]/30 overflow-hidden border border-[#3c2208]/50">
-                          <div
-                            className="h-full rounded-full bg-[#52b730]"
-                            style={{ width: `${(prog / q.target) * 100}%` }}
-                          />
+                            {unlocked && lv < hero.maxLevel ? (
+                              <button
+                                type="button"
+                                onClick={() => handleHeroUpgrade(hero.id)}
+                                disabled={!canUpg}
+                                className={`rounded-lg px-2 py-1.5 text-[10.5px] font-black uppercase ${
+                                  canUpg
+                                    ? 'coc-btn-gold text-[#3c2208]'
+                                    : 'bg-black/40 border border-white/15 text-white/40 cursor-not-allowed'
+                                }`}
+                              >
+                                ↑{upgCost.toLocaleString()}
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[10px] font-black">
-                          <span className="text-[#5c3b20] tabular-nums">
-                            {prog}/{q.target}
-                          </span>
-                          <span className={done && !claimed ? 'text-[#2e6f1c]' : 'text-[#8c5a10]'}>
-                            {claimed ? 'Done' : done ? `Claim रू ${q.rewardCoins}` : `+रू ${q.rewardCoins}`}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
+                      );
+                    })}
+                  </div>
+                ) : null}
 
-              {tab === 'districts' ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
-                  {DISTRICTS.map((d) => {
-                    const isUnlocked = d.id === 'kathmandu';
-                    const active = state.districtId === d.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        disabled={!isUnlocked}
-                        onClick={() => {
-                          if (!isUnlocked) return;
-                          playTapSound();
-                          setState((prev) => ({ ...prev, districtId: d.id as DistrictId }));
-                        }}
-                        className={`relative w-full min-w-0 rounded-xl p-2 text-left ${
-                          active
-                            ? 'coc-card-active'
-                            : isUnlocked
-                              ? 'coc-card'
-                              : 'coc-card opacity-60 grayscale-[0.45] cursor-not-allowed'
-                        }`}
-                      >
-                        <div
-                          className="h-6 w-full rounded-md border-2 border-[#3c2208] mb-1.5 flex items-center justify-end pr-1.5"
-                          style={{ background: `linear-gradient(135deg, ${d.skyTop}, ${d.groundA})` }}
+                {tab === 'skins' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {SKINS.map((s) => {
+                      const unlocked = state.unlockedSkins.includes(s.id);
+                      const active = state.globalSkin === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleSkinAction(s.id)}
+                          className={`w-full min-w-0 rounded-xl p-2.5 text-left flex flex-col gap-1.5 ${
+                            active ? 'coc-card-active' : 'coc-card'
+                          }`}
                         >
-                          {!isUnlocked ? (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-black/65 px-1 py-0.5 text-[8px] font-black uppercase text-[#ffe680]">
-                              <Lock size={9} strokeWidth={2.5} />
-                              Soon
+                          <div
+                            className="h-11 w-full rounded-lg border-2 border-[#3c2208] shadow-inner"
+                            style={{ background: s.previewBg }}
+                          />
+                          <p className="text-[13px] font-black text-[#26150a] flex items-center justify-between gap-1">
+                            <span className="truncate">{s.name}</span>
+                            {active ? <Check size={15} strokeWidth={3} className="text-[#235d15] shrink-0" /> : null}
+                          </p>
+                          <p className="text-[11px] font-extrabold text-[#235d15] leading-snug">
+                            {s.id === 'golden'
+                              ? '+15% Coins · +15% Beauty'
+                              : s.id === 'slate'
+                                ? '+20% Coins · +25% Beauty'
+                                : s.id === 'tihar'
+                                  ? '+30% Coins · +35% Beauty'
+                                  : 'Standard Kathmandu'}
+                          </p>
+                          <span className={`mt-0.5 inline-flex self-start rounded-md px-2 py-0.5 text-[11px] font-black ${
+                            active
+                              ? 'bg-[#235d15] text-white'
+                              : unlocked
+                                ? 'bg-[#6e4526] text-[#fff4d6]'
+                                : 'bg-[#3c2208] text-[#ffe680]'
+                          }`}>
+                            {active ? 'Equipped' : unlocked ? 'Equip' : `रू ${s.unlockCost.toLocaleString()}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {tab === 'quests' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {QUESTS.map((q) => {
+                      const prog = Math.min(q.target, questProgress(q));
+                      const done = prog >= q.target;
+                      const claimed = state.claimedQuests.includes(q.id);
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          disabled={!done || claimed}
+                          onClick={() => handleClaimQuest(q)}
+                          className={`w-full min-w-0 rounded-xl p-3 text-left ${
+                            done && !claimed ? 'coc-card-active' : 'coc-card'
+                          } ${claimed ? 'opacity-55' : ''}`}
+                        >
+                          <p className="text-xs font-black text-[#26150a] leading-snug">{q.title}</p>
+                          <div className="mt-2 h-2.5 w-full rounded-full bg-[#3c2208]/25 overflow-hidden border border-[#3c2208]/50">
+                            <div
+                              className="h-full rounded-full bg-[#52b730]"
+                              style={{ width: `${(prog / q.target) * 100}%` }}
+                            />
+                          </div>
+                          <div className="mt-2 flex items-center justify-between text-[11px] font-black">
+                            <span className="text-[#4b2d17] tabular-nums">
+                              {prog} / {q.target}
                             </span>
-                          ) : active ? (
-                            <Check size={12} strokeWidth={3} className="text-[#ffe680] drop-shadow" />
-                          ) : null}
-                        </div>
-                        <p className="text-xs font-black text-[#2d1a0d] truncate">{d.name}</p>
-                        <p className={`text-[10px] font-extrabold truncate ${isUnlocked ? 'text-[#2e6f1c]' : 'text-[#5c3b20]'}`}>
-                          {isUnlocked ? d.bonusLabel : 'Coming soon'}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
+                            <span className={`rounded px-2 py-0.5 ${
+                              claimed
+                                ? 'bg-black/15 text-[#4b2d17]'
+                                : done
+                                  ? 'bg-[#235d15] text-white'
+                                  : 'bg-[#3c2208] text-[#ffe680]'
+                            }`}>
+                              {claimed ? 'Claimed' : done ? `Claim रू ${q.rewardCoins}` : `+रू ${q.rewardCoins}`}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {tab === 'districts' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    {DISTRICTS.map((d) => {
+                      const isUnlocked = d.id === 'kathmandu';
+                      const active = state.districtId === d.id;
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          disabled={!isUnlocked}
+                          onClick={() => {
+                            if (!isUnlocked) return;
+                            playTapSound();
+                            setState((prev) => ({ ...prev, districtId: d.id as DistrictId }));
+                          }}
+                          className={`relative w-full min-w-0 rounded-xl p-2.5 text-left ${
+                            active
+                              ? 'coc-card-active'
+                              : isUnlocked
+                                ? 'coc-card'
+                                : 'coc-card opacity-60 grayscale-[0.45] cursor-not-allowed'
+                          }`}
+                        >
+                          <div
+                            className="h-8 w-full rounded-lg border-2 border-[#3c2208] mb-2 flex items-center justify-end pr-1.5"
+                            style={{ background: `linear-gradient(135deg, ${d.skyTop}, ${d.groundA})` }}
+                          >
+                            {!isUnlocked ? (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-black uppercase text-[#ffe680]">
+                                <Lock size={9} strokeWidth={2.5} />
+                                Soon
+                              </span>
+                            ) : active ? (
+                              <Check size={14} strokeWidth={3} className="text-[#ffe680] drop-shadow" />
+                            ) : null}
+                          </div>
+                          <p className="text-[13px] font-black text-[#26150a] truncate">{d.name}</p>
+                          <p className={`text-[11px] font-extrabold truncate ${isUnlocked ? 'text-[#235d15]' : 'text-[#5c3b20]'}`}>
+                            {isUnlocked ? d.bonusLabel : 'Coming soon'}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             </div>
           ) : null}
         </div>

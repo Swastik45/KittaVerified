@@ -188,3 +188,22 @@
   animation: coc-coin-fly 560ms cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
   will-change: transform, opacity;
 }
+
+/* Subtle custom game scrollbar so users clearly see scrollable drawers */
+.coc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 185, 53, 0.75) rgba(24, 14, 8, 0.45);
+}
+.coc-scroll::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.coc-scroll::-webkit-scrollbar-track {
+  background: rgba(24, 14, 8, 0.45);
+  border-radius: 999px;
+}
+.coc-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #ffe27a, #c98114);
+  border-radius: 999px;
+  border: 1px solid #3c2208;
+}
