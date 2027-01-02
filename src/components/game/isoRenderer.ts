@@ -71,6 +71,7 @@ function drawCastShadow(
   ctx.ellipse(0, 0, rx, ry, -0.14, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+
 }
 
 function drawIsoBox(
@@ -180,6 +181,7 @@ function drawNewariWindow(
   ctx.fillStyle = '#2d1a0f';
   ctx.fillRect(-w * 0.5 - 2, h * 0.5, w + 4, 2);
   ctx.restore();
+
 }
 
 function drawPagodaRoof(
@@ -409,6 +411,7 @@ function drawTreeCluster(
   });
 
   ctx.restore();
+
 }
 
 function drawBuilding(
@@ -793,6 +796,183 @@ export interface RenderParams {
   nowMs: number;
 }
 
+/** Soft organic rolling hill & terraced farmland contours around the village */
+function drawValleySurroundings(
+  ctx: CanvasRenderingContext2D,
+  isTihar: boolean
+): void {
+  // Warm curved terraced hill mounds placed organically around the outer meadow
+  const terraces: { gx: number; gy: number; rx: number; ry: number; rot: number; steps: number; side: 'nw' | 'ne' | 'sw' }[] = [
+    { gx: -4.2, gy: 3.5, rx: 190, ry: 95, rot: -0.46, steps: 3, side: 'nw' },
+    { gx: 2.2, gy: -4.6, rx: 220, ry: 100, rot: 0.44, steps: 3, side: 'ne' },
+    { gx: 10.5, gy: -3.8, rx: 175, ry: 82, rot: 0.42, steps: 2, side: 'ne' },
+    { gx: -3.6, gy: 11.8, rx: 205, ry: 96, rot: -0.42, steps: 3, side: 'sw' },
+    { gx: 5.0, gy: 18.2, rx: 240, ry: 105, rot: 0.35, steps: 3, side: 'sw' },
+    { gx: 13.5, gy: 17.6, rx: 180, ry: 86, rot: -0.35, steps: 2, side: 'sw' },
+  ];
+
+  for (const h of terraces) {
+    const { sx, sy } = gridToIso(h.gx, h.gy);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(h.rot);
+    for (let s = 0; s < h.steps; s++) {
+      const k = 1 - s * 0.24;
+      // Soft shadow lip under each terrace band
+      ctx.fillStyle = isTihar ? 'rgba(10, 22, 14, 0.32)' : 'rgba(34, 62, 26, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(2, 5 - s * 9, h.rx * k, h.ry * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sunlit terraced field top
+      const fill = isTihar
+        ? s % 2 === 0 ? 'rgba(38, 66, 44, 0.72)' : 'rgba(48, 78, 52, 0.7)'
+        : s % 2 === 0 ? 'rgba(96, 152, 66, 0.55)' : 'rgba(118, 168, 76, 0.48)';
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 9, h.rx * k, h.ry * k, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle warm contour rim (top-left sunlight)
+      ctx.strokeStyle = isTihar ? 'rgba(120, 155, 110, 0.16)' : 'rgba(220, 236, 155, 0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, -s * 9, h.rx * k - 1, h.ry * k - 1, 0, Math.PI, Math.PI * 1.9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Scattered low rounded bushes & meadow flower tufts outside the diamond
+  const shrubs: [number, number, number][] = [
+    [-1.8, 1.8, 1.0], [-2.2, 5.2, 0.85], [-1.9, 8.6, 1.1], [-1.4, 12.6, 0.9],
+    [1.6, -1.7, 0.95], [5.4, -2.0, 1.05], [8.8, -1.6, 0.88], [12.4, -1.4, 0.96],
+    [0.8, 15.2, 1.0], [4.6, 15.6, 0.92], [8.4, 15.1, 1.05], [12.0, 15.4, 0.86],
+    [15.1, 1.8, 0.9], [15.4, 6.0, 0.95], [15.0, 10.6, 0.88],
+  ];
+  for (const [gx, gy, sc] of shrubs) {
+    const { sx, sy } = gridToIso(gx, gy);
+    ctx.fillStyle = isTihar ? 'rgba(10, 22, 14, 0.34)' : 'rgba(28, 56, 22, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(sx + 4 * sc, sy + 3 * sc, 15 * sc, 7 * sc, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isTihar ? '#284a31' : '#3d7a36';
+    ctx.beginPath();
+    ctx.arc(sx - 6 * sc, sy - 2 * sc, 7.5 * sc, 0, Math.PI * 2);
+    ctx.arc(sx + 6 * sc, sy - 1 * sc, 6.5 * sc, 0, Math.PI * 2);
+    ctx.arc(sx, sy - 6 * sc, 8.5 * sc, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isTihar ? '#3e6a46' : '#65ad4c';
+    ctx.beginPath();
+    ctx.arc(sx - 2 * sc, sy - 8 * sc, 5 * sc, 0, Math.PI * 2);
+    ctx.arc(sx - 7 * sc, sy - 4 * sc, 3.8 * sc, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Brass-and-wood Kathmandu street lamp with optional warm lantern glow */
+function drawStreetLamp(ctx: CanvasRenderingContext2D, sx: number, sy: number, isTihar: boolean, timeSec: number): void {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(20, 32, 18, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(sx + 4, sy + 2, 6, 2.8, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Stone plinth + dark carved post
+  ctx.fillStyle = '#8b8070';
+  ctx.fillRect(sx - 2.5, sy - 3, 5, 4);
+  ctx.fillStyle = '#3b2414';
+  ctx.fillRect(sx - 1.2, sy - 23, 2.4, 21);
+  // Warm cross arm + hanging brass lantern
+  ctx.fillRect(sx - 3.5, sy - 22, 7, 2);
+  ctx.fillStyle = '#d9a441';
+  ctx.fillRect(sx - 2.6, sy - 27, 5.2, 5.2);
+  ctx.fillStyle = '#2d1a0d';
+  ctx.beginPath();
+  ctx.moveTo(sx - 4, sy - 27);
+  ctx.lineTo(sx, sy - 31);
+  ctx.lineTo(sx + 4, sy - 27);
+  ctx.closePath();
+  ctx.fill();
+  // Lantern glow
+  const flicker = 0.85 + Math.sin(timeSec * 5 + sx * 0.1) * 0.12;
+  const glowR = isTihar ? 26 : 11;
+  const g = ctx.createRadialGradient(sx, sy - 24, 1, sx, sy - 24, glowR);
+  g.addColorStop(0, `rgba(255, 224, 128, ${(isTihar ? 0.58 : 0.32) * flicker})`);
+  g.addColorStop(1, 'rgba(255, 200, 90, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(sx, sy - 24, glowR, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Cozy carved wooden bench facing the path */
+function drawWoodenBench(ctx: CanvasRenderingContext2D, sx: number, sy: number): void {
+  ctx.fillStyle = 'rgba(20, 32, 18, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(sx + 3, sy + 2.5, 11, 4.5, 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  // Bench legs
+  ctx.fillStyle = '#3f2616';
+  ctx.fillRect(sx - 7, sy - 3, 2, 5);
+  ctx.fillRect(sx + 5, sy - 3, 2, 5);
+  // Seat plank (isometric tilt)
+  ctx.fillStyle = '#8b5b34';
+  ctx.strokeStyle = '#3a2212';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(sx - 9, sy - 2);
+  ctx.lineTo(sx + 3, sy - 7);
+  ctx.lineTo(sx + 9, sy - 4);
+  ctx.lineTo(sx - 3, sy + 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Backrest slat
+  ctx.fillStyle = '#6f4524';
+  ctx.beginPath();
+  ctx.moveTo(sx - 9, sy - 7);
+  ctx.lineTo(sx + 3, sy - 12);
+  ctx.lineTo(sx + 4, sy - 9);
+  ctx.lineTo(sx - 8, sy - 4);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** Terracotta potted marigold/plant for shop entrances */
+function drawPottedPlant(ctx: CanvasRenderingContext2D, sx: number, sy: number): void {
+  ctx.fillStyle = 'rgba(20, 32, 18, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(sx + 2, sy + 1.5, 5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Terracotta pot
+  ctx.fillStyle = '#b95a36';
+  ctx.strokeStyle = '#4a2114';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(sx - 3.6, sy - 4.5);
+  ctx.lineTo(sx + 3.6, sy - 4.5);
+  ctx.lineTo(sx + 2.4, sy + 1);
+  ctx.lineTo(sx - 2.4, sy + 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Leafy crown
+  ctx.fillStyle = '#3d8b37';
+  ctx.beginPath();
+  ctx.arc(sx - 2, sy - 7, 3.2, 0, Math.PI * 2);
+  ctx.arc(sx + 2, sy - 6.8, 3, 0, Math.PI * 2);
+  ctx.arc(sx, sy - 9.2, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  // Tiny marigold blooms
+  ctx.fillStyle = '#f5a623';
+  ctx.beginPath();
+  ctx.arc(sx - 1.5, sy - 8.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(sx + 2.2, sy - 7.4, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function renderKittaTown(params: RenderParams): void {
   const {
     ctx,
@@ -856,32 +1036,60 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.scale(zoom, zoom);
   ctx.translate(-centerIso.sx, -centerIso.sy);
 
-  // 2) Buildable plot coordinates & outer river
+  // 2) Rolling terraced hills, bushes & meandering Bagmati river framing the village
+  drawValleySurroundings(ctx, isTihar);
+
   const top = gridToIso(0, 0);
   const right = gridToIso(GRID_SIZE, 0);
   const bottom = gridToIso(GRID_SIZE, GRID_SIZE);
   const left = gridToIso(0, GRID_SIZE);
 
-  // Gentle meandering outer Bagmati river beyond the southeast edge
-  const rA = gridToIso(GRID_SIZE + 2.1, -3);
-  const rB = gridToIso(GRID_SIZE + 2.6, GRID_SIZE * 0.5);
-  const rC = gridToIso(GRID_SIZE + 1.8, GRID_SIZE + 3.5);
+  // Organic S-curved Bagmati river with sandy/stone banks and shimmering ripples
+  const rA = gridToIso(GRID_SIZE + 3.4, -3.5);
+  const rC1 = gridToIso(GRID_SIZE + 1.2, 2.2);
+  const rC2 = gridToIso(GRID_SIZE + 4.8, 9.5);
+  const rB = gridToIso(GRID_SIZE + 2.2, GRID_SIZE + 4.2);
   ctx.save();
-  ctx.strokeStyle = isTihar ? '#265c78' : district.waterColor;
-  ctx.lineWidth = 46;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Soft grassy embankment shadow
+  ctx.strokeStyle = isTihar ? 'rgba(10, 22, 16, 0.42)' : 'rgba(42, 70, 32, 0.36)';
+  ctx.lineWidth = 76;
   ctx.beginPath();
   ctx.moveTo(rA.sx, rA.sy);
-  ctx.quadraticCurveTo(rB.sx + 28, rB.sy, rC.sx, rC.sy);
+  ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([18, 28]);
-  ctx.lineDashOffset = -(timeSec * 24);
+  // Warm sandy pebble bank
+  ctx.strokeStyle = isTihar ? '#5a503f' : '#cbb88f';
+  ctx.lineWidth = 62;
   ctx.beginPath();
   ctx.moveTo(rA.sx, rA.sy);
-  ctx.quadraticCurveTo(rB.sx + 28, rB.sy, rC.sx, rC.sy);
+  ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
   ctx.stroke();
+  // Shallow turquoise river edge
+  ctx.strokeStyle = isTihar ? '#2f6d88' : '#58b3bf';
+  ctx.lineWidth = 48;
+  ctx.beginPath();
+  ctx.moveTo(rA.sx, rA.sy);
+  ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
+  ctx.stroke();
+  // Deep center channel
+  ctx.strokeStyle = isTihar ? '#1d4c66' : district.waterColor;
+  ctx.lineWidth = 30;
+  ctx.beginPath();
+  ctx.moveTo(rA.sx, rA.sy);
+  ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
+  ctx.stroke();
+  // Animated surface ripples
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([16, 26]);
+  ctx.lineDashOffset = -(timeSec * 20);
+  ctx.beginPath();
+  ctx.moveTo(rA.sx, rA.sy);
+  ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.restore();
 
   // Subtle low wooden & stone village boundary (defines the buildable zone naturally)
@@ -1045,6 +1253,30 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
+  // Connecting dirt/stone walkway aprons linking stalls & houses into nearby roads
+  for (const tile of tiles) {
+    if (tile.buildingId === 'path_stone') continue;
+    const { sx, sy } = gridToIso(tile.x, tile.y);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      if (pathSet.has(`${tile.x + dx},${tile.y + dy}`)) {
+        const n = gridToIso(tile.x + dx, tile.y + dy);
+        ctx.strokeStyle = 'rgba(138, 118, 86, 0.52)';
+        ctx.lineWidth = 18;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 2);
+        ctx.lineTo((sx + n.sx) * 0.5, (sy + n.sy) * 0.5 + 1);
+        ctx.stroke();
+        ctx.strokeStyle = '#d6cab4';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 2);
+        ctx.lineTo((sx + n.sx) * 0.5, (sy + n.sy) * 0.5 + 1);
+        ctx.stroke();
+      }
+    }
+  }
+
   // Subtle brass plaque label at top corner of the town
   ctx.fillStyle = 'rgba(38, 22, 12, 0.78)';
   ctx.fillRect(top.sx - 58, top.sy - 42, 116, 18);
@@ -1056,11 +1288,13 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.textAlign = 'center';
   ctx.fillText(district.name.toUpperCase(), top.sx, top.sy - 29.5);
 
-  // 4) Unified 2.5D painter's-algorithm draw queue (buildings + heroes sorted together by gx + gy!)
-  // So heroes naturally walk IN FRONT of buildings ahead of them and BEHIND buildings behind them!
+  // 4) Unified 2.5D painter's-algorithm draw queue (buildings + props + heroes sorted by gx + gy!)
+  // So heroes naturally walk IN FRONT of buildings/props ahead of them and BEHIND ones behind them!
+  type PropKind = 'lamp' | 'bench' | 'pot';
   type DrawItem =
     | { kind: 'building'; depth: number; tie: number; tile: PlacedTile }
-    | { kind: 'hero'; depth: number; tie: number; walker: HeroWalkerState; index: number };
+    | { kind: 'hero'; depth: number; tie: number; walker: HeroWalkerState; index: number }
+    | { kind: 'prop'; depth: number; tie: number; prop: PropKind; gx: number; gy: number };
 
   const drawQueue: DrawItem[] = [];
   for (const tile of tiles) {
@@ -1071,7 +1305,44 @@ export function renderKittaTown(params: RenderParams): void {
       tie: tile.x,
       tile,
     });
+
+    // Add lived-in potted marigold next to shop/house front corners facing empty/path space
+    if (tile.buildingId === 'chiya_stall' || tile.buildingId === 'momo_shop' || tile.buildingId === 'newari_home' || tile.buildingId === 'homestay') {
+      const px = tile.x + 0.36;
+      const py = tile.y + 0.38;
+      drawQueue.push({ kind: 'prop', depth: px + py, tie: px, prop: 'pot', gx: px, gy: py });
+    }
   }
+
+  // Place warm street lamps & cozy wooden benches at natural path corners
+  const placedProps = new Set<string>();
+  for (const key of pathSet) {
+    const [gx, gy] = key.split(',').map(Number);
+    const hasNorth = pathSet.has(`${gx},${gy - 1}`);
+    const hasWest = pathSet.has(`${gx - 1},${gy}`);
+    const hasSouth = pathSet.has(`${gx},${gy + 1}`);
+    const hasEast = pathSet.has(`${gx + 1},${gy}`);
+    const deg = Number(hasNorth) + Number(hasWest) + Number(hasSouth) + Number(hasEast);
+
+    if (deg >= 2 && (gx + gy) % 3 === 0) {
+      const lpKey = `lamp:${gx},${gy}`;
+      if (!placedProps.has(lpKey)) {
+        placedProps.add(lpKey);
+        const lx = gx - 0.38;
+        const ly = gy - 0.36;
+        drawQueue.push({ kind: 'prop', depth: lx + ly, tie: lx, prop: 'lamp', gx: lx, gy: ly });
+      }
+    } else if (deg === 2 && !hasNorth && !hasSouth && (gx % 3 === 1)) {
+      const bnKey = `bench:${gx},${gy}`;
+      if (!placedProps.has(bnKey) && !tileLookup.has(`${gx},${gy + 1}`)) {
+        placedProps.add(bnKey);
+        const bx = gx + 0.1;
+        const by = gy + 0.56;
+        drawQueue.push({ kind: 'prop', depth: bx + by, tie: bx, prop: 'bench', gx: bx, gy: by });
+      }
+    }
+  }
+
   heroWalkers.forEach((walker, index) => {
     const gx = walker.cx + (walker.tx - walker.cx) * walker.progress;
     const gy = walker.cy + (walker.ty - walker.cy) * walker.progress;
@@ -1089,6 +1360,14 @@ export function renderKittaTown(params: RenderParams): void {
   const readyBubbles: { tile: PlacedTile; sx: number; sy: number }[] = [];
 
   for (const item of drawQueue) {
+    if (item.kind === 'prop') {
+      const { sx, sy } = gridToIso(item.gx, item.gy);
+      if (item.prop === 'lamp') drawStreetLamp(ctx, sx, sy, isTihar, timeSec);
+      else if (item.prop === 'bench') drawWoodenBench(ctx, sx, sy);
+      else drawPottedPlant(ctx, sx, sy);
+      continue;
+    }
+
     if (item.kind === 'hero') {
       const w = item.walker;
       const hero = CHARACTER_MAP[w.heroId];
@@ -1206,4 +1485,19 @@ export function renderKittaTown(params: RenderParams): void {
   }
 
   ctx.restore();
+
+  // 7) Soft atmospheric valley mist & edge vignette framing the town naturally
+  const vig = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.44,
+    Math.min(width, height) * 0.34,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.78
+  );
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(0.72, isTihar ? 'rgba(10, 18, 22, 0.16)' : 'rgba(224, 236, 198, 0.08)');
+  vig.addColorStop(1, isTihar ? 'rgba(8, 14, 18, 0.52)' : 'rgba(28, 52, 24, 0.32)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, width, height);
 }

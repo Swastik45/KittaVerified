@@ -30,28 +30,29 @@ export function drawCharacterSprite(
   if (hero.rarity !== 'common') {
     const pulse = 0.65 + 0.3 * Math.sin(timeSec * 3.2 + phase);
     ctx.strokeStyle = rarity.ring;
-    ctx.lineWidth = hero.rarity === 'epic' ? 2.1 : 1.5;
+    ctx.lineWidth = hero.rarity === 'epic' ? 1.8 : 1.3;
     ctx.globalAlpha = pulse;
     ctx.beginPath();
-    ctx.ellipse(2, 2, 16, 7, 0.1, 0, Math.PI * 2);
+    ctx.ellipse(1.5, 1.5, 12, 5.2, 0.1, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  // Directional bottom-right contact shadow (matches top-left sun!)
-  ctx.fillStyle = 'rgba(14, 28, 16, 0.34)';
+  // Tight directional bottom-right contact shadow (matches top-left sun & door scale!)
+  ctx.fillStyle = 'rgba(14, 28, 16, 0.38)';
   ctx.beginPath();
-  ctx.ellipse(4, 2, 14, 6, 0.14, 0, Math.PI * 2);
+  ctx.ellipse(3, 1.5, 9.5, 4, 0.14, 0, Math.PI * 2);
   ctx.fill();
 
   if (sprite) {
-    const drawH = 58 + (level - 1) * 1.8;
+    // Scaled down to match building doors cleanly
+    const drawH = 40 + (level - 1) * 1.2;
     const aspect = sprite.naturalWidth / Math.max(1, sprite.naturalHeight);
     const drawW = drawH * aspect;
     ctx.save();
-    ctx.translate(0, -bob);
+    ctx.translate(0, -bob * 0.8);
     ctx.scale(facingRight ? 1 : -1, 1);
-    ctx.drawImage(sprite, -drawW * 0.5, -drawH + 4, drawW, drawH);
+    ctx.drawImage(sprite, -drawW * 0.5, -drawH + 3, drawW, drawH);
     ctx.restore();
   }
 
