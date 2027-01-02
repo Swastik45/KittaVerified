@@ -78,3 +78,42 @@ export function preloadAllHeroPortraits(): void {
     getHeroPortrait(id);
   }
 }
+
+const heroSpriteCache = new Map<string, HTMLImageElement>();
+const heroSpriteLoading = new Set<string>();
+
+export const HERO_SPRITE_IDS = [
+  'aarav_surveyor',
+  'maya_chiya',
+  'bikram_mason',
+  'sita_guide',
+  'gurkha_captain',
+] as const;
+
+export function getHeroSprite(
+  heroId: string,
+  frame: 'idle' | 'walk'
+): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  const key = `${heroId}_${frame}`;
+  const existing = heroSpriteCache.get(key);
+  if (existing && existing.complete && existing.naturalWidth > 0) return existing;
+  if (!heroSpriteLoading.has(key)) {
+    heroSpriteLoading.add(key);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = `/game/sprites/${key}.png`;
+    img.onload = () => {
+      heroSpriteCache.set(key, img);
+    };
+  }
+  return null;
+}
+
+export function preloadAllHeroSprites(): void {
+  if (typeof Image === 'undefined') return;
+  for (const id of HERO_SPRITE_IDS) {
+    getHeroSprite(id, 'idle');
+    getHeroSprite(id, 'walk');
+  }
+}

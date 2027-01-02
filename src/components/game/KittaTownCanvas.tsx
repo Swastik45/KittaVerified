@@ -10,7 +10,7 @@ import type {
   SkinId,
 } from '@/lib/game/types';
 import { isoToGrid, renderKittaTown } from './isoRenderer';
-import { preloadAllBuildingSprites, preloadAllHeroPortraits } from './spriteCache';
+import { preloadAllBuildingSprites, preloadAllHeroPortraits, preloadAllHeroSprites } from './spriteCache';
 
 interface KittaTownCanvasProps {
   districtId: DistrictId;
@@ -87,6 +87,7 @@ export default function KittaTownCanvas({
 
     preloadAllBuildingSprites();
     preloadAllHeroPortraits();
+    preloadAllHeroSprites();
 
     // Generous CoC-style initial framing per viewport
     if (window.innerWidth < 640) {
