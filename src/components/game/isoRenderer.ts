@@ -772,6 +772,19 @@ function drawBuilding(
   }
 }
 
+export interface HeroWalkerState {
+  heroId: string;
+  cx: number; // current tile x
+  cy: number; // current tile y
+  tx: number; // target tile x
+  ty: number; // target tile y
+  px: number; // previous tile x
+  py: number; // previous tile y
+  progress: number; // 0..1 interpolation
+  pauseSec: number; // brief idle look-around time
+  facingRight: boolean;
+}
+
 export interface RenderParams {
   ctx: CanvasRenderingContext2D;
   width: number;
@@ -784,6 +797,7 @@ export interface RenderParams {
   tiles: PlacedTile[];
   activeCharacters: string[];
   characterLevels: Record<string, number>;
+  heroWalkers: HeroWalkerState[];
   placeAnims: Map<string, number>;
   particles: GameParticle[];
   hoverCell: { gx: number; gy: number } | null;
@@ -806,6 +820,7 @@ export function renderKittaTown(params: RenderParams): void {
     tiles,
     activeCharacters,
     characterLevels,
+    heroWalkers,
     placeAnims,
     particles,
     hoverCell,
@@ -929,68 +944,68 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.translate(width * 0.5 + cameraX, height * 0.25 + cameraY);
   ctx.scale(zoom, zoom);
 
-  // 2) Thick terraced earth & stone cliff island beneath the 10x10 plot
+  // 2) Continuous edge-to-edge Kathmandu Valley meadow (NO floating square board!)
   const top = gridToIso(0, 0);
   const right = gridToIso(GRID_SIZE, 0);
   const bottom = gridToIso(GRID_SIZE, GRID_SIZE);
   const left = gridToIso(0, GRID_SIZE);
-  const slabH = 44;
+  const pad = 7;
+  const oTop = gridToIso(-pad, -pad);
+  const oRight = gridToIso(GRID_SIZE + pad, -pad);
+  const oBottom = gridToIso(GRID_SIZE + pad, GRID_SIZE + pad);
+  const oLeft = gridToIso(-pad, GRID_SIZE + pad);
 
-  // Ambient shadow floating underneath the entire island
-  ctx.fillStyle = 'rgba(8, 22, 14, 0.34)';
+  // Expansive outer valley floor extending seamlessly past the viewport
   ctx.beginPath();
-  ctx.ellipse(0, bottom.sy + 38, (GRID_SIZE * TILE_W) * 0.48, (GRID_SIZE * TILE_H) * 0.28, 0, 0, Math.PI * 2);
+  ctx.moveTo(oTop.sx, oTop.sy);
+  ctx.lineTo(oRight.sx, oRight.sy);
+  ctx.lineTo(oBottom.sx, oBottom.sy);
+  ctx.lineTo(oLeft.sx, oLeft.sy);
+  ctx.closePath();
+  const outerGrad = ctx.createRadialGradient(0, bottom.sy * 0.48, 120, 0, bottom.sy * 0.48, 1200);
+  outerGrad.addColorStop(0, isTihar ? '#324f35' : '#6ca84c');
+  outerGrad.addColorStop(0.55, isTihar ? '#223828' : '#4e843c');
+  outerGrad.addColorStop(1, isTihar ? '#16261d' : '#3a6630');
+  ctx.fillStyle = outerGrad;
   ctx.fill();
 
-  // Left cliff face (warm sandstone strata)
+  // Gentle meandering outer Bagmati river beyond the southeast edge
+  const rA = gridToIso(GRID_SIZE + 2.1, -3);
+  const rB = gridToIso(GRID_SIZE + 2.6, GRID_SIZE * 0.5);
+  const rC = gridToIso(GRID_SIZE + 1.8, GRID_SIZE + 3.5);
+  ctx.save();
+  ctx.strokeStyle = isTihar ? '#265c78' : district.waterColor;
+  ctx.lineWidth = 46;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(left.sx, left.sy - TILE_H * 0.5);
+  ctx.moveTo(rA.sx, rA.sy);
+  ctx.quadraticCurveTo(rB.sx + 28, rB.sy, rC.sx, rC.sy);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([18, 28]);
+  ctx.lineDashOffset = -(timeSec * 24);
+  ctx.beginPath();
+  ctx.moveTo(rA.sx, rA.sy);
+  ctx.quadraticCurveTo(rB.sx + 28, rB.sy, rC.sx, rC.sy);
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle low wooden & stone village boundary (defines the buildable zone naturally)
+  ctx.beginPath();
+  ctx.moveTo(top.sx, top.sy - TILE_H * 0.5);
+  ctx.lineTo(right.sx, right.sy - TILE_H * 0.5);
   ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5);
-  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5 + slabH);
-  ctx.lineTo(left.sx, left.sy - TILE_H * 0.5 + slabH);
+  ctx.lineTo(left.sx, left.sy - TILE_H * 0.5);
   ctx.closePath();
-  ctx.fillStyle = '#6c513a';
-  ctx.fill();
-  ctx.fillStyle = '#563f2c';
-  ctx.beginPath();
-  ctx.moveTo(left.sx, left.sy - TILE_H * 0.5 + 16);
-  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5 + 16);
-  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5 + slabH);
-  ctx.lineTo(left.sx, left.sy - TILE_H * 0.5 + slabH);
-  ctx.closePath();
-  ctx.fill();
-
-  // Right cliff face (deep shaded strata)
-  ctx.beginPath();
-  ctx.moveTo(right.sx, right.sy - TILE_H * 0.5);
-  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5);
-  ctx.lineTo(bottom.sx, bottom.sy - TILE_H * 0.5 + slabH);
-  ctx.lineTo(right.sx, right.sy - TILE_H * 0.5 + slabH);
-  ctx.closePath();
-  ctx.fillStyle = '#473424';
-  ctx.fill();
-
-  // Sparkling animated river ribbon hugging the southeast rim
-  ctx.beginPath();
-  ctx.moveTo(right.sx + 4, right.sy - TILE_H * 0.5 + 4);
-  ctx.lineTo(bottom.sx + 4, bottom.sy - TILE_H * 0.5 + 4);
-  ctx.lineTo(bottom.sx + 28, bottom.sy - TILE_H * 0.5 + 18);
-  ctx.lineTo(right.sx + 28, right.sy - TILE_H * 0.5 + 18);
-  ctx.closePath();
-  ctx.fillStyle = district.waterColor;
-  ctx.fill();
-  // Animated foam streaks
-  ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+  ctx.strokeStyle = 'rgba(72, 50, 28, 0.36)';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(232, 212, 168, 0.38)';
   ctx.lineWidth = 1.6;
-  for (let i = 0; i < 4; i++) {
-    const f = ((timeSec * 0.25 + i * 0.25) % 1);
-    const rx1 = right.sx + 14 + (bottom.sx - right.sx) * f;
-    const ry1 = right.sy + (bottom.sy - right.sy) * f - 4;
-    ctx.beginPath();
-    ctx.moveTo(rx1, ry1);
-    ctx.lineTo(rx1 - 22, ry1 + 11);
-    ctx.stroke();
-  }
+  ctx.setLineDash([10, 8]);
+  ctx.stroke();
+  ctx.setLineDash([]);
 
   // 3) Seamless sunlit meadow ground (grid hidden unless actively placing/selecting!)
   const tileLookup = new Map<string, PlacedTile>();
@@ -1089,19 +1104,90 @@ export function renderKittaTown(params: RenderParams): void {
   }
   ctx.restore();
 
-  // Subtle brass plaque label at top corner of the island
-  ctx.fillStyle = 'rgba(18, 36, 24, 0.68)';
+  // 3b) Seamless connected cobblestone road pass (fuses adjacent stone paths with zero gaps!)
+  const pathSet = new Set<string>();
+  for (const t of tiles) {
+    if (t.buildingId === 'path_stone') pathSet.add(`${t.x},${t.y}`);
+  }
+  for (const key of pathSet) {
+    const [gx, gy] = key.split(',').map(Number);
+    const { sx, sy } = gridToIso(gx, gy);
+    // Slightly oversized stone slab base so neighbors fuse seamlessly
+    drawDiamond(ctx, sx, sy, TILE_W + 2, TILE_H + 1);
+    ctx.fillStyle = '#c5b8a2';
+    ctx.fill();
+    // Draw connector bridges to right (+x) and down (+y) neighbor path tiles
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      if (pathSet.has(`${gx + dx},${gy + dy}`)) {
+        const n = gridToIso(gx + dx, gy + dy);
+        ctx.strokeStyle = '#c5b8a2';
+        ctx.lineWidth = 28;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(n.sx, n.sy);
+        ctx.stroke();
+      }
+    }
+  }
+  // Subtle flagstone cobble highlights on top of fused road network
+  for (const key of pathSet) {
+    const [gx, gy] = key.split(',').map(Number);
+    const { sx, sy } = gridToIso(gx, gy);
+    for (const [ox, oy, rw, rh, col] of [
+      [-16, -2, 10, 4.4, '#ddd3c2'],
+      [0, -9, 11, 4.4, '#e5dccb'],
+      [15, 0, 9.5, 4.2, '#d2c7b4'],
+      [-2, 5, 11.5, 4.6, '#e0d6c6'],
+      [-16, 7, 8, 3.6, '#cfc3b0'],
+      [14, 7, 8, 3.6, '#d9cfc0'],
+    ] as const) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(sx + ox, sy + oy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 56, 40, 0.22)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+  }
+
+  // Surrounding lush valley pine groves (using real pine_tree.png sprite!)
+  const borderPine = getBuildingSprite('pine_tree');
+  if (borderPine) {
+    const forestSpots: [number, number, number][] = [
+      [-2, 1, 0.92], [-2, 4, 1.05], [-2, 8, 0.98], [-2, 11, 0.88],
+      [1, -2, 0.95], [5, -2, 1.08], [9, -2, 0.96], [12, -1.6, 0.9],
+      [-1.5, 15, 1.0], [3, 15.6, 0.95], [8, 15.4, 1.08], [12, 15.2, 0.92],
+      [15.4, 1.5, 0.94], [15.8, 6.2, 1.02], [15.2, 11, 0.9],
+    ];
+    for (const [fx, fy, sc] of forestSpots) {
+      const { sx, sy } = gridToIso(fx, fy);
+      const w = 86 * sc;
+      const h = w * (borderPine.naturalHeight / Math.max(1, borderPine.naturalWidth));
+      ctx.fillStyle = 'rgba(14, 30, 14, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(sx + 8, sy + 4, 22 * sc, 9 * sc, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(borderPine, sx - w * 0.5, sy - h + 22, w, h);
+    }
+  }
+
+  // Subtle brass plaque label at top corner of the town
+  ctx.fillStyle = 'rgba(38, 22, 12, 0.78)';
   ctx.fillRect(top.sx - 58, top.sy - 42, 116, 18);
-  ctx.strokeStyle = 'rgba(230, 179, 90, 0.6)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(245, 195, 75, 0.85)';
+  ctx.lineWidth = 1.5;
   ctx.strokeRect(top.sx - 58, top.sy - 42, 116, 18);
-  ctx.fillStyle = '#f5e6c4';
+  ctx.fillStyle = '#ffe9a8';
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillText(district.name.toUpperCase(), top.sx, top.sy - 29.5);
 
-  // 4) Painter-sorted buildings (back-to-front) with squash-and-stretch placement pop!
-  const sorted = [...tiles].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
+  // 4) Painter-sorted buildings (skip path_stone since already rendered seamlessly above!)
+  const sorted = [...tiles]
+    .filter((t) => t.buildingId !== 'path_stone')
+    .sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
   for (const tile of sorted) {
     const { sx, sy } = gridToIso(tile.x, tile.y);
     const skin = SKIN_MAP[tile.skinId || globalSkin] || SKIN_MAP.classic;
@@ -1167,36 +1253,21 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
-  // Deployed Hero Characters roaming smoothly across the plot
-  const roamTiles = tiles.filter((t) => t.buildingId === 'path_stone');
-  const fallbackSpots = [
-    { x: 4, y: 5 },
-    { x: 5, y: 5 },
-    { x: 4, y: 6 },
-    { x: 5, y: 6 },
-    { x: 3, y: 5 },
-  ];
-  const heroList = activeCharacters.filter((id) => Boolean(CHARACTER_MAP[id]));
-  heroList.forEach((heroId, i) => {
-    const hero = CHARACTER_MAP[heroId];
-    const lv = characterLevels[heroId] || 1;
-    const pool = roamTiles.length >= 2 ? roamTiles : fallbackSpots;
-    const speed = 0.24 + (i % 3) * 0.04;
-    const raw = timeSec * speed + i * 2.1;
-    const idxA = Math.floor(raw) % pool.length;
-    const idxB = (idxA + 1) % pool.length;
-    const frac = raw - Math.floor(raw);
-    const smooth = frac * frac * (3 - 2 * frac);
-    const a = pool[idxA];
-    const b = pool[idxB];
-    const gx = a.x + (b.x - a.x) * smooth;
-    const gy = a.y + (b.y - a.y) * smooth;
-    const pA = gridToIso(a.x, a.y);
-    const pB = gridToIso(b.x, b.y);
-    const { sx, sy } = gridToIso(gx, gy);
-    const facingRight = pB.sx >= pA.sx;
-    drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, i * 1.9, facingRight);
-  });
+  // Deployed Hero Characters walking smoothly tile-to-tile along connected stone paths
+  if (heroWalkers.length > 0) {
+    heroWalkers.forEach((w, i) => {
+      const hero = CHARACTER_MAP[w.heroId];
+      if (!hero) return;
+      const lv = characterLevels[w.heroId] || 1;
+      const gx = w.cx + (w.tx - w.cx) * w.progress;
+      const gy = w.cy + (w.ty - w.cy) * w.progress;
+      const { sx, sy } = gridToIso(gx, gy);
+      const isWalking = w.pauseSec <= 0 && (w.tx !== w.cx || w.ty !== w.cy);
+      drawCharacterSprite(ctx, sx, sy + 2, hero, lv, timeSec, i * 1.9, w.facingRight, isWalking);
+    });
+  } else {
+    void activeCharacters;
+  }
 
   // 5) Placement dust & gold sparkle particles
   for (const pt of particles) {

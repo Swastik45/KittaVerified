@@ -9,7 +9,7 @@ import type {
   PlacedTile,
   SkinId,
 } from '@/lib/game/types';
-import { isoToGrid, renderKittaTown } from './isoRenderer';
+import { gridToIso, isoToGrid, renderKittaTown, type HeroWalkerState } from './isoRenderer';
 import { preloadAllBuildingSprites, preloadAllHeroPortraits, preloadAllHeroSprites } from './spriteCache';
 
 interface KittaTownCanvasProps {
@@ -89,16 +89,16 @@ export default function KittaTownCanvas({
     preloadAllHeroPortraits();
     preloadAllHeroSprites();
 
-    // Generous CoC-style initial framing per viewport
+    // CoC-style closer framing so player feels RIGHT INSIDE the living town
     if (window.innerWidth < 640) {
-      camRef.current.zoom = camRef.current.tz = 0.88;
-      camRef.current.y = camRef.current.ty = -40;
+      camRef.current.zoom = camRef.current.tz = 0.95;
+      camRef.current.y = camRef.current.ty = -55;
     } else if (window.innerWidth < 1024) {
-      camRef.current.zoom = camRef.current.tz = 1.08;
-      camRef.current.y = camRef.current.ty = -65;
-    } else {
-      camRef.current.zoom = camRef.current.tz = 1.28;
+      camRef.current.zoom = camRef.current.tz = 1.18;
       camRef.current.y = camRef.current.ty = -95;
+    } else {
+      camRef.current.zoom = camRef.current.tz = 1.42;
+      camRef.current.y = camRef.current.ty = -140;
     }
 
     const clampCam = () => {
@@ -217,7 +217,108 @@ export default function KittaTownCanvas({
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
+    // Persistent tile-to-tile connected path-walking hero AI
+    const walkersMap = new Map<string, HeroWalkerState>();
+    let lastTickMs = performance.now();
+
+    const stepWalkers = (dtSec: number, tiles: PlacedTile[], activeIds: string[]) => {
+      const pathTiles = tiles.filter((t) => t.buildingId === 'path_stone');
+      const pathLookup = new Set(pathTiles.map((t) => `${t.x},${t.y}`));
+      const fallbacks = [
+        { x: 5, y: 6 },
+        { x: 6, y: 6 },
+        { x: 7, y: 6 },
+        { x: 8, y: 6 },
+      ];
+      const activeSet = new Set(activeIds);
+      for (const id of Array.from(walkersMap.keys())) {
+        if (!activeSet.has(id)) walkersMap.delete(id);
+      }
+
+      const pickNextNeighbor = (w: HeroWalkerState) => {
+        const dirs = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ];
+        const neighbors = dirs
+          .map(([dx, dy]) => ({ x: w.cx + dx, y: w.cy + dy }))
+          .filter((n) => pathLookup.has(`${n.x},${n.y}`));
+        if (neighbors.length === 0) return null;
+        // Prefer NOT reversing back immediately unless dead-end
+        const forward = neighbors.filter((n) => !(n.x === w.px && n.y === w.py));
+        const pool = forward.length > 0 ? forward : neighbors;
+        return pool[Math.floor(Math.random() * pool.length)];
+      };
+
+      activeIds.forEach((heroId, idx) => {
+        let w = walkersMap.get(heroId);
+        if (!w || (pathTiles.length > 0 && !pathLookup.has(`${w.cx},${w.cy}`))) {
+          const spawn =
+            pathTiles.length > 0
+              ? pathTiles[idx % pathTiles.length]
+              : fallbacks[idx % fallbacks.length];
+          w = {
+            heroId,
+            cx: spawn.x,
+            cy: spawn.y,
+            tx: spawn.x,
+            ty: spawn.y,
+            px: spawn.x,
+            py: spawn.y,
+            progress: 0,
+            pauseSec: 0.3 + idx * 0.25,
+            facingRight: idx % 2 === 0,
+          };
+          walkersMap.set(heroId, w);
+        }
+
+        if (w.pauseSec > 0) {
+          w.pauseSec -= dtSec;
+          return;
+        }
+
+        if (w.tx === w.cx && w.ty === w.cy) {
+          const next = pickNextNeighbor(w);
+          if (next) {
+            const pCur = gridToIso(w.cx, w.cy);
+            const pNext = gridToIso(next.x, next.y);
+            w.tx = next.x;
+            w.ty = next.y;
+            w.progress = 0;
+            if (Math.abs(pNext.sx - pCur.sx) > 0.5) {
+              w.facingRight = pNext.sx > pCur.sx;
+            }
+          } else {
+            w.pauseSec = 1.2;
+          }
+          return;
+        }
+
+        // Smooth walking pace along the connected road
+        w.progress += dtSec * 0.78;
+        if (w.progress >= 1) {
+          w.px = w.cx;
+          w.py = w.cy;
+          w.cx = w.tx;
+          w.cy = w.ty;
+          w.progress = 0;
+          // Occasionally pause briefly to look around (shows idle frame!)
+          if (Math.random() < 0.24) {
+            w.pauseSec = 0.7 + Math.random() * 1.1;
+          }
+        }
+      });
+
+      return Array.from(walkersMap.values());
+    };
+
     const loop = () => {
+      const nowPerf = performance.now();
+      const dtSec = Math.min(0.05, Math.max(0.001, (nowPerf - lastTickMs) * 0.001));
+      lastTickMs = nowPerf;
+
       const cam = camRef.current;
       // Smooth momentum drift after finger/mouse release
       if (!dragging) {
@@ -236,6 +337,7 @@ export default function KittaTownCanvas({
 
       const rect = canvas.getBoundingClientRect();
       const p = propsRef.current;
+      const heroWalkers = stepWalkers(dtSec, p.tiles, p.activeCharacters);
       renderKittaTown({
         ctx,
         width: rect.width,
@@ -248,6 +350,7 @@ export default function KittaTownCanvas({
         tiles: p.tiles,
         activeCharacters: p.activeCharacters,
         characterLevels: p.characterLevels,
+        heroWalkers,
         placeAnims: p.placeAnims,
         particles: p.particles,
         hoverCell: hoverRef.current,

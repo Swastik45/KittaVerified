@@ -14,11 +14,13 @@ export function drawCharacterSprite(
   level: number,
   timeSec: number,
   phase: number,
-  facingRight: boolean
+  facingRight: boolean,
+  isWalking = true
 ): void {
-  const frame: 'idle' | 'walk' = Math.sin(timeSec * 6.5 + phase) >= 0 ? 'walk' : 'idle';
+  const frame: 'idle' | 'walk' =
+    isWalking && Math.sin(timeSec * 7.2 + phase) >= 0 ? 'walk' : 'idle';
   const sprite = getHeroSprite(hero.id, frame) || getHeroSprite(hero.id, 'idle');
-  const bob = Math.abs(Math.sin(timeSec * 6.5 + phase)) * 2.2;
+  const bob = isWalking ? Math.abs(Math.sin(timeSec * 7.2 + phase)) * 2.4 : Math.sin(timeSec * 2.4 + phase) * 0.7;
   const rarity = RARITY_STYLE[hero.rarity];
 
   ctx.save();
