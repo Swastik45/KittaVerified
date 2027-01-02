@@ -119,6 +119,7 @@ export default function KittaTownGamePage() {
   const [selectedBuildId, setSelectedBuildId] = useState<string | null>(null);
   const [selectedCell, setSelectedCell] = useState<{ gx: number; gy: number } | null>(null);
   const [movingFrom, setMovingFrom] = useState<{ gx: number; gy: number } | null>(null);
+  const [sellMode, setSellMode] = useState(false);
   const [selectedHeroId, setSelectedHeroId] = useState<string | null>(null);
   const [levelUpPopup, setLevelUpPopup] = useState<{ level: number; reward: number } | null>(null);
   const [offlinePopup, setOfflinePopup] = useState<{ coins: number; minutes: number } | null>(null);
@@ -363,6 +364,26 @@ export default function KittaTownGamePage() {
       const existing = state.tiles.find((t) => t.x === gx && t.y === gy);
       const now = Date.now();
 
+      // Fast Sell / Clear mode (tap OR drag to remove old roads/buildings immediately!)
+      if (sellMode) {
+        if (!existing) {
+          spawnBurst(gx, gy, 'dust');
+          return;
+        }
+        const def = BUILDING_MAP[existing.buildingId];
+        const refund = def ? Math.round(def.cost * 0.5) : 0;
+        playTapSound();
+        spawnBurst(gx, gy, 'dust');
+        setState((prev) => ({
+          ...prev,
+          coins: prev.coins + refund,
+          tiles: prev.tiles.filter((t) => !(t.x === gx && t.y === gy)),
+        }));
+        if (refund > 0) pushFloat(gx, gy, `+रू ${refund}`, '#ffe27a');
+        setSelectedCell(null);
+        return;
+      }
+
       // Move-building placement mode
       if (movingFrom) {
         if (existing && !(existing.x === movingFrom.gx && existing.y === movingFrom.gy)) {
@@ -440,6 +461,9 @@ export default function KittaTownGamePage() {
         return;
       }
 
+      // Make clicks on open grass feel alive & responsive!
+      playTapSound();
+      spawnBurst(gx, gy, 'dust');
       setSelectedHeroId(null);
       setSelectedCell(null);
     },
@@ -448,11 +472,37 @@ export default function KittaTownGamePage() {
       state.coins,
       selectedBuildId,
       movingFrom,
+      sellMode,
       calcEarned,
       pushFloat,
       spawnBurst,
       launchFlyingCoin,
     ]
+  );
+
+  const handleDragMoveDrop = useCallback(
+    (fromX: number, fromY: number, toX: number, toY: number) => {
+      if (fromX === toX && fromY === toY) return;
+      const moving = state.tiles.find((t) => t.x === fromX && t.y === fromY);
+      if (!moving) return;
+      const occupied = state.tiles.some((t) => t.x === toX && t.y === toY);
+      if (occupied) {
+        pushFloat(toX, toY, 'Occupied', '#ff8b7d');
+        return;
+      }
+      placeAnimsRef.current.set(`${toX},${toY}`, Date.now());
+      playPlaceSound();
+      spawnBurst(toX, toY, 'dust');
+      setState((prev) => ({
+        ...prev,
+        tiles: prev.tiles.map((t) =>
+          t.x === fromX && t.y === fromY ? { ...t, x: toX, y: toY } : t
+        ),
+      }));
+      setSelectedCell({ gx: toX, gy: toY });
+      setMovingFrom(null);
+    },
+    [state.tiles, pushFloat, spawnBurst]
   );
 
   const handleCollectAll = () => {
@@ -636,8 +686,10 @@ export default function KittaTownGamePage() {
           selectedCell={selectedCell}
           selectedBuildId={selectedBuildId}
           isMovingBuilding={Boolean(movingFrom)}
+          isSellMode={sellMode}
           floatingTexts={floatingTexts}
           onTileTap={handleTileTap}
+          onDragMoveDrop={handleDragMoveDrop}
           onHeroTap={(heroId) => {
             playTapSound();
             setSelectedCell(null);
@@ -725,6 +777,22 @@ export default function KittaTownGamePage() {
               <span className="tabular-nums">{readyCount}</span>
             </button>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => {
+              playTapSound();
+              setSellMode((v) => !v);
+              setSelectedBuildId(null);
+              setMovingFrom(null);
+              setSelectedCell(null);
+            }}
+            className={`${sellMode ? 'coc-btn-red ring-2 ring-[#ffe27a]' : 'coc-btn-wood'} rounded-xl p-1.5 sm:p-2 shrink-0 text-[#fff4d6]`}
+            title={sellMode ? 'Exit sell/clear mode' : 'Fast sell/clear tool (tap or drag)'}
+            aria-label="Toggle sell mode"
+          >
+            <Trash2 size={14} />
+          </button>
 
           <button
             type="button"
@@ -838,23 +906,26 @@ export default function KittaTownGamePage() {
               onClick={() => {
                 playTapSound();
                 setSelectedBuildId(null);
+                setSellMode(false);
                 setMovingFrom({ gx: selectedTile.x, gy: selectedTile.y });
               }}
-              className="coc-btn-wood rounded-xl px-2.5 py-2 text-[#ffe680]"
+              className="coc-btn-wood rounded-xl px-2.5 py-2 inline-flex items-center gap-1 text-[10.5px] font-black uppercase text-[#ffe680]"
               title="Move building"
               aria-label="Move building"
             >
-              <Move size={14} strokeWidth={2.5} />
+              <Move size={13} strokeWidth={2.5} />
+              <span>Move</span>
             </button>
 
             <button
               type="button"
               onClick={handleRemove}
-              className="coc-btn-red rounded-xl px-2.5 py-2 text-white"
+              className="coc-btn-red rounded-xl px-2.5 py-2 inline-flex items-center gap-1 text-[10.5px] font-black uppercase text-white"
               title="Remove for 50% refund"
               aria-label="Remove building"
             >
-              <Trash2 size={14} strokeWidth={2.5} />
+              <Trash2 size={13} strokeWidth={2.5} />
+              <span>Sell</span>
             </button>
           </div>
         </aside>
@@ -969,8 +1040,19 @@ export default function KittaTownGamePage() {
       {/* Bottom Chunky Wood-Framed Build Dock */}
       <section className="fixed bottom-0 inset-x-0 z-40 px-2 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pointer-events-none">
         <div className="mx-auto max-w-5xl pointer-events-auto">
-          {/* Compact placement / move indicator tucked above the dock so the town stays clear */}
-          {movingFrom ? (
+          {/* Compact placement / move / sell indicator tucked above the dock so the town stays clear */}
+          {sellMode ? (
+            <div className="flex justify-center mb-1.5">
+              <button
+                type="button"
+                onClick={() => setSellMode(false)}
+                className="coc-btn-red rounded-full px-3 py-0.5 inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wide text-white shadow-md"
+              >
+                <span>Sell Mode: tap or drag to clear (50% refund)</span>
+                <X size={12} strokeWidth={3} />
+              </button>
+            </div>
+          ) : movingFrom ? (
             <div className="flex justify-center mb-1.5">
               <button
                 type="button"

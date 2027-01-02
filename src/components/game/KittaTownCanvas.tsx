@@ -23,9 +23,11 @@ interface KittaTownCanvasProps {
   selectedCell: { gx: number; gy: number } | null;
   selectedBuildId: string | null;
   isMovingBuilding?: boolean;
+  isSellMode?: boolean;
   floatingTexts: FloatingText[];
   onTileTap: (gx: number, gy: number, screenX: number, screenY: number) => void;
   onHeroTap?: (heroId: string) => void;
+  onDragMoveDrop?: (fromX: number, fromY: number, toX: number, toY: number) => void;
 }
 
 export default function KittaTownCanvas({
@@ -39,9 +41,11 @@ export default function KittaTownCanvas({
   selectedCell,
   selectedBuildId,
   isMovingBuilding = false,
+  isSellMode = false,
   floatingTexts,
   onTileTap,
   onHeroTap,
+  onDragMoveDrop,
 }: KittaTownCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const camRef = useRef({
@@ -67,9 +71,11 @@ export default function KittaTownCanvas({
     selectedCell,
     selectedBuildId,
     isMovingBuilding,
+    isSellMode,
     floatingTexts,
     onTileTap,
     onHeroTap,
+    onDragMoveDrop,
   });
   propsRef.current = {
     districtId,
@@ -82,9 +88,11 @@ export default function KittaTownCanvas({
     selectedCell,
     selectedBuildId,
     isMovingBuilding,
+    isSellMode,
     floatingTexts,
     onTileTap,
     onHeroTap,
+    onDragMoveDrop,
   };
 
   useEffect(() => {
@@ -146,6 +154,8 @@ export default function KittaTownCanvas({
     const pointers = new Map<number, { x: number; y: number }>();
     let dragging = false;
     let paintingPath = false;
+    let dragMoveFrom: { gx: number; gy: number } | null = null;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
     const paintedKeys = new Set<string>();
     let movedDist = 0;
     let lastX = 0;
@@ -154,6 +164,13 @@ export default function KittaTownCanvas({
 
     // Persistent tile-to-tile connected path-walking hero AI
     const walkersMap = new Map<string, HeroWalkerState>();
+
+    const clearHoldTimer = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    };
 
     const getPinchDist = () => {
       const pts = Array.from(pointers.values());
@@ -164,6 +181,8 @@ export default function KittaTownCanvas({
     const onPointerDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      clearHoldTimer();
+      dragMoveFrom = null;
       if (pointers.size === 1) {
         dragging = true;
         movedDist = 0;
@@ -171,15 +190,33 @@ export default function KittaTownCanvas({
         lastY = e.clientY;
         camRef.current.vx = 0;
         camRef.current.vy = 0;
-        // Drag-to-paint mode when Stone Path tool is active!
-        paintingPath = propsRef.current.selectedBuildId === 'path_stone';
+        const p = propsRef.current;
+        // Drag-to-paint mode when Stone Path OR Sell tool is active!
+        paintingPath = p.selectedBuildId === 'path_stone' || p.isSellMode;
         paintedKeys.clear();
         if (paintingPath) {
           const cell = screenToCell(e.clientX, e.clientY);
           if (cell) {
             const key = `${cell.gx},${cell.gy}`;
             paintedKeys.add(key);
-            propsRef.current.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+            p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+          }
+        } else if (!p.selectedBuildId && !p.isMovingBuilding) {
+          // Long-press (320ms) on any building grabs it directly to drag & drop!
+          const startCell = screenToCell(e.clientX, e.clientY);
+          if (startCell) {
+            const hasTile = p.tiles.some((t) => t.x === startCell.gx && t.y === startCell.gy);
+            if (hasTile) {
+              holdTimer = setTimeout(() => {
+                if (dragging && movedDist < 12) {
+                  dragMoveFrom = startCell;
+                  hoverRef.current = startCell;
+                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                    navigator.vibrate(25);
+                  }
+                }
+              }, 320);
+            }
           }
         }
       } else if (pointers.size === 2) {
@@ -193,12 +230,19 @@ export default function KittaTownCanvas({
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
       if (pointers.size === 2) {
+        clearHoldTimer();
+        dragMoveFrom = null;
         const nextDist = getPinchDist();
         if (pinchDist > 0 && nextDist > 0) {
           camRef.current.tz *= nextDist / pinchDist;
           clampCam();
         }
         pinchDist = nextDist;
+        movedDist = 999;
+        return;
+      }
+      if (dragMoveFrom && dragging && pointers.size === 1) {
+        hoverRef.current = screenToCell(e.clientX, e.clientY);
         movedDist = 999;
         return;
       }
@@ -221,6 +265,7 @@ export default function KittaTownCanvas({
         lastX = e.clientX;
         lastY = e.clientY;
         movedDist += Math.hypot(dx, dy);
+        if (movedDist > 12) clearHoldTimer();
         camRef.current.tx += dx;
         camRef.current.ty += dy;
         camRef.current.vx = dx * 0.85;
@@ -232,21 +277,35 @@ export default function KittaTownCanvas({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      clearHoldTimer();
       const wasSingle = pointers.size === 1;
       const wasPainting = paintingPath;
+      const activeDragFrom = dragMoveFrom;
+      dragMoveFrom = null;
       pointers.delete(e.pointerId);
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
       if (pointers.size < 2) pinchDist = 0;
+
+      if (activeDragFrom) {
+        const dropCell = screenToCell(e.clientX, e.clientY);
+        if (dropCell && propsRef.current.onDragMoveDrop) {
+          propsRef.current.onDragMoveDrop(activeDragFrom.gx, activeDragFrom.gy, dropCell.gx, dropCell.gy);
+        }
+        dragging = false;
+        paintingPath = false;
+        return;
+      }
+
       if (wasSingle && !wasPainting && movedDist < 9) {
         const p = propsRef.current;
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
 
-        // Check if tap hit an active hero walking around (only when not building/moving!)
-        if (!p.selectedBuildId && !p.isMovingBuilding && p.onHeroTap) {
+        // Check if tap hit an active hero walking around (only when not building/moving/selling!)
+        if (!p.selectedBuildId && !p.isMovingBuilding && !p.isSellMode && p.onHeroTap) {
           for (const w of walkersMap.values()) {
             const gx = w.cx + (w.tx - w.cx) * w.progress;
             const gy = w.cy + (w.ty - w.cy) * w.progress;
@@ -267,7 +326,26 @@ export default function KittaTownCanvas({
         }
 
         const cell = screenToCell(e.clientX, e.clientY);
-        if (cell) p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+        if (cell) {
+          // Make clicks on the map matter! Nudge closest hero to wave & walk toward your click
+          if (!p.selectedBuildId && !p.isMovingBuilding && !p.isSellMode) {
+            let closest: HeroWalkerState | null = null;
+            let bestD = Infinity;
+            for (const w of walkersMap.values()) {
+              const d = Math.hypot(w.cx - cell.gx, w.cy - cell.gy);
+              if (d < bestD) {
+                bestD = d;
+                closest = w;
+              }
+            }
+            if (closest) {
+              closest.emote = '✨';
+              closest.emoteUntilMs = Date.now() + 1400;
+              closest.facingRight = cell.gx >= closest.cx;
+            }
+          }
+          p.onTileTap(cell.gx, cell.gy, e.clientX, e.clientY);
+        }
       }
       if (pointers.size === 0) {
         dragging = false;
@@ -457,7 +535,10 @@ export default function KittaTownCanvas({
         particles: p.particles,
         hoverCell: hoverRef.current,
         selectedCell: p.selectedCell,
-        selectedBuildId: p.selectedBuildId || (p.isMovingBuilding ? '__moving__' : null),
+        selectedBuildId:
+          p.selectedBuildId ||
+          (p.isMovingBuilding || dragMoveFrom ? '__moving__' : null) ||
+          (p.isSellMode ? '__selling__' : null),
         floatingTexts: p.floatingTexts,
         nowMs: Date.now(),
       });
