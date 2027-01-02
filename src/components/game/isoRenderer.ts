@@ -1044,24 +1044,24 @@ export function renderKittaTown(params: RenderParams): void {
   const bottom = gridToIso(GRID_SIZE, GRID_SIZE);
   const left = gridToIso(0, GRID_SIZE);
 
-  // Organic S-curved Bagmati river with sandy/stone banks and shimmering ripples
-  const rA = gridToIso(GRID_SIZE + 3.4, -3.5);
-  const rC1 = gridToIso(GRID_SIZE + 1.2, 2.2);
-  const rC2 = gridToIso(GRID_SIZE + 4.8, 9.5);
-  const rB = gridToIso(GRID_SIZE + 2.2, GRID_SIZE + 4.2);
+  // Organic S-curved Bagmati river with rocky/grassy banks and shimmering ripples
+  const rA = gridToIso(GRID_SIZE + 4.4, -4.0);
+  const rC1 = gridToIso(GRID_SIZE + 0.4, 2.0);
+  const rC2 = gridToIso(GRID_SIZE + 6.2, 9.8);
+  const rB = gridToIso(GRID_SIZE + 1.6, GRID_SIZE + 4.5);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Soft grassy embankment shadow
-  ctx.strokeStyle = isTihar ? 'rgba(10, 22, 16, 0.42)' : 'rgba(42, 70, 32, 0.36)';
-  ctx.lineWidth = 76;
+  // Soft grassy embankment blend (dissolves river edge into surrounding meadow)
+  ctx.strokeStyle = isTihar ? 'rgba(18, 36, 22, 0.55)' : 'rgba(62, 102, 42, 0.45)';
+  ctx.lineWidth = 96;
   ctx.beginPath();
   ctx.moveTo(rA.sx, rA.sy);
   ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
   ctx.stroke();
   // Warm sandy pebble bank
   ctx.strokeStyle = isTihar ? '#5a503f' : '#cbb88f';
-  ctx.lineWidth = 62;
+  ctx.lineWidth = 66;
   ctx.beginPath();
   ctx.moveTo(rA.sx, rA.sy);
   ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
@@ -1075,7 +1075,7 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.stroke();
   // Deep center channel
   ctx.strokeStyle = isTihar ? '#1d4c66' : district.waterColor;
-  ctx.lineWidth = 30;
+  ctx.lineWidth = 28;
   ctx.beginPath();
   ctx.moveTo(rA.sx, rA.sy);
   ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
@@ -1090,6 +1090,33 @@ export function renderKittaTown(params: RenderParams): void {
   ctx.bezierCurveTo(rC1.sx, rC1.sy, rC2.sx, rC2.sy, rB.sx, rB.sy);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  // Scattered smooth boulders, pebbles & mossy grass tufts along both riverbanks
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14;
+    const mt = 1 - t;
+    const rx = mt * mt * mt * rA.sx + 3 * mt * mt * t * rC1.sx + 3 * mt * t * t * rC2.sx + t * t * t * rB.sx;
+    const ry = mt * mt * mt * rA.sy + 3 * mt * mt * t * rC1.sy + 3 * mt * t * t * rC2.sy + t * t * t * rB.sy;
+    const seed = hash2D(i * 3 + 7, 19);
+    const side = i % 2 === 0 ? -1 : 1;
+    const offset = side * (26 + seed * 14);
+    const bx = rx + offset;
+    const by = ry + (seed - 0.5) * 14;
+    // Grassy bank tuft
+    ctx.fillStyle = isTihar ? '#26452d' : '#4a8536';
+    ctx.beginPath();
+    ctx.ellipse(bx + side * 6, by + 2, 11 + seed * 7, 5.5 + seed * 3, seed * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Smooth river stone
+    ctx.fillStyle = isTihar ? '#68655e' : seed > 0.5 ? '#9e9788' : '#b8af9e';
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 5.5 + seed * 4.5, 3.2 + seed * 2.4, seed * 0.8 - 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,235,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(bx - 1.5, by - 1, 2.5 + seed * 1.5, 1.4, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // Subtle low wooden & stone village boundary (defines the buildable zone naturally)
@@ -1231,25 +1258,43 @@ export function renderKittaTown(params: RenderParams): void {
       }
     }
   }
-  // Subtle flagstone cobble highlights on top of fused road network
+  // Organic, hand-laid flagstone cobble variations (no repetitive stamped grid!)
+  const stonePalette = ['#ddd3c2', '#e5dccb', '#d2c7b4', '#dfd5c4', '#cfc3b0', '#d9cfc0', '#c9bc9f'];
   for (const key of pathSet) {
     const [gx, gy] = key.split(',').map(Number);
     const { sx, sy } = gridToIso(gx, gy);
-    for (const [ox, oy, rw, rh, col] of [
-      [-16, -2, 10, 4.4, '#ddd3c2'],
-      [0, -9, 11, 4.4, '#e5dccb'],
-      [15, 0, 9.5, 4.2, '#d2c7b4'],
-      [-2, 5, 11.5, 4.6, '#e0d6c6'],
-      [-16, 7, 8, 3.6, '#cfc3b0'],
-      [14, 7, 8, 3.6, '#d9cfc0'],
-    ] as const) {
+    const tileSeed = hash2D(gx, gy);
+    const bases: [number, number, number, number][] = [
+      [-16, -2, 10, 4.4],
+      [0, -9, 11, 4.4],
+      [15, 0, 9.5, 4.2],
+      [-2, 5, 11.5, 4.6],
+      [-16, 7, 8, 3.6],
+      [14, 7, 8, 3.6],
+    ];
+    for (let i = 0; i < bases.length; i++) {
+      const s = hash2D(gx * 7 + i * 13, gy * 11 + i * 5);
+      // Occasionally skip an outer stone for a weathered, lived-in look
+      if (i >= 4 && s < 0.22) continue;
+      const [ox, oy, rw, rh] = bases[i];
+      const jx = (s - 0.5) * 4.5;
+      const jy = (hash2D(gy + i * 19, gx + i * 3) - 0.5) * 2.8;
+      const scale = 0.88 + s * 0.28;
+      const col = stonePalette[Math.floor((tileSeed * 13 + s * 7 + i) % stonePalette.length)];
       ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.ellipse(sx + ox, sy + oy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx + ox + jx, sy + oy + jy, rw * scale, rh * scale, (s - 0.5) * 0.25, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(72, 56, 40, 0.22)';
-      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = 'rgba(72, 56, 40, 0.2)';
+      ctx.lineWidth = 0.65;
       ctx.stroke();
+    }
+    // Tiny mossy grass tuft peeking between stones on some tiles
+    if (tileSeed > 0.68) {
+      ctx.fillStyle = 'rgba(78, 128, 52, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(sx + (tileSeed - 0.8) * 24, sy + (tileSeed - 0.72) * 14, 4, 2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -1314,7 +1359,21 @@ export function renderKittaTown(params: RenderParams): void {
     }
   }
 
-  // Place warm street lamps & cozy wooden benches at natural path corners
+  // Soft feathered ambient occlusion shadows right beneath every building footprint
+  for (const tile of tiles) {
+    if (tile.buildingId === 'path_stone') continue;
+    const { sx, sy } = gridToIso(tile.x, tile.y);
+    const ao = ctx.createRadialGradient(sx + 6, sy + 5, 6, sx + 6, sy + 5, 52);
+    ao.addColorStop(0, 'rgba(18, 34, 16, 0.34)');
+    ao.addColorStop(0.55, 'rgba(18, 34, 16, 0.14)');
+    ao.addColorStop(1, 'rgba(18, 34, 16, 0)');
+    ctx.fillStyle = ao;
+    ctx.beginPath();
+    ctx.ellipse(sx + 6, sy + 5, 50, 24, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Place warm street lamps & cozy wooden benches organically (skip crowded building corners)
   const placedProps = new Set<string>();
   for (const key of pathSet) {
     const [gx, gy] = key.split(',').map(Number);
@@ -1324,15 +1383,26 @@ export function renderKittaTown(params: RenderParams): void {
     const hasEast = pathSet.has(`${gx + 1},${gy}`);
     const deg = Number(hasNorth) + Number(hasWest) + Number(hasSouth) + Number(hasEast);
 
-    if (deg >= 2 && (gx + gy) % 3 === 0) {
+    const adjBuildings = [
+      `${gx - 1},${gy}`,
+      `${gx + 1},${gy}`,
+      `${gx},${gy - 1}`,
+      `${gx},${gy + 1}`,
+    ].filter((k) => {
+      const t = tileLookup.get(k);
+      return t && t.buildingId !== 'path_stone';
+    }).length;
+
+    const lampHash = hash2D(gx + 17, gy + 31);
+    if (deg >= 2 && adjBuildings <= 1 && lampHash > 0.56) {
       const lpKey = `lamp:${gx},${gy}`;
       if (!placedProps.has(lpKey)) {
         placedProps.add(lpKey);
-        const lx = gx - 0.38;
-        const ly = gy - 0.36;
+        const lx = gx - 0.36 + (lampHash - 0.7) * 0.18;
+        const ly = gy - 0.34;
         drawQueue.push({ kind: 'prop', depth: lx + ly, tie: lx, prop: 'lamp', gx: lx, gy: ly });
       }
-    } else if (deg === 2 && !hasNorth && !hasSouth && (gx % 3 === 1)) {
+    } else if (deg === 2 && !hasNorth && !hasSouth && hash2D(gx + 41, gy + 11) > 0.58) {
       const bnKey = `bench:${gx},${gy}`;
       if (!placedProps.has(bnKey) && !tileLookup.has(`${gx},${gy + 1}`)) {
         placedProps.add(bnKey);
